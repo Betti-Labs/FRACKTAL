@@ -12,8 +12,11 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from .recursive_compression import RecursiveFRSOE
-from .core import FRSOE
+def _RecursiveFRSOE(*args, **kwargs):
+    """Import the FRSOE engine lazily so the product CLI works without pandas/numpy."""
+    from .recursive_compression import RecursiveFRSOE
+
+    return RecursiveFRSOE(*args, **kwargs)
 
 
 def compress_file(input_path: str, output_path: Optional[str] = None, 
@@ -30,7 +33,7 @@ def compress_file(input_path: str, output_path: Optional[str] = None,
         print(f"📊 File size: {len(data):,} characters")
     
     # Initialize FRACKTAL
-    engine = RecursiveFRSOE(
+    engine = _RecursiveFRSOE(
         hash_depth=hash_depth,
         min_pattern_length=min_pattern_length,
         min_occurrences=min_occurrences
@@ -74,7 +77,7 @@ def decompress_file(input_path: str, output_path: Optional[str] = None, verbose:
         print(f"📁 Reading compressed file: {input_path}")
     
     # Initialize FRACKTAL
-    engine = RecursiveFRSOE()
+    engine = _RecursiveFRSOE()
     
     # Reconstruct
     start_time = time.time()
@@ -110,7 +113,7 @@ def analyze_file(input_path: str, hash_depth: int = 4, verbose: bool = False):
         print(f"📊 File size: {len(data):,} characters")
     
     # Initialize FRACKTAL
-    engine = RecursiveFRSOE(hash_depth=hash_depth)
+    engine = _RecursiveFRSOE(hash_depth=hash_depth)
     
     # Compress and analyze
     compressed_result = engine.compress(data)
@@ -169,7 +172,7 @@ def benchmark_file(input_path: str, verbose: bool = False):
         if verbose:
             print(f"\n🧪 Test {i+1}: {config}")
         
-        engine = RecursiveFRSOE(**config)
+        engine = _RecursiveFRSOE(**config)
         
         start_time = time.time()
         compressed_result = engine.compress(data)

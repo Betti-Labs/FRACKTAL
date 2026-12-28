@@ -1,8 +1,10 @@
-include README.md LICENSE CHANGELOG.md PROGRESS_LEDGER.md requirements.txt
+include README.md LICENSE NOTICE SECURITY.md CHANGELOG.md PROGRESS_LEDGER.md requirements.txt
 recursive-include fracktal/desktop_assets *
+recursive-include branding *
+recursive-include agent_packs *
+recursive-include packaging *
 recursive-include examples *
 recursive-include scripts *.sh *.ps1 *.py
-recursive-include packaging *
 recursive-include benchmarks/agent_eval *.py *.md *.json
 recursive-include docs/beta *.md
 include docs/screenshots/*.png

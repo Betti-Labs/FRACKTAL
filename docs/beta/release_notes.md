@@ -1,12 +1,60 @@
 # Release Notes — Fracktal 0.1.0-beta.1 (Private Beta)
 
 **Fracktal — Infinite projects. Finite context.**
+**A Larity Labs product.**
 
 Release date: 2026-12-28. Python package version: `0.1.0b1`.
 Branch: `freebuff/f9c4d2fb99edf1fb7950a9fe` (not merged to `main`).
 Repository license: MIT (unchanged).
 
-## Highlights
+## Phase 14 — Larity Labs rebrand and beta qualification
+
+- **Official product identity**: Fracktal is now a Larity Labs product
+  (developer and publisher), with tagline "Infinite projects. Finite context.",
+  category "Local-first persistent memory infrastructure for AI agents".
+  Fracktal MCP remains the technical package and integration name.
+- **Visual identity**: new recursive geometric mark, wordmark, Windows `.ico`,
+  PNG icons, desktop favicon and 1280×640 GitHub social preview in `branding/`.
+  Desktop shows "A Larity Labs product" and a Settings → About card.
+- **Brand migration**: package metadata (author/maintainer Larity Labs, beta
+  classifier), installer, scripts, docs, release manifest, GitHub issue/PR
+  templates, NOTICE and SECURITY policy. `LICENSE`, the FRSOE paper's historical
+  attribution, contributor credits and Git history are preserved.
+- **Repository transfer**: destination verified as the `laritylabs` GitHub
+  organization; transfer is pending admin authorization. Exact steps are in
+  `repository_transfer.md`. Repository URLs stay on `Betti-Labs/FRACKTAL`
+  until the transfer is confirmed.
+- **Reliability**: root cause of the intermittent Phase 13 CI test failure
+  fixed. `compact_project` computed current inline bytes *after* encoding, so a
+  losing concurrent compaction could misreport the compare-and-swap conflict as
+  "archive is not smaller than inline storage". It now uses the same snapshot
+  as the archive. Also hardened: duplicate background job start for one
+  project returns the active job; cancel cannot be overwritten by a late worker
+  update; worker status updates are guarded. New deterministic regression plus
+  randomized stress tests.
+- **Performance**: batched record retrieval in the fractal context builder
+  (one query instead of one connection per record), no preview decode for
+  context listing, single-connection working-state queries and one transaction
+  for session-start metrics. Measured on the 174-event validation workload:
+  `build_fractal_context` median 198.9 → 35.8 ms (p95 506.1 → 56.2 ms);
+  `session_start` with query median 101.4 → 35.3 ms (p95 218.0 → 71.1 ms).
+  Raw data: `interactive_perf_results.json`.
+- **Windows standalone distribution**: Windows CI builds `fracktal.exe`
+  (PyInstaller, icon, version resource, bundled desktop assets, frozen hook/MCP
+  routing), an Inno Setup installer with Start menu shortcuts and clean
+  uninstall, and a portable zip, then smoke-tests the exe and a silent
+  install/uninstall. Unsigned; SmartScreen warning documented.
+- **Onboarding wizard**: `fracktal onboard` walks install check → project →
+  agent → optional docs import (dry run first) → connect → MCP handshake
+  verification → next steps. Start menu shortcut launches it. Non-interactive
+  `--yes` mode for scripts.
+- **Freebuff integration**: MCP config, `AGENTS.md` instructions and a
+  `fracktal-memory` skill (`agent_packs/freebuff/`). No invented hooks.
+- **Real-agent qualification**: not run here (no agent apps or model in the
+  build VM). Automated runner for the developer's Windows PC:
+  `scripts/qualify_windows.ps1`; status in `real_agent_qualification.md`.
+
+## Highlights (Phase 13 beta core)
 
 - **Automatic session continuity**: `session_start` / `session_end` MCP tools,
   plus real session-start and session-end hooks for Claude Code, Codex and

@@ -1,3 +1,4 @@
-8974e9f879b1825af62f81b7c93f048518998da41b0e9c5c23618290d362499b  fracktal-mcp-0.1.0-beta.1-bundle.zip
-7e43df212d9684d976449baf4bebaf91da90dbf3c35808b82c69cf48fb8bf325  fracktal_mcp-0.1.0b1-py3-none-any.whl
-45854cd004fe880be0818b52199f49290e052b1293d6aeab0b53cf0377e8f94e  fracktal_mcp-0.1.0b1.tar.gz
+998fa53745ed9e7f854168ae818c1a0167885cfaa3af78f63c324d19ae6708b6  fracktal-0.1.0-beta.1-linux-x86_64.tar.gz
+c55de1d024499074a7bc1d5aa8248072837830f34200a45bf0a4eb369465de2c  fracktal-mcp-0.1.0-beta.1-bundle.zip
+a09ae5b90a8d98f0fce1f57b6488c691aa2895880522f8d26daf30c4ef6bef95  fracktal_mcp-0.1.0b1-py3-none-any.whl
+59d4dd09e217ee4fce4fc57ae3c9725e99b5bc57f45878860a7bd2f492765ea1  fracktal_mcp-0.1.0b1.tar.gz

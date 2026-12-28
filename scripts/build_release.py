@@ -20,6 +20,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import time
 import zipfile
 from pathlib import Path
@@ -91,6 +92,39 @@ def build_bundle(dist: Path, version: str) -> Path:
     return bundle
 
 
+def build_linux_package(dist: Path, version: str) -> Path:
+    """Portable Linux package: wheel + installer + license + key docs."""
+    wheel = next(iter(sorted(dist.glob("fracktal_mcp-*.whl"))), None)
+    if wheel is None:
+        raise RuntimeError("Wheel is required to build the Linux package")
+    prefix = f"fracktal-{display_version(version)}-linux-x86_64"
+    package = dist / f"{prefix}.tar.gz"
+    members: list[tuple[Path, str]] = [
+        (wheel, f"{prefix}/{wheel.name}"),
+        (ROOT / "packaging" / "install_linux_package.sh", f"{prefix}/install.sh"),
+        (ROOT / "LICENSE", f"{prefix}/LICENSE"),
+        (ROOT / "NOTICE", f"{prefix}/NOTICE"),
+        (ROOT / "SECURITY.md", f"{prefix}/SECURITY.md"),
+        (ROOT / "README.md", f"{prefix}/README.md"),
+    ]
+    for name in (
+        "quickstart.md", "install_linux.md", "known_limitations.md", "backup_recovery.md",
+        "compatibility_matrix.md", "branding.md", "real_agent_qualification.md",
+    ):
+        path = ROOT / "docs" / "beta" / name
+        if path.exists():
+            members.append((path, f"{prefix}/docs/{name}"))
+    with tarfile.open(package, "w:gz", format=tarfile.PAX_FORMAT) as archive:
+        for path, arcname in members:
+            info = tarfile.TarInfo(arcname)
+            info.size = path.stat().st_size
+            info.mtime = 1767225600  # 2026-01-01, deterministic
+            info.mode = 0o755 if arcname.endswith("install.sh") else 0o644
+            with path.open("rb") as handle:
+                archive.addfile(info, handle)
+    return package
+
+
 def maybe_build_exe(dist: Path) -> Path | None:
     pyinstaller = shutil.which("pyinstaller") or str(Path(sys.executable).parent / ("pyinstaller.exe" if os.name == "nt" else "pyinstaller"))
     if not Path(pyinstaller).exists() and not shutil.which("pyinstaller"):
@@ -138,6 +172,7 @@ def main() -> None:
     if not args.skip_build:
         build_wheel_and_sdist(dist)
     bundle = build_bundle(dist, version)
+    linux_package = build_linux_package(dist, version)
     exe = maybe_build_exe(dist) if args.with_exe else None
     sums, entries = write_checksums(dist)
     manifest = {
@@ -152,6 +187,7 @@ def main() -> None:
         "platform": sys.platform,
         "python": sys.version.split()[0],
         "bundle": str(bundle),
+        "linux_package": str(linux_package),
         "standalone_executable": str(exe) if exe else None,
         "checksums_file": str(sums),
         "artifacts": entries,

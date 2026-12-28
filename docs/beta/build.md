@@ -36,36 +36,67 @@ Get-Content .\SHA256SUMS.txt
 cd dist && sha256sum -c SHA256SUMS.txt
 ```
 
-## Standalone executable (investigation result)
+## Standalone Windows executable and installer
 
-Goal: let users skip Python environment management.
+The `windows-standalone` CI job (`.github/workflows/ci.yml`) builds the Windows
+app on a real `windows-latest` runner and smoke-tests it:
 
-`packaging/fracktal.spec` builds a single-file PyInstaller executable with the
-CLI, MCP server entry (`fracktal serve-mcp`) and desktop assets bundled:
+1. `python scripts/build_release.py --with-exe` builds the wheel, sdist,
+   bundle and a single-file PyInstaller executable `dist\\fracktal.exe` with
+   the CLI, MCP server, Fracktal Desktop assets, the Fracktal icon and Windows
+   version metadata (`packaging/version_info.txt`).
+2. Smoke tests run `fracktal.exe version`, `setup`, `diagnostics` and
+   `test-connection` (a real MCP stdio handshake started by the exe itself via
+   the `serve-mcp` route).
+3. `ISCC.exe packaging\\fracktal.iss` builds
+   `Fracktal-Setup-0.1.0-beta.1.exe` (Inno Setup; per-user install under
+   `%LOCALAPPDATA%\\Programs\\Fracktal`, Start menu shortcuts, optional PATH
+   entry, docs in `%LOCALAPPDATA%\\Programs\\Fracktal\\docs`).
+4. A silent install test checks the installed exe version and docs, runs
+   diagnostics, then runs the uninstaller and checks that `fracktal.exe` is
+   removed. Memory data in `%USERPROFILE%\\.fracktal` is never touched by the
+   installer or uninstaller.
+5. Artifacts uploaded as `fracktal-windows-standalone`:
+   `fracktal.exe`, `Fracktal-Setup-0.1.0-beta.1.exe`,
+   `Fracktal-0.1.0-beta.1-windows-x64-portable.zip` (exe, docs, license,
+   `install_portable.ps1`) and `SHA256SUMS-windows.txt`.
 
-```bash
-python -m pip install pyinstaller
-python scripts/build_release.py --with-exe     # builds on the current OS
-# or directly:
-pyinstaller packaging/fracktal.spec --noconfirm --clean
+Reproduce locally on Windows 10/11 with Python 3.12 and Inno Setup 6:
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt pyinstaller build zstandard brotli
+.venv\Scripts\python.exe scripts\build_release.py --with-exe
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging\fracktal.iss
+Get-FileHash dist\fracktal.exe, packaging\output\Fracktal-Setup-0.1.0-beta.1.exe -Algorithm SHA256
 ```
 
-Result in this build environment (Linux cloud VM): **not built**. PyInstaller
-failed with `Python shared library ('libpython3.12.so.1.0') was not found` —
-the VM's Python has no shared `libpython` (needs the distro `libpython3.12`
-package or a python.org build). No Windows machine was available to build
-`fracktal.exe`.
+### Signing and SmartScreen
 
-Therefore:
+The beta executable and installer are **not code-signed**. No legitimate
+Windows code-signing certificate is available. Windows SmartScreen can show
+"Windows protected your PC" for unsigned downloads. Verify the SHA-256 against
+`SHA256SUMS-windows.txt`, then choose **More info → Run anyway** if you trust
+the source. Do not disable SmartScreen globally. Signed builds can be produced
+later by adding a certificate to the CI secret store and signing with
+`signtool` before the Inno Setup step.
 
-- A standalone executable is **not** part of the tested beta package yet.
-- On Windows, install Python 3.12, then `pip install pyinstaller` and run
-  `pyinstaller packaging\fracktal.spec --noconfirm --clean`; the result is
-  `dist\fracktal.exe`. Test `fracktal.exe version`, `fracktal.exe test-connection`
-  and `fracktal.exe setup --agent ... --exe-mode` (manual client config:
-  command `C:\path\fracktal.exe`, args `["serve-mcp"]`, env `FRACKTAL_DB`).
-- Until that is verified on Windows, the supported beta install path is Python
-  virtual environment + wheel/source (see `quickstart.md`).
+### Manual upgrade and uninstall (standalone app)
+
+- Upgrade: run the new installer over the old one. It replaces the app files
+  and keeps `%USERPROFILE%\\.fracktal` (memory, config, backups). If the
+  database schema changed, `fracktal upgrade` or the first open creates a
+  pre-upgrade backup.
+- Uninstall: Windows Settings → Apps → Fracktal, or run
+  `unins000.exe` in the install folder. This removes app files and shortcuts.
+  It does not delete your memory; delete `%USERPROFILE%\\.fracktal` separately
+  only after making a backup.
+
+### Linux
+
+A Linux standalone binary is not part of the beta (the build VM's Python lacks
+the shared `libpython` that PyInstaller needs). Use the wheel + virtual
+environment, or `scripts/install.sh`.
 
 ## Reproducibility notes
 

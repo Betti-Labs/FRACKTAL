@@ -27,6 +27,9 @@ Start here:
 | [feedback_template.md](feedback_template.md) | Beta feedback form |
 | [bug_report_template.md](bug_report_template.md) | Bug report form |
 | [branding.md](branding.md) | Product identity, visual assets, in-product attribution |
+| [compatibility_matrix.md](compatibility_matrix.md) | Platform, install, agent and feature compatibility |
+| [real_agent_qualification.md](real_agent_qualification.md) | Real-agent validation status and Windows qualification runner |
+| [../screenshots/](../screenshots/) | Rebranded Fracktal Desktop screenshots (including Settings → About) |
 | [repository_transfer.md](repository_transfer.md) | Repository transfer to the Larity Labs organization (pending; verified destination and steps) |
 | [product_description.md](product_description.md) | Short product description for beta invitations and store listings |
 | [../dogfooding.md](../dogfooding.md) | Onboarding LARI, GreyFrame, SymGo, Fracktal OS and Fracktal MCP |

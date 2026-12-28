@@ -1,7 +1,49 @@
 # Windows Installation Guide
 
-Supported target: Windows 10 or Windows 11 x64, Python 3.11 or 3.12.
-No Docker. No administrator rights are needed for the per-user install.
+**Fracktal — A Larity Labs product.**
+
+Supported target: Windows 10 or Windows 11 x64. You can use the standalone app
+(no Python needed) or Python 3.11/3.12. No Docker. No administrator rights are
+needed for the per-user install.
+
+## Standalone app (no Python needed)
+
+The CI run for the beta branch publishes the `fracktal-windows-standalone`
+artifact with:
+
+- `Fracktal-Setup-0.1.0-beta.1.exe` — installer (per-user).
+- `Fracktal-0.1.0-beta.1-windows-x64-portable.zip` — portable folder with
+  `fracktal.exe`, docs and `install_portable.ps1`.
+- `fracktal.exe` — single executable.
+- `SHA256SUMS-windows.txt`.
+
+```powershell
+# 1. Verify the download before running it
+Get-FileHash .\Fracktal-Setup-0.1.0-beta.1.exe -Algorithm SHA256
+Get-Content .\SHA256SUMS-windows.txt
+
+# 2. Run the installer (double-click or silent)
+Start-Process -Wait .\Fracktal-Setup-0.1.0-beta.1.exe
+
+# 3. Start the onboarding wizard from the Start menu, or run it directly
+& "$env:LOCALAPPDATA\Programs\Fracktal\fracktal.exe" onboard `
+  --project-dir C:\src\my-project --project-id my-project --agent freebuff --import-docs
+```
+
+The installer creates Start menu shortcuts for the agent setup wizard,
+Fracktal Desktop, Diagnostics and the quick-start guide. The optional path
+task adds `fracktal` to your user PATH so agents and terminals can start the
+executable directly.
+
+**Unsigned beta build:** the exe and installer have no code-signing signature.
+Windows SmartScreen may show "Windows protected your PC". Check the SHA-256,
+then choose **More info → Run anyway** if you trust the source. Do not disable
+SmartScreen globally.
+
+**Upgrade:** run the new installer. App files are replaced; memory in
+`%USERPROFILE%\.fracktal` is kept. **Uninstall:** Windows Settings → Apps →
+Fracktal. Your memory is kept; delete `%USERPROFILE%\.fracktal` only after a
+backup.
 
 ## One-command install (source checkout)
 

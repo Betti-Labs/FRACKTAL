@@ -1,10 +1,47 @@
 # Quick Start (5 minutes)
 
-You need Python 3.11 or 3.12 on Windows 10/11 x64 or Linux. No Docker, no
-cloud account. A local disk with ~1 GB free is enough (the virtual environment
-plus dependencies).
+**Fracktal — Infinite projects. Finite context. A Larity Labs product.**
+
+You need Python 3.11 or 3.12 on Windows 10/11 x64 or Linux, or the Windows
+standalone app (no Python needed). No Docker, no cloud account, no telemetry.
+A local disk with ~1 GB free is enough for the Python install.
 
 ## 1. Install Fracktal
+
+### Option A: Windows standalone app (no Python needed)
+
+The Windows CI workflow builds and smoke-tests three artifacts in the
+`fracktal-windows-standalone` artifact of the green CI run:
+
+| Artifact | Use |
+| --- | --- |
+| `Fracktal-Setup-0.1.0-beta.1.exe` | Simple installer (per-user, Start menu shortcuts, uninstall) |
+| `Fracktal-0.1.0-beta.1-windows-x64-portable.zip` | Portable folder with `fracktal.exe`, docs and `install_portable.ps1` |
+| `fracktal.exe` | Single executable (CLI, MCP server, Fracktal Desktop) |
+
+Verify the checksum against `SHA256SUMS-windows.txt` before running:
+
+```powershell
+Get-FileHash .\Fracktal-Setup-0.1.0-beta.1.exe -Algorithm SHA256
+Get-Content .\SHA256SUMS-windows.txt
+```
+
+**Unsigned beta build:** the executable and installer are not code-signed.
+Windows SmartScreen can show "Windows protected your PC". Choose **More info →
+Run anyway** only after the SHA-256 matches. Do not disable SmartScreen globally.
+
+Run `Fracktal-Setup-0.1.0-beta.1.exe` and follow the wizard, or extract the
+portable zip and run `install_portable.ps1`. Then start the setup wizard from
+the Start menu (**Fracktal — Agent setup wizard**) or run:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Fracktal\fracktal.exe" onboard `
+  --project-dir C:\src\my-project --project-id my-project --agent freebuff --import-docs
+```
+
+The installer puts runtime files in `%LOCALAPPDATA%\Programs\Fracktal` and
+keeps your memory in `%USERPROFILE%\.fracktal`. Upgrades and uninstall do not
+delete your data.
 
 ### Option A: beta wheel (fastest)
 
