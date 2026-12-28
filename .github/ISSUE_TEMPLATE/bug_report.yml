@@ -1,0 +1,76 @@
+name: Bug report
+description: Report a problem with Fracktal (a Larity Labs product)
+labels: ["bug", "beta"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping Fracktal beta. Do not include secrets, tokens or private project content. For security issues, use private vulnerability reporting instead of a public issue.
+  - type: input
+    id: version
+    attributes:
+      label: Fracktal version
+      description: Output of `fracktal version` or the desktop version in Settings → About.
+      placeholder: 0.1.0b1
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11 x64
+        - Windows 10 x64
+        - Linux x64
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Install type
+      options:
+        - Windows standalone app / installer
+        - Python wheel (fracktal_mcp-0.1.0b1-py3-none-any.whl)
+        - Source checkout
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent client
+      options:
+        - Claude Code
+        - OpenAI Codex CLI
+        - Cursor
+        - Freebuff
+        - Generic MCP client
+        - Fracktal Desktop
+        - CLI only
+        - Other
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. ...\n2. ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics output
+      description: Run `fracktal diagnostics` and paste the result with personal paths removed.
+      render: json

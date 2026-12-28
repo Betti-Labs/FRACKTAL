@@ -713,6 +713,42 @@ class FracktalStore:
                 },
             }
 
+    def retrieve_memories(
+        self, memory_ids: Sequence[str], agent_id: Optional[str] = None
+    ) -> Dict[str, Dict[str, Any]]:
+        """Load several records with one read connection (batched retrieval).
+
+        Returns a mapping ``id -> record`` with the same shape as
+        ``retrieve_memory``. Missing or hidden records are omitted.
+        """
+        unique = [mid for mid in dict.fromkeys(memory_ids) if mid]
+        if not unique:
+            return {}
+        records: Dict[str, Dict[str, Any]] = {}
+        with self._read() as conn:
+            for start in range(0, len(unique), 500):
+                chunk = unique[start : start + 500]
+                placeholders = ",".join("?" for _ in chunk)
+                rows = conn.execute(
+                    f"SELECT * FROM events WHERE id IN ({placeholders})", chunk
+                ).fetchall()
+                for row in rows:
+                    if not self._row_visible(row, agent_id):
+                        continue
+                    content = self._decode_text_row(row)
+                    records[row["id"]] = {
+                        "id": row["id"],
+                        "content": content,
+                        "metadata": self._event_to_metadata(row),
+                        "integrity": {
+                            "sha256": row["content_sha256"],
+                            "symbol_fingerprint": row["symbol_fingerprint"],
+                            "raw_bytes": row["raw_bytes"],
+                            "stored_bytes": row["stored_bytes"],
+                        },
+                    }
+        return records
+
     # ------------------------------------------------------------------
     # Filters and search
     # ------------------------------------------------------------------
@@ -950,6 +986,7 @@ class FracktalStore:
         agent_id: Optional[str] = None,
         include_private: bool = True,
         status: Optional[str] = "active",
+        include_preview: bool = True,
     ) -> List[Dict[str, Any]]:
         where, params = self._build_filters(
             project_id=project_id,
@@ -977,7 +1014,7 @@ class FracktalStore:
                     "source": row["source"],
                     "path": row["path"],
                     "summary": row["summary"],
-                    "preview": self._decode_text_row(row)[:200],
+                    "preview": self._decode_text_row(row)[:200] if include_preview else "",
                     "timestamp": row["created_at"],
                     "metadata": self._event_to_metadata(row),
                 }
@@ -1919,6 +1956,36 @@ class FracktalStore:
             "saved_bytes": current_physical - len(archive),
             "stats": stats,
         }
+
+    def record_session_start_metrics(
+        self,
+        *,
+        project_id: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        session_id: Optional[str] = None,
+        tokens: int = 0,
+        latency_ms: float = 0.0,
+    ) -> None:
+        """Write the context stat and the session_start audit row in one transaction."""
+        now = self._now()
+        with self._write() as conn:
+            conn.execute(
+                "INSERT INTO context_stats(project_id, agent_id, session_id, builder, tokens, latency_ms, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (project_id, agent_id, session_id, "session_start", int(tokens), float(latency_ms), now),
+            )
+            conn.execute(
+                "INSERT INTO audit_log(action, target_id, project_id, agent_id, detail, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    "session_start",
+                    None,
+                    project_id,
+                    agent_id,
+                    json.dumps({"session_id": session_id, "used_tokens": int(tokens), "latency_ms": round(float(latency_ms), 2)}),
+                    now,
+                ),
+            )
 
     def record_context_stat(
         self,

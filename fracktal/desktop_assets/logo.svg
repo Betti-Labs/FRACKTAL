@@ -1,8 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="14" fill="#0d1117"/>
-  <path d="M32 8 L56 32 L32 56 L8 32 Z" stroke="#5aa9ff" stroke-width="2.2" opacity="0.9"/>
-  <path d="M32 18 L46 32 L32 46 L18 32 Z" stroke="#9ad0ff" stroke-width="1.8" opacity="0.75"/>
-  <path d="M32 25 L39 32 L32 39 L25 32 Z" stroke="#e6f2ff" stroke-width="1.6" opacity="0.9"/>
-  <circle cx="32" cy="32" r="2.4" fill="#7cc4ff"/>
-  <path d="M32 8 L32 18 M56 32 L46 32 M32 56 L32 46 M8 32 L18 32" stroke="#3b82c4" stroke-width="1.2" opacity="0.7"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Fracktal mark">
+  <defs>
+    <linearGradient id="ft-blue" x1="68" y1="68" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#84caff"/>
+      <stop offset="1" stop-color="#3b7fd4"/>
+    </linearGradient>
+    <linearGradient id="ft-tile" x1="8" y1="8" x2="248" y2="248" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#10141a"/>
+      <stop offset="1" stop-color="#080a0e"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#ft-tile)"/>
+  <rect x="9" y="9" width="238" height="238" rx="55" fill="none" stroke="#1f2937" stroke-width="2"/>
+  <!-- Outer context frame -->
+  <rect x="56" y="56" width="144" height="144" rx="18" fill="none" stroke="#5aa9ff" stroke-width="8"/>
+  <!-- Recursive cells: one active frame recurses into four smaller frames -->
+  <rect x="68" y="68" width="60" height="60" rx="10" fill="url(#ft-blue)"/>
+  <rect x="136" y="68" width="52" height="52" rx="10" fill="#111a25" stroke="#4d8fd6" stroke-width="5"/>
+  <rect x="68" y="136" width="52" height="52" rx="10" fill="#111a25" stroke="#2f5a88" stroke-width="5"/>
+  <rect x="136" y="136" width="52" height="52" rx="10" fill="#111a25" stroke="#2f5a88" stroke-width="5"/>
+  <!-- Level 2 inside the active cell -->
+  <rect x="78" y="78" width="15" height="15" rx="4" fill="#f2f8ff"/>
+  <rect x="97" y="78" width="15" height="15" rx="4" fill="#0b0e13" fill-opacity="0.78"/>
+  <rect x="78" y="97" width="15" height="15" rx="4" fill="#0b0e13" fill-opacity="0.78"/>
+  <rect x="97" y="97" width="15" height="15" rx="4" fill="#0b0e13" fill-opacity="0.52"/>
+  <!-- Level 3: the recursive seed -->
+  <rect x="81.5" y="81.5" width="8" height="8" rx="2" fill="#2563a8"/>
 </svg>

@@ -40,3 +40,7 @@ Remove private paths if needed.
 
 ## Anything else
 ```
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

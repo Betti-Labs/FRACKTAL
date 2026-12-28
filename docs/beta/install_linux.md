@@ -84,3 +84,7 @@ FRACKTAL_TRANSPORT=streamable-http FRACKTAL_HOST=127.0.0.1 FRACKTAL_PORT=8765 \
 ```
 
 The transport has no built-in authentication. Keep it on loopback.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

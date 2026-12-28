@@ -152,3 +152,7 @@ $PY -m fracktal.cli health --project-id my-project
 | `fracktal hooks session-start\|session-end` | Hook bridge used by agent configs |
 
 All commands accept `--db <path>` or use `FRACKTAL_DB` / `~/.fracktal/memory.db`.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

@@ -1,8 +1,12 @@
 
 # 🧠 Fractal Recursive Symbolic Ontology Engine (FRSOE)
 
+> Historical note: this paper was originally published under Betti Labs.
+> Fracktal, the product built on this research, is now a Larity Labs product.
+> The author, affiliation and file name are kept as historical attribution.
+
 **Author:** Gregory Betti  
-**Affiliation:** Betti Labs — Recursive Systems Division  
+**Affiliation:** Betti Labs — Recursive Systems Division (historical; Fracktal is now a Larity Labs product)  
 **Date:** August 2025  
 
 ---

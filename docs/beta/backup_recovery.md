@@ -82,3 +82,7 @@ content).
   on the next maintenance call; stored data is unchanged. Start it again.
 - Search index problems: `fracktal doctor --repair` rebuilds the full-text
   index from stored records; content hashes are still verified.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

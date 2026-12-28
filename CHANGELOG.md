@@ -233,4 +233,8 @@ line at 0.1.0-beta.1 (`0.1.0b1`); the previous internal line was 2.1.0.
 - **Higher Compression Ratios**: Target 10x+ compression for structured data
 - **Faster Processing**: Sub-millisecond compression for small datasets
 - **Lower Memory Usage**: Optimize for memory-constrained environments
-- **Better Scalability**: Handle datasets of any size efficiently 
+- **Better Scalability**: Handle datasets of any size efficiently
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

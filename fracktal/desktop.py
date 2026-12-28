@@ -28,7 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import __version__
+from . import __publisher__, __tagline__, __version__
 from .codec import estimate_tokens
 from .config import (
     backup_dir,
@@ -50,6 +50,16 @@ STATIC_FILES = {
     "app.js": "application/javascript; charset=utf-8",
     "style.css": "text/css; charset=utf-8",
     "logo.svg": "image/svg+xml",
+    "favicon.svg": "image/svg+xml",
+    "favicon.ico": "image/x-icon",
+}
+
+PRODUCT_INFO = {
+    "name": "Fracktal",
+    "publisher": __publisher__,
+    "tagline": __tagline__,
+    "category": "Local-first persistent memory infrastructure for AI agents.",
+    "foundation": "Recursive fractal information representation and efficient context retrieval.",
 }
 
 
@@ -779,7 +789,11 @@ class DesktopHandler(BaseHTTPRequestHandler):
             path = urllib.parse.unquote(parsed.path)
             query = urllib.parse.parse_qs(parsed.query)
             if path == "/favicon.ico":
-                self._send(204)
+                target = ASSET_DIR / "favicon.ico"
+                if target.is_file():
+                    self._send(200, target.read_bytes(), content_type="image/x-icon", extra_headers={"Cache-Control": "no-cache"})
+                else:
+                    self._send(204)
                 return
             if path == "/" or path == "/index.html":
                 self._serve_index(query)
@@ -851,7 +865,7 @@ class DesktopHandler(BaseHTTPRequestHandler):
         rest = segments[1:]
 
         if method == "GET" and rest == ["session"]:
-            self._json(200, {"csrf_token": app.token, "version": __version__})
+            self._json(200, {"csrf_token": app.token, "version": __version__, "product": PRODUCT_INFO})
             return
         if method == "GET" and rest == ["overview"]:
             self._json(200, app.overview())

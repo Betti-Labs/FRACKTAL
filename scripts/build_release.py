@@ -49,14 +49,14 @@ def sha256_file(path: Path) -> str:
 def bundle_files() -> list[tuple[Path, str]]:
     items: list[tuple[Path, str]] = []
     fixed = [
-        "README.md", "LICENSE", "CHANGELOG.md", "requirements.txt", "setup.py",
+        "README.md", "LICENSE", "NOTICE", "SECURITY.md", "CHANGELOG.md", "requirements.txt", "setup.py",
         "PROGRESS_LEDGER.md", "docs/release_notes.md",
     ]
     for rel in fixed:
         path = ROOT / rel
         if path.exists():
             items.append((path, rel))
-    folders = ["docs/beta", "docs/screenshots", "scripts", "examples", "packaging"]
+    folders = ["docs/beta", "docs/screenshots", "branding", "scripts", "examples", "packaging"]
     for folder in folders:
         base = ROOT / folder
         if not base.exists():
@@ -141,6 +141,10 @@ def main() -> None:
     exe = maybe_build_exe(dist) if args.with_exe else None
     sums, entries = write_checksums(dist)
     manifest = {
+        "product": "Fracktal",
+        "publisher": "Larity Labs",
+        "tagline": "Infinite projects. Finite context.",
+        "category": "Local-first persistent memory infrastructure for AI agents.",
         "package": "fracktal-mcp",
         "version": version,
         "display_version": display_version(version),

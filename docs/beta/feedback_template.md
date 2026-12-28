@@ -44,3 +44,7 @@ Paste the output of:
 ## What one thing should we fix first?
 - ...
 ```
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

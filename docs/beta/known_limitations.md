@@ -68,3 +68,7 @@ This list is deliberately direct. Nothing here is hidden from the beta.
   larger than strictly necessary.
 - The desktop UI is standard HTML/CSS/JS served by Python's `http.server`; it
   has no build step and no external assets.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

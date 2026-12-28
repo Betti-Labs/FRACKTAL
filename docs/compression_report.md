@@ -291,3 +291,7 @@ Raw machine-readable results: `docs/compression_results.json`,
    baseline.
 5. Keep the adaptive selector: do not force Re-Pair/templates when the
    compressed-size estimate shows no win (e.g. `json_records` at 1 MB).
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

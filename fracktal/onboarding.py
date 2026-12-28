@@ -172,11 +172,18 @@ def _write_json(path: Path, data: Dict[str, Any]) -> Optional[Path]:
     return backup
 
 
+def _mcp_command_args() -> list[str]:
+    """Command args that start the MCP server (frozen exe or Python module)."""
+    if getattr(sys, "frozen", False):
+        return ["serve-mcp"]
+    return ["-m", "mcp_server.server"]
+
+
 def mcp_server_entry(db_path: Path) -> Dict[str, Any]:
     return {
         "type": "stdio",
         "command": sys.executable,
-        "args": ["-m", "mcp_server.server"],
+        "args": _mcp_command_args(),
         "env": {"FRACKTAL_DB": str(db_path)},
     }
 
@@ -185,10 +192,11 @@ def _codex_toml_block(db_path: Path) -> str:
     def q(value: str) -> str:
         return json.dumps(value)
 
+    args_json = json.dumps(_mcp_command_args())
     return (
         "[mcp_servers.fracktal]\n"
         f"command = {q(sys.executable)}\n"
-        'args = ["-m", "mcp_server.server"]\n\n'
+        f"args = {args_json}\n\n"
         "[mcp_servers.fracktal.env]\n"
         f"FRACKTAL_DB = {q(str(db_path))}\n"
     )
@@ -649,7 +657,7 @@ def test_agent_connection(
             env["FRACKTAL_DB"] = str(db_path)
         params = StdioServerParameters(
             command=python_executable or sys.executable,
-            args=["-m", "mcp_server.server"],
+            args=_mcp_command_args(),
             env=env,
         )
         async with stdio_client(params) as (read, write):

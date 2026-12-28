@@ -176,3 +176,7 @@ generated git commit history). These remain unmeasured and are listed as gaps.
   aiwg), deterministic and reproducible; real project histories vary.
 - Wall-clock times include Python overhead in this VM only; no speedup claims
   are made beyond measured numbers.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

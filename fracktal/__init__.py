@@ -16,7 +16,13 @@ except ImportError:
     _has_utils = False
 
 __version__ = "0.1.0b1"
-__author__ = "Gregory Betti - Betti Labs"
+__product__ = "Fracktal"
+__publisher__ = "Larity Labs"
+__tagline__ = "Infinite projects. Finite context."
+__category__ = "Local-first persistent memory infrastructure for AI agents."
+__author__ = "Larity Labs"
+__maintainer__ = "Larity Labs"
+__credits__ = "Gregory Betti (original author and research)"
 __email__ = "gorygrey@protonmail.com"
 
 __all__ = [

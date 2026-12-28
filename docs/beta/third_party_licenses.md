@@ -65,3 +65,7 @@ platform may resolve a slightly different set. Run
 - AIWG is an optional external tool and is not bundled. Its license is its own;
   Fracktal does not depend on it.
 - No payment, subscription, license-enforcement or account SDKs are included.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

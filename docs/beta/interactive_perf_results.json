@@ -1,0 +1,98 @@
+{
+  "workload": {
+    "events": 174,
+    "sessions": 12,
+    "full_history_token_estimate": 11818
+  },
+  "query": "Why is the login refresh token test failing and which file and code changed?",
+  "build_context_800": {
+    "iterations": 30,
+    "median_ms": 24.75,
+    "p95_ms": 44.6,
+    "min_ms": 20.12,
+    "max_ms": 48.32,
+    "summary": {
+      "used_tokens": 799,
+      "included_items": 8
+    }
+  },
+  "build_context_1500": {
+    "iterations": 30,
+    "median_ms": 32.62,
+    "p95_ms": 52.45,
+    "min_ms": 20.93,
+    "max_ms": 55.26,
+    "summary": {
+      "used_tokens": 1488,
+      "included_items": 16
+    }
+  },
+  "build_fractal_context_1500": {
+    "iterations": 30,
+    "median_ms": 35.8,
+    "p95_ms": 56.16,
+    "min_ms": 22.67,
+    "max_ms": 57.84,
+    "summary": {
+      "used_tokens": 1499,
+      "included_items": 14,
+      "full_items": 13,
+      "references": 7
+    }
+  },
+  "build_fractal_context_outline_1500": {
+    "iterations": 30,
+    "median_ms": 30.83,
+    "p95_ms": 49.79,
+    "min_ms": 23.43,
+    "max_ms": 53.22,
+    "summary": {
+      "used_tokens": 654,
+      "included_items": 20
+    }
+  },
+  "session_start_with_query": {
+    "iterations": 30,
+    "median_ms": 35.27,
+    "p95_ms": 71.14,
+    "min_ms": 27.61,
+    "max_ms": 73.36,
+    "summary": {
+      "used_tokens": 1081,
+      "counts": {
+        "decisions": 1,
+        "constraints": 0,
+        "failed_approaches": 0,
+        "open_tasks": 4,
+        "unresolved_questions": 0,
+        "recent_changes": 12
+      },
+      "context_builder": "fractal (default config)"
+    }
+  },
+  "session_start_no_query": {
+    "iterations": 30,
+    "median_ms": 7.46,
+    "p95_ms": 27.53,
+    "min_ms": 5.78,
+    "max_ms": 27.68,
+    "summary": {
+      "used_tokens": 474,
+      "counts": {
+        "decisions": 1,
+        "constraints": 0,
+        "failed_approaches": 0,
+        "open_tasks": 4,
+        "unresolved_questions": 0,
+        "recent_changes": 12
+      }
+    }
+  },
+  "environment": {
+    "python": "3.12.3",
+    "platform": "linux",
+    "store": "SQLite WAL, synchronous=FULL",
+    "measurement": "wall-clock perf_counter around the public store call; includes durability writes"
+  },
+  "note": "Local latency measurements only. Token values are Fracktal estimates (ceil(chars/4)), not measured end-to-end agent token savings."
+}

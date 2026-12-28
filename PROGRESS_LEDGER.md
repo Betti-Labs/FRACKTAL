@@ -171,3 +171,7 @@ artifacts preserved. Branch `freebuff/f9c4d2fb99edf1fb7950a9fe`; `main` untouche
 | CI | **passed** | Run 52335785617 on `b0081b5`: all 4 jobs success — ubuntu-latest and windows-latest, Python 3.11 and 3.12 — full tests, CLI smoke, eval dry run, product smoke (setup/hooks/import/MCP handshake), validation harness. |
 | Acceptance outcomes | measured | See `docs/beta/acceptance_report.md`: 120/120 writes, crash integrity ok, `build_context` median 30–32 ms / p95 49 ms; `build_fractal_context` median 199 ms exceeds 100 ms target; token reduction and task success remain unmeasured without an LLM. |
 | Push to main / public release | **not done** | dev branch retained; private beta readiness depends on real-agent evaluation and physical Windows verification. |
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

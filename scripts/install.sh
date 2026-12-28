@@ -5,6 +5,8 @@
 # Optional: PYTHON=python3.12 VENV_DIR=.venv FRACKTAL_DB=~/.fracktal/memory.db
 set -euo pipefail
 
+echo "Fracktal — Infinite projects. Finite context. A Larity Labs product."
+
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROJECT_DIR="$(cd "${1:-$PWD}" && pwd)"
 AGENT="${2:-}"
@@ -30,7 +32,7 @@ echo "==> Testing the MCP server connection"
 
 cat <<EOF
 
-Fracktal is installed.
+Fracktal is installed (a Larity Labs product).
 
 Project:   $PROJECT_DIR ($PROJECT_ID)
 Python:    $VENV_DIR/bin/python

@@ -106,3 +106,7 @@ Remove-Item -Recurse -Force "$HOME\.fracktal"
   `docs/beta/quickstart.md` and report any issue with the bug template.
 - Do not put the database on a network share or synced folder; SQLite locking
   is unreliable there.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

@@ -128,3 +128,7 @@ Original `fracktal/core.py`, `models.py`, `recursive_compression.py`,
 `mcp_server/memory_store.py`, `mcp_server/legacy_server.py`, original tests and
 benchmarks remain unchanged for comparison and migration via
 `fracktal migrate`.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

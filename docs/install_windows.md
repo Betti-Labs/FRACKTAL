@@ -113,3 +113,7 @@ your MCP client to call `restore_working_set(project_id="my-project")`.
   desktop here (CI runs the equivalent CLI steps directly).
 - Windows desktop dashboard rendering and agent app integration were not
   exercised on a physical Windows machine here.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

@@ -260,4 +260,8 @@ FRSOE works with any structured data:
 
 ---
 
-*"Structure itself is compression, and meaning can be recursively encoded through symbolic representations which converge into fractal attractors."* - Gregory Betti 
+*"Structure itself is compression, and meaning can be recursively encoded through symbolic representations which converge into fractal attractors."* - Gregory Betti
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

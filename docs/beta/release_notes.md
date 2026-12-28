@@ -69,3 +69,7 @@ Repository license: MIT (unchanged).
 - Windows CI verified; physical Windows desktop and agent apps not exercised.
 - Standalone executable spec present but not built here.
 - Freebuff automatic session hooks are not supported by that client.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

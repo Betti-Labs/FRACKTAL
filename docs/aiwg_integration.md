@@ -131,3 +131,7 @@ Raw results: `docs/aiwg_validation_results.json`. Reproduce with
 
 - Running AIWG deployment/workflow commands together with FRACKTAL on a live
   project beyond `aiwg init` + artifact import/export (see above).
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

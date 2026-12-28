@@ -110,3 +110,7 @@ GitHub Actions on `ubuntu-latest` and `windows-latest` (Python 3.11 and 3.12).
 - 100 MB / 1 GB fractal compression benchmarks (unchanged from Phase 8).
 - `aiwg use` deployment flows and optional embeddings.
 - macOS.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

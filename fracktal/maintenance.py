@@ -18,12 +18,19 @@ from .background import get_job
 from .store import FracktalStore
 
 
-def _update(store, job_id: str, **fields) -> None:
+def _update(store, job_id: str, *, guard: str = "", expected: tuple[str, ...] = (), **fields) -> None:
     sets = ", ".join(f"{key} = ?" for key in fields)
+    where = "id = ?"
+    params = [*fields.values(), __import__("time").time(), job_id]
+    if guard == "not_cancelled":
+        where += " AND status NOT IN ('cancel_requested', 'cancelled')"
+    elif guard == "expected" and expected:
+        where += " AND status IN (%s)" % ",".join("?" for _ in expected)
+        params.extend(expected)
     with store._write() as conn:
         conn.execute(
-            f"UPDATE maintenance_jobs SET {sets}, updated_at = ? WHERE id = ?",
-            (*fields.values(), __import__("time").time(), job_id),
+            f"UPDATE maintenance_jobs SET {sets}, updated_at = ? WHERE {where}",
+            tuple(params),
         )
 
 
@@ -45,12 +52,20 @@ def run_job(db_path: str, job_id: str) -> int:
         if cursor.rowcount == 0:
             return 0
     try:
-        _update(store, job_id, progress=0.15, message="encoding project records (reads snapshot; writes stay usable)")
+        _update(
+            store,
+            job_id,
+            guard="not_cancelled",
+            progress=0.15,
+            message="encoding project records (reads snapshot; writes stay usable)",
+        )
         options = job["options"] or {}
         result = store.compact_project(job["project_id"], **options)
         _update(
             store,
             job_id,
+            guard="expected",
+            expected=("running",),
             status="completed",
             progress=1.0,
             message="compaction finished" if result.get("compacted") else f"skipped: {result.get('reason', 'no change')}",
@@ -59,12 +74,13 @@ def run_job(db_path: str, job_id: str) -> int:
         return 0
     except BaseException as exc:  # includes KeyboardInterrupt when terminated
         current = get_job(store, job_id)
-        if current and current["status"] == "cancel_requested":
+        if current and current["status"] in {"cancel_requested", "cancelled"}:
             _update(store, job_id, status="cancelled", message="cancelled")
         else:
             _update(
                 store,
                 job_id,
+                guard="not_cancelled",
                 status="failed",
                 message="compaction failed; stored data is unchanged",
                 error=f"{type(exc).__name__}: {exc}",

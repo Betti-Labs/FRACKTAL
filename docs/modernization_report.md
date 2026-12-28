@@ -160,3 +160,7 @@ fracktal doctor
 
 Test result in this environment: **47 passed, 1 skipped** (the plotly
 visualization test, optional dependency).
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

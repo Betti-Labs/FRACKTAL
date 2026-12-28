@@ -11,8 +11,17 @@ The executable supports all CLI commands (`fracktal setup`, `fracktal desktop`,
 
 from pathlib import Path
 
+import sys
+
 project_root = Path(SPECPATH).parent
 assets = project_root / "fracktal" / "desktop_assets"
+icon_path = project_root / "branding" / "fracktal-icon.ico"
+version_file = project_root / "packaging" / "version_info.txt"
+
+exe_options = {
+    "icon": str(icon_path) if icon_path.exists() else None,
+    "version": str(version_file) if (sys.platform == "win32" and version_file.exists()) else None,
+}
 
 a = Analysis(
     [str(project_root / "packaging" / "fracktal_entry.py")],
@@ -62,4 +71,6 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon=exe_options["icon"],
+    version=exe_options["version"],
 )

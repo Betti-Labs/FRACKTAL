@@ -102,3 +102,7 @@ Linux execution is verified in this environment and in CI (see
 (3.11 and 3.12) now passes the full suite, product smoke and validation
 harness. For the 0.1.0-beta.1 product install see
 `docs/beta/install_linux.md` and `docs/beta/quickstart.md`.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

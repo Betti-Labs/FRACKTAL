@@ -103,3 +103,7 @@ a safe dry run and real import into a temporary database:
 
 For Fracktal MCP development itself, point the agent at project
 `fracktal-mcp` and record decisions about this repository in the same store.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

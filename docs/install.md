@@ -160,3 +160,7 @@ It runs well on a 16 GB laptop.
   `verify_store(repair=True)` or `fracktal doctor` to rebuild indexes. Records
   whose content hash no longer matches are reported and not silently changed.
 - **Old JSON memories are missing** - run `fracktal migrate` as shown above.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

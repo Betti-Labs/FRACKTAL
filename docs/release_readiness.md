@@ -99,3 +99,7 @@ What to verify:
 - `prompt_eval_count` is lower with Fracktal than with the full-history baseline
 - answer quality is at least comparable for the same tasks
 - the result still holds when irrelevant history is increased
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

@@ -8,6 +8,7 @@ param(
     [string]$Agent = ""
 )
 $ErrorActionPreference = "Stop"
+Write-Host "Fracktal — Infinite projects. Finite context. A Larity Labs product."
 
 $RepoDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $VenvDir = if ($env:VENV_DIR) { $env:VENV_DIR } else { Join-Path $RepoDir ".venv" }
@@ -44,7 +45,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host ""
-Write-Host "Fracktal is installed."
+Write-Host "Fracktal is installed (a Larity Labs product)."
 Write-Host ""
 Write-Host "Project: $ProjectPath ($ProjectId)"
 Write-Host "Python:  $PythonExe"

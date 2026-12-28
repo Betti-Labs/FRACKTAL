@@ -99,3 +99,7 @@ tampering, archive tampering and store tamper detection (`tests/test_fractal.py`
   environment (see `docs/validation_report.md`).
 - No independent third-party security audit was performed; the final review was
   performed within the same development process with a separate reviewer pass.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

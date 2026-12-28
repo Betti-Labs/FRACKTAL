@@ -75,3 +75,7 @@ Therefore:
 - Built wheel/sdist hashes are recorded in `dist/release_manifest.json` and
   `dist/SHA256SUMS.txt`.
 - Source commit for this beta is recorded in `docs/beta/acceptance_report.md`.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

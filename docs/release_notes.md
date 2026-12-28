@@ -252,3 +252,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -ProjectId my-pro
 
 Per instructions, the verified work is committed on the development branch and
 the branch is retained; `main` is untouched.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

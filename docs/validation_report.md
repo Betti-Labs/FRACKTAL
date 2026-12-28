@@ -232,3 +232,7 @@ timing-dependent values differ:
 - The 20% whole-archive-target is not met against whole-archive Brotli; only the
   practical random-access/block baselines are beaten by >20% on agent-memory
   corpora.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

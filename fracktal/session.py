@@ -71,8 +71,12 @@ def collect_working_state(store: FracktalStore, project_id: str, agent_id: Optio
         d for d in store.list_decisions(project_id, status="superseded", include_superseded=True, limit=10)
     ]
 
-    def typed(memory_type: str) -> List[Dict[str, Any]]:
-        with store._read() as conn:
+    typed_cache: Dict[str, List[Dict[str, Any]]] = {}
+    file_change_rows: List[Any] = []
+    with store._read() as conn:
+        for memory_type in (
+            "plan", "failed_approach", "question", "constraint", "verified_fact"
+        ):
             rows = conn.execute(
                 "SELECT id, summary, preview_text, created_at, tags, path FROM ("
                 "SELECT e.id, e.summary, substr(e.search_text, 1, 300) AS preview_text, "
@@ -81,17 +85,26 @@ def collect_working_state(store: FracktalStore, project_id: str, agent_id: Optio
                 "ORDER BY e.created_at DESC LIMIT ?)",
                 (project_id, memory_type, limit),
             ).fetchall()
-        return [
-            {
-                "id": row["id"],
-                "summary": row["summary"],
-                "preview": (row["preview_text"] or "").strip(),
-                "created_at": row["created_at"],
-                "tags": store._decode_json(row["tags"], []),
-                "path": row["path"],
-            }
-            for row in rows
-        ]
+            typed_cache[memory_type] = [
+                {
+                    "id": row["id"],
+                    "summary": row["summary"],
+                    "preview": (row["preview_text"] or "").strip(),
+                    "created_at": row["created_at"],
+                    "tags": store._decode_json(row["tags"], []),
+                    "path": row["path"],
+                }
+                for row in rows
+            ]
+        file_change_rows = conn.execute(
+            "SELECT id, path, summary, created_at FROM events "
+            "WHERE project_id = ? AND status = 'active' AND event_type = 'file_diff' "
+            "ORDER BY created_at DESC LIMIT ?",
+            (project_id, limit),
+        ).fetchall()
+
+    def typed(memory_type: str) -> List[Dict[str, Any]]:
+        return typed_cache.get(memory_type, [])
 
     open_tasks: List[str] = []
     if checkpoint:
@@ -108,18 +121,10 @@ def collect_working_state(store: FracktalStore, project_id: str, agent_id: Optio
             )
     plan_events = typed("plan")
     plans = [e for e in plan_events if e["summary"] or e["preview"]]
-    recent_changes = []
-    with store._read() as conn:
-        rows = conn.execute(
-            "SELECT id, path, summary, created_at FROM events "
-            "WHERE project_id = ? AND status = 'active' AND event_type = 'file_diff' "
-            "ORDER BY created_at DESC LIMIT ?",
-            (project_id, limit),
-        ).fetchall()
-        recent_changes = [
-            {"id": row["id"], "path": row["path"], "summary": row["summary"], "created_at": row["created_at"]}
-            for row in rows
-        ]
+    recent_changes = [
+        {"id": row["id"], "path": row["path"], "summary": row["summary"], "created_at": row["created_at"]}
+        for row in file_change_rows
+    ]
     failures = [
         e for e in typed("failed_approach")
     ]
@@ -273,17 +278,13 @@ def start_session(
     latency_ms = (time.perf_counter() - started) * 1000.0
     used = estimate_tokens(text)
     try:
-        store.record_context_stat(
-            project_id=project, agent_id=agent_id, builder="session_start",
-            tokens=used, latency_ms=latency_ms, session_id=session,
+        # One transaction for the measured context stat and the activity marker.
+        store.record_session_start_metrics(
+            project_id=project, agent_id=agent_id, session_id=session,
+            tokens=used, latency_ms=latency_ms,
         )
     except Exception:
         pass
-    # Lightweight activity marker without adding conversational noise.
-    store.audit(
-        "session_start", project_id=project, agent_id=agent_id,
-        detail={"session_id": session, "used_tokens": used, "latency_ms": round(latency_ms, 2)},
-    )
     return {
         "project_id": project,
         "agent_id": agent_id,

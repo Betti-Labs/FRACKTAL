@@ -81,3 +81,7 @@ echo '{"session_id":"t2","cwd":"/path/to/project","reason":"user_close"}' | \
   Hook commands on Windows run through PowerShell.
 - MCP alone never gives automatic access to conversations or tool execution.
   Automatic behavior depends on the client's hooks and instruction support.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

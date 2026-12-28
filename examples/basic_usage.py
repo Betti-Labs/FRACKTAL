@@ -27,7 +27,7 @@ def main():
     test_data = {
         "simple_text": "Hello, World! This is a test of FRSOE compression.",
         "json_data": json.dumps({
-            "user": "Gregory Betti",
+            "user": "Larity Labs",
             "action": "created",
             "timestamp": "2025-08-15T10:30:00Z",
             "project": "FRSOE",

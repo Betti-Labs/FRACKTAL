@@ -106,6 +106,27 @@ def cmd_disconnect(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_onboard(args: argparse.Namespace) -> int:
+    from .wizard import run_wizard
+
+    agents = []
+    for value in args.agent or []:
+        agents.extend([a.strip() for a in value.split(",") if a.strip()])
+    result = run_wizard(
+        args.project_dir,
+        project_id=args.project_id,
+        agents=agents,
+        db_path=args.db,
+        import_docs=bool(args.import_docs),
+        patterns=args.patterns,
+        max_files=args.max_files,
+        assume_yes=bool(args.yes),
+        verify_connection=not args.no_verify,
+    )
+    _dump(result)
+    return 0 if result.get("ok", False) else 1
+
+
 def cmd_onboard_project(args: argparse.Namespace) -> int:
     from .config import default_project_id, project_for_path
 
@@ -345,6 +366,18 @@ def register(subparsers: Any) -> Dict[str, Callable[[argparse.Namespace], int]]:
     p.add_argument("--project-dir")
     p.add_argument("--dry-run", action="store_true")
     handlers["disconnect"] = cmd_disconnect
+
+    p = subparsers.add_parser("onboard", help="Interactive onboarding wizard: project, agent, import, connect, verify")
+    p.add_argument("--project-dir", help="Project directory (default: current directory)")
+    p.add_argument("--project-id")
+    p.add_argument("--agent", action="append", help="Agent(s): claude_code, codex, cursor, freebuff, generic")
+    p.add_argument("--import-docs", action="store_true", help="Import project docs into memory (dry run first)")
+    p.add_argument("--patterns", help="Comma-separated file globs for --import-docs")
+    p.add_argument("--max-files", type=int, default=200)
+    p.add_argument("--yes", action="store_true", help="Non-interactive; use defaults for prompts")
+    p.add_argument("--no-verify", action="store_true", help="Skip the MCP connection handshake")
+    p.add_argument("--db")
+    handlers["onboard"] = cmd_onboard
 
     p = subparsers.add_parser("onboard-project", help="Safely import existing project docs into memory")
     p.add_argument("--project-id")

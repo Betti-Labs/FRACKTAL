@@ -140,3 +140,7 @@ Examples seen in the trial outputs:
 3. Compare Fracktal against stronger baselines than "full history inline", such as naive recency truncation or BM25-only retrieval.
 4. Run the same matrix on larger local models to check whether the gains persist as model capacity rises.
 5. Tune the Fracktal context pack for root-cause tasks under extreme noise.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

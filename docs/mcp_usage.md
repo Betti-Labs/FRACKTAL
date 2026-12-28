@@ -189,3 +189,7 @@ Client configuration examples: `examples/clients/` (Freebuff, Claude Code,
 Codex, Cursor, Windows). Streamable HTTP remains opt-in and binds
 `127.0.0.1:8765` by default; there is no built-in HTTP authentication, so keep
 it on loopback or front it with an authenticated proxy.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

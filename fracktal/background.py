@@ -123,11 +123,27 @@ def start_compaction_job(store, project_id: str, **options: Any) -> Dict[str, An
     allowed = {"use_repair", "use_templates", "adaptive", "level"}
     clean_options = {k: v for k, v in options.items() if k in allowed and v is not None}
     with store._write() as conn:
-        conn.execute(
-            "INSERT INTO maintenance_jobs (id, kind, project_id, status, progress, message, options, created_at, updated_at) "
-            "VALUES (?, 'compact', ?, 'queued', 0.0, 'queued', ?, ?, ?)",
-            (job_id, project_id, json.dumps(clean_options), now, now),
-        )
+        # Serialize job creation for one project: two overlapping hooks or
+        # requests must not start two workers for the same snapshot.
+        active = conn.execute(
+            "SELECT id FROM maintenance_jobs WHERE project_id = ? AND kind = 'compact' "
+            "AND status IN ('queued', 'running', 'cancel_requested') "
+            "ORDER BY created_at DESC LIMIT 1",
+            (project_id,),
+        ).fetchone()
+        if active is not None:
+            existing_id = active["id"]
+        else:
+            existing_id = None
+            conn.execute(
+                "INSERT INTO maintenance_jobs (id, kind, project_id, status, progress, message, options, created_at, updated_at) "
+                "VALUES (?, 'compact', ?, 'queued', 0.0, 'queued', ?, ?, ?)",
+                (job_id, project_id, json.dumps(clean_options), now, now),
+            )
+    if existing_id is not None:
+        job = get_job(store, existing_id)
+        if job is not None:
+            return {**job, "already_active": True}
     env = dict(os.environ)
     package_root = str(Path(__file__).resolve().parents[1])
     env["PYTHONPATH"] = package_root + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
@@ -219,17 +235,28 @@ def cancel_job(store, job_id: str) -> Dict[str, Any]:
     if job["status"] in {"completed", "failed", "cancelled", "interrupted"}:
         return {"id": job_id, "status": job["status"], "cancelled": False, "reason": "job already finished"}
     with store._write() as conn:
-        conn.execute(
+        cursor = conn.execute(
             "UPDATE maintenance_jobs SET status = 'cancel_requested', message = 'cancel requested', updated_at = ? "
-            "WHERE id = ?",
+            "WHERE id = ? AND status IN ('queued', 'running', 'cancel_requested')",
             (now, job_id),
         )
+        if cursor.rowcount == 0:
+            # The worker finished between the read and the cancel request.
+            current = get_job(store, job_id) or job
+            return {
+                "id": job_id,
+                "status": current.get("status"),
+                "cancelled": False,
+                "reason": "job already finished",
+            }
     pid = job.get("pid")
     if pid and _pid_alive(int(pid)):
         _terminate(int(pid))
     with store._write() as conn:
+        # Never overwrite a result the worker already committed.
         conn.execute(
-            "UPDATE maintenance_jobs SET status = 'cancelled', message = 'cancelled', updated_at = ? WHERE id = ?",
+            "UPDATE maintenance_jobs SET status = 'cancelled', message = 'cancelled', updated_at = ? "
+            "WHERE id = ? AND status IN ('queued', 'running', 'cancel_requested')",
             (time.time(), job_id),
         )
     if job.get("project_id"):

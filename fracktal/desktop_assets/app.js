@@ -5,6 +5,7 @@
   var state = {
     csrf: null,
     version: "",
+    product: { name: "Fracktal", publisher: "Larity Labs", tagline: "Infinite projects. Finite context.", category: "Local-first persistent memory infrastructure for AI agents." },
     renderSeq: 0,
     agentResult: null,
     memFilters: { query: "", project_id: "", agent_id: "", memory_type: "", status: "", date_from: "", date_to: "" }
@@ -1103,7 +1104,28 @@
               diagOut
             ),
             el("div", { class: "section-title", text: "Backups" }),
-            el("div", { class: "card" }, backupTable)
+            el("div", { class: "card" }, backupTable),
+            el("div", { class: "section-title", text: "About" }),
+            el("div", { class: "card", id: "about-card" },
+              el("div", { class: "about-head" },
+                el("img", { src: "/assets/logo.svg", alt: "Fracktal logo", class: "about-logo" }),
+                el("div", {},
+                  el("div", { class: "brand-name", text: "FRACKTAL" }),
+                  el("div", { class: "muted small", text: state.product.tagline }),
+                  el("div", { class: "brand-org", text: "A Larity Labs product" })
+                )
+              ),
+              el("dl", { class: "kv" },
+                el("dt", { text: "Product" }), el("dd", { text: "Fracktal" }),
+                el("dt", { text: "Developer and publisher" }), el("dd", { text: state.product.publisher }),
+                el("dt", { text: "Category" }), el("dd", { text: state.product.category }),
+                el("dt", { text: "Desktop version" }), el("dd", { text: state.version || "unknown" }),
+                el("dt", { text: "Package" }), el("dd", { text: "fracktal-mcp (technical and MCP integration name)" }),
+                el("dt", { text: "Research foundation" }), el("dd", { text: "Recursive fractal information representation and efficient context retrieval" }),
+                el("dt", { text: "Privacy" }), el("dd", { text: "Local only: no telemetry, no cloud account, no external network calls" }),
+                el("dt", { text: "License" }), el("dd", { text: "MIT (repository license unchanged)" })
+              )
+            )
           )
         ),
         el("div", { class: "row mt-24" }, saveBtn)
@@ -1165,6 +1187,7 @@
     api("/api/session").then(function (session) {
       state.csrf = session.csrf_token;
       state.version = session.version || "";
+      if (session.product) state.product = session.product;
       $("#version-label").textContent = "Fracktal Desktop v" + state.version;
       if (!location.hash) location.hash = "#/dashboard";
       renderRoute();

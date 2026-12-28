@@ -1,0 +1,13 @@
+Fracktal — Infinite projects. Finite context.
+Fracktal is a Larity Labs product.
+
+Developer and publisher: Larity Labs
+Technical package and integration name: Fracktal MCP (fracktal-mcp)
+
+Research foundation: recursive fractal information representation and efficient
+context retrieval (FRSOE, Gregory Betti).
+
+Historical attribution: Fracktal and the FRSOE research paper were originally
+developed and published under Betti Labs. The repository license (MIT,
+Copyright (c) 2024 Gregory Betti - Betti Labs) is preserved unchanged in
+LICENSE. Contributor credits and Git history are preserved.

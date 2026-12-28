@@ -97,9 +97,17 @@ def _classify_event(event: Dict[str, Any]) -> str:
     return "evidence"
 
 
-def _full_event(store: FracktalStore, event_id: str, agent_id: Optional[str]) -> Optional[Dict[str, Any]]:
+def _full_event(
+    store: FracktalStore,
+    event_id: str,
+    agent_id: Optional[str],
+    prefetched: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> Optional[Dict[str, Any]]:
     try:
-        record = store.retrieve_memory(event_id, agent_id=agent_id)
+        if prefetched is not None:
+            record = prefetched.get(event_id)
+        else:
+            record = store.retrieve_memory(event_id, agent_id=agent_id)
     except Exception:
         return None
     if not record:
@@ -365,6 +373,7 @@ def build_fractal_context(
         session_id=session_id,
         agent_id=agent_id,
         include_private=include_private,
+        include_preview=False,
     )
     # Decision and checkpoint events are represented by their structured cards
     # (with supersession markers); keeping raw copies in the generic evidence
@@ -376,18 +385,10 @@ def build_fractal_context(
         and "noise" not in {str(t).lower() for t in (e.get("tags") or [])}
     ]
     critical_events = [e for e in recent_events if _classify_event(e) == "constraint"]
-    for event in critical_events[:40]:
-        full = _full_event(store, event["id"], agent_id)
-        if full is None:
-            continue
-        card = _card_from_event(full, "constraint", full["content"] or event.get("preview") or "")
-        add_card(card)
-
-    # 4. Query-relevant events (structural search) -------------------------
-    search_results_ids: List[str] = []
+    search_results: List[Any] = []
     if query_lower:
         try:
-            results = store.search_memories(
+            search_results = store.search_memories(
                 query,
                 limit=max(max_items * 2, 10),
                 project_id=project_id,
@@ -396,11 +397,34 @@ def build_fractal_context(
                 include_private=include_private,
             )
         except Exception:
-            results = []
-        for result in results:
+            search_results = []
+
+    # Batched retrieval: one query for every event the builder may need.
+    batch_ids: List[str] = [e["id"] for e in critical_events[:40]]
+    batch_ids.extend(r.id for r in search_results)
+    batch_limit = max(max_items * 4, 40)
+    batch_ids.extend(e["id"] for e in recent_events[:batch_limit])
+    prefetched: Optional[Dict[str, Dict[str, Any]]] = None
+    if batch_ids:
+        try:
+            prefetched = store.retrieve_memories(batch_ids, agent_id=agent_id)
+        except Exception:
+            prefetched = None
+
+    for event in critical_events[:40]:
+        full = _full_event(store, event["id"], agent_id, prefetched)
+        if full is None:
+            continue
+        card = _card_from_event(full, "constraint", full["content"] or event.get("preview") or "")
+        add_card(card)
+
+    # 4. Query-relevant events (structural search) -------------------------
+    search_results_ids: List[str] = []
+    if query_lower:
+        for result in search_results:
             if result.id in seen_ids:
                 continue
-            full = _full_event(store, result.id, agent_id)
+            full = _full_event(store, result.id, agent_id, prefetched)
             if full is None:
                 continue
             if full.get("event_type") == "decision" or (full.get("metadata") or {}).get("kind") == "decision":
@@ -414,7 +438,7 @@ def build_fractal_context(
     for event in recent_events:
         if event["id"] in seen_ids:
             continue
-        full = _full_event(store, event["id"], agent_id)
+        full = _full_event(store, event["id"], agent_id, prefetched)
         if full is None:
             continue
         role = "constraint" if _classify_event(full) == "constraint" else "evidence"

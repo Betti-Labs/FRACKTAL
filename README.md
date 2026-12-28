@@ -1,6 +1,8 @@
 # Fracktal — Infinite projects. Finite context.
 
-Fracktal is local-first persistent memory for AI coding agents. It helps
+**A Larity Labs product.**
+
+Fracktal is local-first persistent memory infrastructure for AI agents. It helps
 agents stop re-learning the same project in every session: it keeps project
 knowledge in one local SQLite database, gives each agent a compact working-set
 pack at session start, and saves a recoverable checkpoint at session end.
@@ -19,6 +21,15 @@ sessions and across agents.
   small Python server (no Electron, no external assets).
 - **Private beta 0.1.0-beta.1** (`0.1.0b1`). The repository MIT license is
   unchanged.
+
+| Product identity | |
+| --- | --- |
+| Product name | Fracktal |
+| Developer and publisher | Larity Labs |
+| Tagline | Infinite projects. Finite context. |
+| Category | Local-first persistent memory infrastructure for AI agents |
+| Research foundation | Recursive fractal information representation and efficient context retrieval |
+| Technical package | `fracktal-mcp` (Fracktal MCP) |
 
 ![Fracktal Desktop dashboard](docs/screenshots/desktop-dashboard.png)
 
@@ -58,6 +69,12 @@ $PY -m fracktal.cli test-connection
 Then open the project in your agent and work. Connect more agents with
 `fracktal connect --agent codex|cursor|freebuff`. Open the dashboard with
 `fracktal desktop`.
+
+> Repository note: the GitHub repository is still at
+> `github.com/Betti-Labs/FRACKTAL` while the transfer to the Larity Labs
+> organization is pending. Clone URLs will change to
+> `github.com/laritylabs/FRACKTAL` after the transfer is confirmed (see
+> [repository transfer](docs/beta/repository_transfer.md)).
 
 Install, upgrade, uninstall and troubleshooting: **[beta docs](docs/beta/README.md)**
 · [Quick start](docs/beta/quickstart.md) · [Windows](docs/beta/install_windows.md)
@@ -142,6 +159,17 @@ Resources: `fracktal://projects`,
 Details and raw data: [acceptance report](docs/beta/acceptance_report.md),
 [validation_results.json](docs/validation_results.json),
 [agent_eval_dryrun.json](docs/agent_eval_dryrun.json).
+
+## Brand and attribution
+
+Fracktal is developed and published by Larity Labs. The canonical visual
+identity (logo, icon, favicon, wordmark, social preview) lives in
+[`branding/`](branding) and is bundled in the desktop app and executables.
+Fracktal MCP stays the technical package and integration name.
+
+Fracktal and the FRSOE research paper were originally published under Betti
+Labs. That historical attribution, contributor credits and the MIT license
+(Copyright (c) 2024 Gregory Betti - Betti Labs) are preserved. See [NOTICE](NOTICE).
 
 ## Preserved fractal compression research (Phase 6–12)
 

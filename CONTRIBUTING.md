@@ -220,4 +220,8 @@ By contributing to FRACKTAL, you agree that your contributions will be licensed 
 
 ---
 
-Thank you for contributing to advancing semantic compression technology! Your contributions help push the boundaries of what's possible in data compression and information theory. 
+Thank you for contributing to advancing semantic compression technology! Your contributions help push the boundaries of what's possible in data compression and information theory.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

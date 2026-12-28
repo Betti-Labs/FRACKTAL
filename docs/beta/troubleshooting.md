@@ -101,3 +101,7 @@ you delete it.
 
 **AIWG** — `.aiwg/` is optional. If it is missing, Fracktal works normally.
 Run `fracktal aiwg status --project-id X` to check the adapter.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*

@@ -1,0 +1,34 @@
+name: Feature request
+description: Suggest an improvement for Fracktal (a Larity Labs product)
+labels: ["enhancement", "beta"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or need
+      description: What are you trying to do, and what blocks you today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Agent integration (Claude Code, Codex, Cursor, Freebuff, generic MCP)
+        - Fracktal Desktop
+        - Session continuity and hooks
+        - Memory search and context retrieval
+        - Onboarding and import
+        - Install, upgrade, Windows app
+        - Documentation
+        - Other
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

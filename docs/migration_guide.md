@@ -84,3 +84,7 @@ Fracktal does not modify existing AIWG files; it only writes under
 `fracktal doctor` reports SQLite integrity (`ok`), events checked, digest
 failures, FTS row counts and repaired status. A non-empty `failures` list means
 data is corrupted; restore from backup before continuing.
+
+---
+
+*Fracktal is a Larity Labs product. Infinite projects. Finite context.*
