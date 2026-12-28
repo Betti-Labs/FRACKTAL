@@ -136,19 +136,45 @@ jobs:
       - name: Test silent install and uninstall
         shell: pwsh
         run: |
-          $installer = Get-ChildItem packaging\output\Fracktal-Setup-*.exe | Select-Object -First 1
-          $installDir = Join-Path $env:RUNNER_TEMP "FracktalInstalled"
-          Start-Process -Wait -FilePath $installer.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$installDir", "/TASKS=addtopath"
-          $installedExe = Join-Path $installDir "fracktal.exe"
-          if (-not (Test-Path $installedExe)) { throw "Installer did not install fracktal.exe" }
-          $version = & $installedExe version
-          if ($version.Trim() -ne "0.1.0b1") { throw "Installed exe version mismatch: $version" }
-          if (-not (Test-Path (Join-Path $installDir "docs\quickstart.md"))) { throw "Docs missing from install" }
-          $env:FRACKTAL_HOME = Join-Path $env:RUNNER_TEMP "fracktal-installed-home"
-          & $installedExe diagnostics --db "$env:FRACKTAL_HOME\memory.db" | Out-Null
-          $uninstaller = Join-Path $installDir "unins000.exe"
-          Start-Process -Wait -FilePath $uninstaller -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
-          if (Test-Path $installedExe) { throw "Uninstaller left fracktal.exe behind" }
+          $ErrorActionPreference = 'Stop'
+          try {
+            $installer = Get-ChildItem packaging\output\Fracktal-Setup-*.exe | Select-Object -First 1
+            Write-Host "Installer: $($installer.FullName) ($($installer.Length) bytes)"
+            $installDir = Join-Path $env:RUNNER_TEMP "FracktalInstalled"
+            if (Test-Path $installDir) { Remove-Item -Recurse -Force $installDir }
+            $p = Start-Process -Wait -PassThru -FilePath $installer.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$installDir", "/TASKS=addtopath"
+            Write-Host "Installer exit code: $($p.ExitCode)"
+            $installedExe = Join-Path $installDir "fracktal.exe"
+            for ($i = 0; $i -lt 30 -and -not (Test-Path $installedExe); $i++) { Start-Sleep -Seconds 1 }
+            if (-not (Test-Path $installedExe)) {
+              Write-Host "Install dir: $installDir"; Get-ChildItem $installDir -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name }
+              $defaultDir = Join-Path $env:LOCALAPPDATA "Programs\Fracktal"
+              Write-Host "Default dir: $defaultDir"; Get-ChildItem $defaultDir -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name }
+              throw "Installer did not install fracktal.exe (exit $($p.ExitCode))"
+            }
+            Write-Host "Installed files:"; Get-ChildItem $installDir | ForEach-Object { Write-Host $_.Name }
+            $versionOut = (& $installedExe version 2>&1 | Out-String).Trim()
+            Write-Host "Installed version output: [$versionOut]"
+            if ($versionOut -ne "0.1.0b1") { throw "Installed exe version mismatch: $versionOut" }
+            if (-not (Test-Path (Join-Path $installDir "docs\quickstart.md"))) { throw "Docs missing from install" }
+            $env:FRACKTAL_HOME = Join-Path $env:RUNNER_TEMP "fracktal-installed-home"
+            & $installedExe diagnostics --db "$env:FRACKTAL_HOME\memory.db" 2>&1 | Out-Host
+            Write-Host "Diagnostics exit code: $LASTEXITCODE"
+            if ($LASTEXITCODE -ne 0) { throw "Installed exe diagnostics failed" }
+            $uninstaller = Join-Path $installDir "unins000.exe"
+            if (-not (Test-Path $uninstaller)) { throw "Uninstaller missing: $uninstaller" }
+            $u = Start-Process -Wait -PassThru -FilePath $uninstaller -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+            Write-Host "Uninstaller exit code: $($u.ExitCode)"
+            for ($i = 0; $i -lt 60 -and (Test-Path $installedExe); $i++) { Start-Sleep -Seconds 1 }
+            if (Test-Path $installedExe) {
+              Write-Host "Remaining files:"; Get-ChildItem $installDir -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name }
+              throw "Uninstaller left fracktal.exe behind"
+            }
+            Write-Host "Silent install/uninstall OK"
+          } catch {
+            Write-Host "::error::Silent install test failed: $($_.Exception.Message)"
+            throw
+          }
       - name: Stage portable bundle and checksums
         shell: pwsh
         run: |
