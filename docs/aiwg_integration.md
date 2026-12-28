@@ -1,0 +1,102 @@
+# Optional AIWG interoperability
+
+[AIWG](https://github.com/jmagly/aiwg) (AI Working Group) gives an AI assistant
+reusable agents, skills, commands and workflow rules. It saves project
+artifacts such as requirements, architecture decisions and test plans in a
+`.aiwg/` folder in the project. AIWG is the workflow and governance layer: it
+decides what a role does, what to check, and which documents must exist.
+
+FRACKTAL is the memory layer. It keeps a compressed, hash-verified record of
+work events and artifacts, and it returns a small, token-bounded context pack
+for a specific question.
+
+The two tools complement each other:
+
+| Concern | Owner |
+|---------|-------|
+| Agent roles, workflow steps, approvals, document rules | AIWG |
+| Long-term event history, decisions, checkpoints, context packs | FRACKTAL |
+| Authoritative project documents (requirements, architecture, test plans) | AIWG (`.aiwg/`) |
+| Verified copy of those documents, searchable and packed with event context | FRACKTAL |
+
+FRACKTAL does not depend on AIWG. No AIWG code is imported and no AIWG
+package is installed. The adapter only reads files in `.aiwg/` and, when asked,
+writes inside `.aiwg/fracktal/`.
+
+## What the adapter does
+
+`fracktal/aiwg.py` provides three functions and three CLI commands.
+
+### 1. Import artifacts
+
+```bash
+fracktal aiwg import --project-id my-project
+```
+
+- Finds the nearest `.aiwg/` folder from the current directory (or use
+  `--aiwg-dir`).
+- Reads `.md`, `.markdown`, `.txt`, `.json`, `.yaml`, `.yml`, `.rst` files up
+  to 5 MB each. Skips `.aiwg/fracktal/` so its own exports are not re-imported.
+- Stores each file as an `artifact` event with `source=aiwg`, the relative
+  path, the directory names as tags, and the SHA-256 in metadata.
+- Files with the same path and hash are skipped. Changed files are imported
+  again. Repeated runs are cheap.
+
+### 2. Show sync status
+
+```bash
+fracktal aiwg status --project-id my-project
+```
+
+Reports which `.aiwg/` artifacts are new, changed, unchanged, or missing since
+the last import. Use it to see when FRACKTAL's memory is behind the documents.
+
+### 3. Export a working-set snapshot
+
+```bash
+fracktal aiwg export --project-id my-project --query "auth regression" --token-budget 1500
+```
+
+Writes `.aiwg/fracktal/working-set.md`. It contains the active decisions and a
+token-bounded context pack built by `build_context`. AIWG workflows can read
+this file at the start of a task. FRACKTAL never edits other AIWG files.
+
+## Python API
+
+```python
+from pathlib import Path
+from fracktal.store import FracktalStore
+from fracktal import aiwg
+
+store = FracktalStore()  # ~/.fracktal/memory.db
+aiwg_dir = Path("my-repo/.aiwg")
+aiwg.import_aiwg(store, "my-project", aiwg_dir)
+context = store.build_context("my-project", query="what must the API return?", token_budget=1200)
+aiwg.export_context(store, "my-project", aiwg_dir, query="API contract", token_budget=1200)
+```
+
+## Suggested combined workflow
+
+1. AIWG deploys the workflows and creates `.aiwg/` documents as usual.
+2. At the start of a session, the agent calls `restore_working_set` and
+   `build_context` from FRACKTAL.
+3. During the session, the agent records tool runs, diffs, tests and decisions
+   in FRACKTAL.
+4. After AIWG writes or updates a document under `.aiwg/`, run
+   `fracktal aiwg import` so the memory stays current.
+5. When an AIWG workflow needs a compact history, run
+   `fracktal aiwg export`.
+
+## What was verified and what was not
+
+Verified in this repository:
+
+- Reading a `.aiwg/` tree, importing artifacts, skipping unchanged files,
+  detecting changed files, and searching imported artifacts (`tests/test_store.py`).
+- Exporting `.aiwg/fracktal/working-set.md` and not re-importing it.
+- The adapter runs with no AIWG package installed.
+
+Not verified here:
+
+- Running the real AIWG CLI or its workflows together with FRACKTAL on a live
+  project. AIWG was inspected from its public documentation only.

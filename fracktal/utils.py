@@ -24,7 +24,7 @@ try:
     _has_visualization = True
 except ImportError:
     _has_visualization = False
-    print("Warning: matplotlib/seaborn/networkx/plotly not available. Visualization functions disabled.")
+    # Do not print here: stdout is reserved for the MCP stdio protocol.
 
 
 def entropy_analysis(codex_map: CodexMap, hash_depths: List[int] = None) -> Dict[str, Any]:

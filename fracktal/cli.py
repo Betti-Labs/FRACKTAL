@@ -134,14 +134,15 @@ def analyze_file(input_path: str, hash_depth: int = 4, verbose: bool = False):
                   f"{details['occurrences']} occurrences, "
                   f"{details['space_saved']} symbols saved")
     
-    # Entropy analysis
+        # Entropy analysis
     entropy = analysis['frsoe_analysis']
     print(f"\n🧮 Entropy Analysis:")
-    print(f"  Structural Entropy: {entropy['structural_entropy']:.3f}")
+    print(f"  Original Entropy: {entropy['original_entropy']:.3f}")
     print(f"  Symbolic Entropy: {entropy['symbolic_entropy']:.3f}")
     print(f"  Entropy Preservation: {entropy['entropy_preservation']:.3f}")
-    
+
     return analysis
+
 
 
 def benchmark_file(input_path: str, verbose: bool = False):
@@ -206,10 +207,55 @@ def benchmark_file(input_path: str, verbose: bool = False):
     return results
 
 
+def migrate_legacy(legacy_dir: str, db_path: Optional[str] = None, project_id: Optional[str] = None):
+    """Import original JSON codex memories into the SQLite store."""
+    from .store import FracktalStore
+
+    store = FracktalStore(db_path=db_path)
+    result = store.import_legacy_dir(legacy_dir, project_id=project_id)
+    print(json.dumps(result, indent=2))
+    return result
+
+
+def aiwg_command(action: str, project_id: str, aiwg_dir: Optional[str], db_path: Optional[str] = None,
+                 query: Optional[str] = None, token_budget: int = 1500):
+    """Optional AIWG interoperability commands (import / status / export)."""
+    from pathlib import Path
+    from . import aiwg
+    from .store import FracktalStore
+
+    store = FracktalStore(db_path=db_path)
+    directory = aiwg_dir or aiwg.discover_aiwg(Path.cwd())
+    if directory is None:
+        print(json.dumps({"error": "No .aiwg directory found. Pass --aiwg-dir."}, indent=2))
+        return None
+    if action == "import":
+        result = aiwg.import_aiwg(store, project_id, directory)
+    elif action == "status":
+        result = aiwg.status(store, project_id, directory)
+    elif action == "export":
+        result = aiwg.export_context(store, project_id, directory, query=query, token_budget=token_budget)
+    else:
+        raise ValueError(f"Unknown AIWG action: {action}")
+    print(json.dumps(result, indent=2))
+    return result
+
+
+def doctor(db_path: Optional[str] = None):
+    """Check the memory store for integrity problems."""
+    from .store import FracktalStore
+
+    store = FracktalStore(db_path=db_path)
+    report = store.verify_integrity(repair=False)
+    report["stats"] = store.get_stats()
+    print(json.dumps(report, indent=2, default=str))
+    return report
+
+
 def main():
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(
-        description="FRACKTAL: Advanced semantic compression through recursive symbolic pattern recognition",
+        description="FRACKTAL: Advanced semantic compression and persistent memory for AI agents",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -218,6 +264,9 @@ Examples:
   fracktal decompress input.fracktal             # Decompress a file
   fracktal analyze input.txt                     # Analyze file structure
   fracktal benchmark input.txt                   # Run compression benchmarks
+  fracktal migrate ./fracktal_memories           # Import original JSON memories
+  fracktal doctor                                 # Verify store integrity
+  fracktal aiwg import --project-id my-project   # Import .aiwg artifacts
         """
     )
     
@@ -248,6 +297,25 @@ Examples:
     benchmark_parser = subparsers.add_parser('benchmark', help='Run compression benchmarks')
     benchmark_parser.add_argument('input', help='Input file path')
     benchmark_parser.add_argument('-v', '--verbose', action='store_true', help='Verbose output')
+
+    # Migrate command (legacy JSON codex directory -> SQLite store)
+    migrate_parser = subparsers.add_parser('migrate', help='Import original JSON memories into the SQLite store')
+    migrate_parser.add_argument('legacy_dir', help='Directory with original codex JSON files')
+    migrate_parser.add_argument('--db', help='SQLite database path (default: FRACKTAL_DB or ~/.fracktal/memory.db)')
+    migrate_parser.add_argument('--project-id', help='Move all imported records into this project')
+
+    # Doctor command
+    doctor_parser = subparsers.add_parser('doctor', help='Verify storage integrity')
+    doctor_parser.add_argument('--db', help='SQLite database path')
+
+    # AIWG command
+    aiwg_parser = subparsers.add_parser('aiwg', help='Optional AIWG interoperability')
+    aiwg_parser.add_argument('action', choices=['import', 'status', 'export'])
+    aiwg_parser.add_argument('--project-id', required=True)
+    aiwg_parser.add_argument('--aiwg-dir', help='Path to .aiwg directory (auto-detected if omitted)')
+    aiwg_parser.add_argument('--db', help='SQLite database path')
+    aiwg_parser.add_argument('--query', help='Query for export')
+    aiwg_parser.add_argument('--token-budget', type=int, default=1500)
     
     args = parser.parse_args()
     
@@ -268,6 +336,12 @@ Examples:
             analyze_file(args.input, args.hash_depth, args.verbose)
         elif args.command == 'benchmark':
             benchmark_file(args.input, args.verbose)
+        elif args.command == 'migrate':
+            migrate_legacy(args.legacy_dir, args.db, args.project_id)
+        elif args.command == 'doctor':
+            doctor(args.db)
+        elif args.command == 'aiwg':
+            aiwg_command(args.action, args.project_id, args.aiwg_dir, args.db, args.query, args.token_budget)
     
     except FileNotFoundError as e:
         print(f"❌ Error: File not found - {e}")

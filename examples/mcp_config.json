@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "fracktal-memory": {
+      "command": "/path/to/venv/bin/python",
+      "args": ["-m", "mcp_server.server"],
+      "env": {
+        "FRACKTAL_DB": "/path/to/fracktal/memory.db",
+        "FRACKTAL_TRANSPORT": "stdio"
+      }
+    }
+  }
+}

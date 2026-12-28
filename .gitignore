@@ -15,3 +15,6 @@ tmp_rebuild_check/
 .ollama_context_heavy_qwen_trial*/
 .ollama_context_stress*/
 .ollama_overnight_context*/
+.validation_work/
+*.db-wal
+*.db-shm

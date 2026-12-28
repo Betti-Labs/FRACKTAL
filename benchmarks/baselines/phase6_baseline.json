@@ -1,0 +1,592 @@
+{
+  "phase": 6,
+  "frozen_at": "2026-12-28T14:00:48Z",
+  "source_revision": "596db420b7290e5ca6f8ea849a61002eb8e5124f",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-38-generic-x86_64-with-glibc2.39",
+    "sqlite": "3.45.1",
+    "machine": "x86_64",
+    "cpu_count": 2
+  },
+  "dataset": {
+    "name": "benchmarks/validation.py build_workload(seed=42)",
+    "events": 174,
+    "dataset_sha256": "e23f69afd2815c4a5eb3a64f3fb065f3ec3f44757d4ea760ee9623bddc605955"
+  },
+  "tests": {
+    "passed": 47,
+    "skipped": 1
+  },
+  "validation": {
+    "generated_at": "2026-12-28T14:00:17Z",
+    "environment": {
+      "python": "3.12.3",
+      "platform": "linux",
+      "sqlite": "3.45.1",
+      "token_estimator": "ceil(chars/4), plus word count; tiktoken only if installed",
+      "tiktoken_available": false
+    },
+    "workload": {
+      "project_id": "research-agent",
+      "seed": 42,
+      "sessions": 12,
+      "events": 174,
+      "event_types": {
+        "checkpoint": 12,
+        "decision": 1,
+        "file_diff": 73,
+        "note": 25,
+        "plan_update": 1,
+        "test_result": 1,
+        "tool_run": 61
+      },
+      "files": 8,
+      "raw_content_bytes": 47029,
+      "raw_json_bytes": 80091,
+      "tasks": [
+        {
+          "name": "refresh_token_root_cause",
+          "query": "Why is the login refresh token test failing and which file and code changed?",
+          "required_facts": [
+            "test_login_refresh_token",
+            "src/refresh/session.py",
+            "token_store.latest"
+          ]
+        },
+        {
+          "name": "vector_store_decision",
+          "query": "What did we decide about the vector store and the storage backend?",
+          "required_facts": [
+            "SQLite WAL",
+            "16 GB RAM"
+          ]
+        },
+        {
+          "name": "cache_flag_condition",
+          "query": "Which config flag is linked to the cache misses and when do they spike?",
+          "required_facts": [
+            "tenant flag beta=true",
+            "bootstrap warmup"
+          ]
+        },
+        {
+          "name": "next_steps_from_checkpoint",
+          "query": "What are the next steps and open tasks in the latest checkpoint?",
+          "required_facts": [
+            "add regression test",
+            "document token rotation"
+          ]
+        },
+        {
+          "name": "legacy_index_migration",
+          "query": "Which migration script dropped the legacy index and what index name did it drop?",
+          "required_facts": [
+            "migrate_drop_legacy_index.py",
+            "idx_events_legacy"
+          ]
+        }
+      ]
+    },
+    "storage": {
+      "raw_json_bytes": 80091,
+      "file_memory_bytes": 72333,
+      "new_store_db_bytes": 475136,
+      "legacy_store_dir_bytes": 19578195,
+      "new_vs_raw": 5.932,
+      "legacy_vs_raw": 244.45,
+      "new_content_compression_ratio": 1.518,
+      "new_store": {
+        "events_stored": 174,
+        "lossless_failures": [],
+        "store_ms_median": 4.741,
+        "store_ms_mean": 6.017,
+        "retrieve_ms_median": 0.389,
+        "retrieve_ms_mean": 0.399,
+        "db_bytes": 475136,
+        "raw_bytes": 47117,
+        "stored_bytes": 31043,
+        "compression_ratio": 1.518
+      },
+      "legacy_store": {
+        "events_stored": 174,
+        "lossless_failures": [],
+        "store_ms_median": 18.989,
+        "store_ms_mean": 19.44,
+        "retrieve_ms_median": 1.304,
+        "retrieve_ms_mean": 1.375,
+        "dir_bytes": 19578195
+      }
+    },
+    "overhead": {
+      "zlib_compress_ms_total": 4.18,
+      "zlib_decompress_ms_total": 0.58,
+      "zlib_compress_ms_per_event": 0.024,
+      "zlib_decompress_ms_per_event": 0.003,
+      "new_store_ms_per_event": 6.017,
+      "new_retrieve_ms_per_event": 0.399,
+      "legacy_store_ms_per_event": 19.44,
+      "legacy_retrieve_ms_per_event": 1.375
+    },
+    "contexts": {
+      "full_history": {
+        "strategy": "full_history",
+        "tasks": [
+          {
+            "task": "refresh_token_root_cause",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 71143,
+            "tokens_estimate": 17786,
+            "tokens_word": 19037,
+            "tokens_tiktoken": null,
+            "latency_ms": 0.161
+          },
+          {
+            "task": "vector_store_decision",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 71143,
+            "tokens_estimate": 17786,
+            "tokens_word": 19037,
+            "tokens_tiktoken": null,
+            "latency_ms": 0.216
+          },
+          {
+            "task": "cache_flag_condition",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 71143,
+            "tokens_estimate": 17786,
+            "tokens_word": 19037,
+            "tokens_tiktoken": null,
+            "latency_ms": 0.208
+          },
+          {
+            "task": "next_steps_from_checkpoint",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 71143,
+            "tokens_estimate": 17786,
+            "tokens_word": 19037,
+            "tokens_tiktoken": null,
+            "latency_ms": 0.192
+          },
+          {
+            "task": "legacy_index_migration",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 71143,
+            "tokens_estimate": 17786,
+            "tokens_word": 19037,
+            "tokens_tiktoken": null,
+            "latency_ms": 0.133
+          }
+        ],
+        "avg_coverage": 1.0,
+        "full_recovery_rate": 1.0,
+        "avg_tokens_estimate": 17786.0,
+        "avg_tokens_word": 19037.0,
+        "avg_tokens_tiktoken": null,
+        "median_latency_ms": 0.192,
+        "p95_latency_ms": 0.216,
+        "token_saving_vs_full_history_pct": 0.0
+      },
+      "file_memory": {
+        "strategy": "file_memory",
+        "tasks": [
+          {
+            "task": "refresh_token_root_cause",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 4115,
+            "tokens_estimate": 1029,
+            "tokens_word": 825,
+            "tokens_tiktoken": null,
+            "latency_ms": 0.344
+          },
+          {
+            "task": "vector_store_decision",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 4697,
+            "tokens_estimate": 1175,
+            "tokens_word": 1082,
+            "tokens_tiktoken": null,
+            "latency_ms": 0.283
+          },
+          {
+            "task": "cache_flag_condition",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 4955,
+            "tokens_estimate": 1239,
+            "tokens_word": 1200,
+            "tokens_tiktoken": null,
+            "latency_ms": 0.322
+          },
+          {
+            "task": "next_steps_from_checkpoint",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 4115,
+            "tokens_estimate": 1029,
+            "tokens_word": 825,
+            "tokens_tiktoken": null,
+            "latency_ms": 0.269
+          },
+          {
+            "task": "legacy_index_migration",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 4982,
+            "tokens_estimate": 1246,
+            "tokens_word": 1150,
+            "tokens_tiktoken": null,
+            "latency_ms": 0.313
+          }
+        ],
+        "avg_coverage": 1.0,
+        "full_recovery_rate": 1.0,
+        "avg_tokens_estimate": 1143.6,
+        "avg_tokens_word": 1016.4,
+        "avg_tokens_tiktoken": null,
+        "median_latency_ms": 0.313,
+        "p95_latency_ms": 0.344,
+        "token_saving_vs_full_history_pct": 93.6
+      },
+      "legacy_store": {
+        "strategy": "legacy_store",
+        "tasks": [
+          {
+            "task": "refresh_token_root_cause",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 4058,
+            "tokens_estimate": 1015,
+            "tokens_word": 761,
+            "tokens_tiktoken": null,
+            "latency_ms": 17.133
+          },
+          {
+            "task": "vector_store_decision",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 4058,
+            "tokens_estimate": 1015,
+            "tokens_word": 761,
+            "tokens_tiktoken": null,
+            "latency_ms": 14.736
+          },
+          {
+            "task": "cache_flag_condition",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 3916,
+            "tokens_estimate": 979,
+            "tokens_word": 738,
+            "tokens_tiktoken": null,
+            "latency_ms": 14.724
+          },
+          {
+            "task": "next_steps_from_checkpoint",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 4058,
+            "tokens_estimate": 1015,
+            "tokens_word": 761,
+            "tokens_tiktoken": null,
+            "latency_ms": 13.946
+          },
+          {
+            "task": "legacy_index_migration",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 4051,
+            "tokens_estimate": 1013,
+            "tokens_word": 752,
+            "tokens_tiktoken": null,
+            "latency_ms": 34.567
+          }
+        ],
+        "avg_coverage": 1.0,
+        "full_recovery_rate": 1.0,
+        "avg_tokens_estimate": 1007.4,
+        "avg_tokens_word": 754.6,
+        "avg_tokens_tiktoken": null,
+        "median_latency_ms": 14.736,
+        "p95_latency_ms": 34.567,
+        "token_saving_vs_full_history_pct": 94.3
+      },
+      "new_working_set": {
+        "strategy": "new_working_set",
+        "tasks": [
+          {
+            "task": "refresh_token_root_cause",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 2566,
+            "tokens_estimate": 642,
+            "tokens_word": 481,
+            "tokens_tiktoken": null,
+            "latency_ms": 20.857
+          },
+          {
+            "task": "vector_store_decision",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 2566,
+            "tokens_estimate": 642,
+            "tokens_word": 481,
+            "tokens_tiktoken": null,
+            "latency_ms": 16.171
+          },
+          {
+            "task": "cache_flag_condition",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 2424,
+            "tokens_estimate": 606,
+            "tokens_word": 458,
+            "tokens_tiktoken": null,
+            "latency_ms": 17.799
+          },
+          {
+            "task": "next_steps_from_checkpoint",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 2566,
+            "tokens_estimate": 642,
+            "tokens_word": 481,
+            "tokens_tiktoken": null,
+            "latency_ms": 17.194
+          },
+          {
+            "task": "legacy_index_migration",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 2559,
+            "tokens_estimate": 640,
+            "tokens_word": 472,
+            "tokens_tiktoken": null,
+            "latency_ms": 16.56
+          }
+        ],
+        "avg_coverage": 1.0,
+        "full_recovery_rate": 1.0,
+        "avg_tokens_estimate": 634.4,
+        "avg_tokens_word": 474.6,
+        "avg_tokens_tiktoken": null,
+        "median_latency_ms": 17.194,
+        "p95_latency_ms": 20.857,
+        "token_saving_vs_full_history_pct": 96.4
+      },
+      "new_context_800": {
+        "strategy": "new_context_800",
+        "tasks": [
+          {
+            "task": "refresh_token_root_cause",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 3197,
+            "tokens_estimate": 800,
+            "tokens_word": 638,
+            "tokens_tiktoken": null,
+            "latency_ms": 17.31
+          },
+          {
+            "task": "vector_store_decision",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 3194,
+            "tokens_estimate": 799,
+            "tokens_word": 652,
+            "tokens_tiktoken": null,
+            "latency_ms": 14.706
+          },
+          {
+            "task": "cache_flag_condition",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 3186,
+            "tokens_estimate": 797,
+            "tokens_word": 633,
+            "tokens_tiktoken": null,
+            "latency_ms": 14.69
+          },
+          {
+            "task": "next_steps_from_checkpoint",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 3194,
+            "tokens_estimate": 799,
+            "tokens_word": 652,
+            "tokens_tiktoken": null,
+            "latency_ms": 14.738
+          },
+          {
+            "task": "legacy_index_migration",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 3192,
+            "tokens_estimate": 798,
+            "tokens_word": 623,
+            "tokens_tiktoken": null,
+            "latency_ms": 14.652
+          }
+        ],
+        "avg_coverage": 1.0,
+        "full_recovery_rate": 1.0,
+        "avg_tokens_estimate": 798.6,
+        "avg_tokens_word": 639.6,
+        "avg_tokens_tiktoken": null,
+        "median_latency_ms": 14.706,
+        "p95_latency_ms": 17.31,
+        "token_saving_vs_full_history_pct": 95.5
+      },
+      "new_context_1500": {
+        "strategy": "new_context_1500",
+        "tasks": [
+          {
+            "task": "refresh_token_root_cause",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 5866,
+            "tokens_estimate": 1467,
+            "tokens_word": 1357,
+            "tokens_tiktoken": null,
+            "latency_ms": 15.315
+          },
+          {
+            "task": "vector_store_decision",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 5663,
+            "tokens_estimate": 1416,
+            "tokens_word": 1283,
+            "tokens_tiktoken": null,
+            "latency_ms": 15.891
+          },
+          {
+            "task": "cache_flag_condition",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 5474,
+            "tokens_estimate": 1369,
+            "tokens_word": 1208,
+            "tokens_tiktoken": null,
+            "latency_ms": 17.123
+          },
+          {
+            "task": "next_steps_from_checkpoint",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 5663,
+            "tokens_estimate": 1416,
+            "tokens_word": 1283,
+            "tokens_tiktoken": null,
+            "latency_ms": 16.065
+          },
+          {
+            "task": "legacy_index_migration",
+            "coverage": 1.0,
+            "missing_facts": [],
+            "chars": 5663,
+            "tokens_estimate": 1416,
+            "tokens_word": 1283,
+            "tokens_tiktoken": null,
+            "latency_ms": 22.575
+          }
+        ],
+        "avg_coverage": 1.0,
+        "full_recovery_rate": 1.0,
+        "avg_tokens_estimate": 1416.8,
+        "avg_tokens_word": 1282.8,
+        "avg_tokens_tiktoken": null,
+        "median_latency_ms": 16.065,
+        "p95_latency_ms": 22.575,
+        "token_saving_vs_full_history_pct": 92.0
+      }
+    },
+    "search_quality": {
+      "new_store": {
+        "recall_at_5": 1.0,
+        "mrr": 1.0
+      },
+      "legacy_store": {
+        "recall_at_5": 1.0,
+        "mrr": 1.0
+      },
+      "file_grep": {
+        "recall_at_5": 1.0,
+        "mrr": 1.0
+      }
+    },
+    "continuity": {
+      "checkpoint_summary": "Checkpoint after auth investigation",
+      "decisions": 1,
+      "integrity_ok": true,
+      "context_has_root_cause": true,
+      "expected_checkpoint_summary": "Checkpoint after auth investigation",
+      "continuity_ok": true
+    },
+    "concurrency": {
+      "agents": 4,
+      "writes_per_agent": {
+        "shared": 20,
+        "private": 10
+      },
+      "expected_records": 120,
+      "actual_records": 120,
+      "lost_writes": 0,
+      "errors": 0,
+      "isolation_ok": true,
+      "integrity_ok": true,
+      "elapsed_seconds": 2.336,
+      "writes_per_second": 51.4
+    },
+    "crash_recovery": {
+      "child_exit_code": -15,
+      "records_committed_before_kill": 130,
+      "integrity_ok": true,
+      "sqlite_integrity": "ok",
+      "events_checked": 130
+    },
+    "ram_probes": {
+      "full_history": {
+        "mode": "full_history",
+        "peak_tracemalloc_kb": 217.1,
+        "maxrss_kb": 109244,
+        "median_latency_ms": 0.639
+      },
+      "file_memory": {
+        "mode": "file_memory",
+        "peak_tracemalloc_kb": 17.6,
+        "maxrss_kb": 109244,
+        "median_latency_ms": 1.553
+      },
+      "legacy": {
+        "mode": "legacy",
+        "peak_tracemalloc_kb": 3763.8,
+        "maxrss_kb": 109244,
+        "median_latency_ms": 82.201
+      },
+      "new_working_set": {
+        "mode": "new_working_set",
+        "peak_tracemalloc_kb": 455.0,
+        "maxrss_kb": 109244,
+        "median_latency_ms": 118.663
+      },
+      "new_context": {
+        "mode": "new_context",
+        "peak_tracemalloc_kb": 443.6,
+        "maxrss_kb": 109244,
+        "median_latency_ms": 107.833
+      }
+    },
+    "llm_task_completion": {
+      "measured": false,
+      "reason": "No --ollama-model given (no local LLM in this run)."
+    }
+  }
+}

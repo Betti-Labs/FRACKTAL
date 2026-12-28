@@ -1,174 +1,164 @@
-# Fracktal MCP Integration Guide
+# Fracktal MCP usage guide
 
-This document explains how to wire any MCP-capable agent into the Fracktal memory server, capture project timelines, and restore working context on demand.
+This guide shows how an MCP-capable agent uses Fracktal memory. All tools are
+scoped by `project_id`, so several repositories or research tracks can share
+one database without mixing.
 
----
-
-## 1. Concepts & vocabulary
+## 1. Vocabulary
 
 | Term | Meaning |
-|------|--------|
-| `project_id` | Stable identifier for a repo, workspace, or product track. Everything in Fracktal is partitioned by project. |
-| `session_id` | Optional identifier for a single agent run (helps isolate experiments). |
-| `event_type` | Typed event such as `tool_run`, `file_diff`, `test_result`, `checkpoint`, `plan_update`, `decision`, `note`. |
-| `kind` | Data subtype (`text`, `log`, `file_diff`, `checkpoint`, etc.). |
-| `tags`, `path`, `summary` | Arbitrary metadata that drives filtering and UI surfaces. |
+|------|---------|
+| `project_id` | Stable ID for a repo, workspace or research track. |
+| `session_id` | Optional ID for one agent run. |
+| `agent_id` | Optional ID for one agent. Needed for private memory. |
+| `visibility` | `shared` (default) or `private` (only the same `agent_id` sees it). |
+| `event_type` | `note`, `tool_run`, `file_diff`, `test_result`, `checkpoint`, `plan_update`, `decision`, `artifact`. |
+| `kind` | Data subtype such as `text`, `log`, `file_diff`, `checkpoint`, `decision`, `document`. |
 
-Every stored artifact is losslessly compressed via FRACKTAL and can be reconstructed perfectly later. Metadata powers search and working-set restore.
+## 2. Agent policy
 
----
-
-## 2. Minimal MCP configuration
-
-1. Install & run the server.
-   ```bash
-   git clone https://github.com/GoryGrey/Fracktal-MCP.git
-   cd Fracktal-MCP
-   python -m venv .venv
-   # Windows PowerShell
-   .venv\Scripts\Activate.ps1
-   # macOS / Linux
-   # source .venv/bin/activate
-   pip install -e .
-   python -m mcp_server.server
-   ```
-2. Add the server to your MCP client (example for Claude Desktop):
-   ```json
-   {
-     "mcpServers": {
-       "fracktal-memory": {
-         "command": "python",
-         "args": ["-m", "mcp_server.server"],
-         "cwd": "/path/to/FRACKTAL"
-       }
-     }
-   }
-   ```
-
-No additional infrastructure is required; the server writes to `fracktal_memories/` by default. Set `FRACKTAL_STORAGE_DIR` to move the store elsewhere.
-
----
-
-## 3. Recommended agent policy
-
-1. **Begin session**
-   - Fetch `restore_working_set(project_id=...)`.
-   - Summarize the checkpoint + open diffs/tests/decisions inside the agent prompt.
+1. **Start a session**
+   - Call `restore_working_set(project_id=...)` to get the latest checkpoint,
+     open decisions and recent events.
+   - For a focused question, call
+     `build_context(project_id=..., query="...", token_budget=1500)`. Use the
+     returned `text` directly in the prompt. It stays under the budget.
 2. **While working**
-   - After every tool call, log it via `record_tool_run`.
-   - After every file edit, send the diff through `record_file_change`.
-   - After running tests, call `record_test_result`.
-   - When a plan changes or a notable decision happens, store it with `store_memory(..., event_type="plan_update" | "decision")`.
-3. **Periodically (e.g. every 5 steps)**
-   - Call `create_checkpoint` with a summary of the current plan, blockers, and next steps.
-4. **Before exiting**
-   - Ensure a final checkpoint is created.
+   - Log tool calls with `record_tool_run`.
+   - Log edits with `record_file_change`.
+   - Log test runs with `record_test_result`.
+3. **Decisions**
+   - Call `record_decision(project_id, title, rationale)`.
+   - Change status with `update_decision_status` (`accepted`, `rejected`,
+     `superseded`).
+   - To replace a decision, call `record_decision(..., supersedes=<old id>)`.
+     The old decision is marked `superseded` automatically.
+4. **Milestones**
+   - Call `create_checkpoint` with `content`, `summary`, `plan`, and optional
+     `state` (for example `{"open_tasks": [...], "next_steps": [...]}`).
+   - Use `parent_id` when the checkpoint builds on an earlier one.
+5. **Recover or undo**
+   - `restore_checkpoint(checkpoint_id)` returns the exact old checkpoint and
+     logs the restore.
+   - `rollback_to_checkpoint(checkpoint_id)` creates a new checkpoint from the
+     old one, so the current working set reverts without deleting history.
+6. **Parallel agents**
+   - Pass `agent_id="worker-1"` on every call.
+   - Shared notes use the default `visibility="shared"`.
+   - Scratch notes use `visibility="private"` and stay hidden from other
+     agents.
+7. **Check integrity**
+   - `verify_store()` checks every stored record against its SHA-256 digest.
 
-By following this policy, the agent can crash or be restarted days later and still reconstruct context immediately.
+## 3. Tool examples
 
----
-
-## 4. Tool reference & examples
-
-### 4.1 Recording tool runs
-
-```jsonc
-{
-  "tool_name": "record_tool_run",
-  "arguments": {
-    "project_id": "alpha-app",
-    "tool_name": "pytest",
-    "input_data": "pytest -q tests/test_auth.py",
-    "output_data": "1 failed, 42 passed",
-    "status": "failure",
-    "session_id": "session-123",
-    "tags": ["tests", "pytest"]
-  }
-}
-```
-
-### 4.2 Storing file diffs
+### Store and retrieve
 
 ```jsonc
-{
-  "tool_name": "record_file_change",
-  "arguments": {
-    "project_id": "alpha-app",
-    "file_path": "src/auth.py",
-    "diff": "diff --git a/src/auth.py b/src/auth.py ...",
-    "session_id": "session-123",
-    "tags": ["diff", "auth"]
-  }
-}
+{"tool_name": "store_memory",
+ "arguments": {"content": "API returns 401 after token rotation",
+               "project_id": "alpha-app", "tags": ["auth"],
+               "summary": "Auth observation"}}
 ```
-
-### 4.3 Capturing checkpoints
 
 ```jsonc
-{
-  "tool_name": "create_checkpoint",
-  "arguments": {
-    "project_id": "alpha-app",
-    "content": "Checkpoint after fixing login regression.\nOpen tasks:\n1) add mobile test\n2) document feature flag.",
-    "summary": "Checkpoint – login fix",
-    "plan": "1) finalize middleware\n2) extend coverage\n3) rollout",
-    "session_id": "session-123",
-    "tags": ["plan", "checkpoint"]
-  }
-}
+{"tool_name": "retrieve_memory", "arguments": {"memory_id": "<id>"}}
 ```
 
-### 4.4 Restoring context
+### Search
 
 ```jsonc
-{
-  "tool_name": "restore_working_set",
-  "arguments": {
-    "project_id": "alpha-app",
-    "recent_limit": 15
-  }
-}
+{"tool_name": "search_memories",
+ "arguments": {"query": "refresh token 401",
+               "project_id": "alpha-app",
+               "event_types": ["test_result"], "limit": 5}}
 ```
 
-Use the returned checkpoint + grouped events to build the agent’s working memory block (or feed it into system prompts).
+### Build a context pack
 
----
-
-## 5. Searching & filtering
-
-- `search_memories(query="pytest failure", project_id="alpha-app", event_types=["test_result"], limit=5)`
-- `list_recent_memories(project_id="alpha-app", session_id="session-123", limit=10)`
-- `list_events(project_id="alpha-app", event_type="decision", limit=20)`
-
-Filters can be combined to keep multiple repos isolated inside the same server instance.
-
----
-
-## 6. Troubleshooting & tips
-
-- **Index rebuilds** – If `fracktal_memories/index.json` is missing or corrupt, the server rebuilds it from the stored codex files on startup.
-- **Embeddings** – Install `sentence-transformers` and set `FRACKTAL_ENABLE_EMBEDDINGS=1` to include vector search; otherwise the server falls back to structural + BM25.
-- **Storage hygiene** – Old projects can be archived by moving a project’s codex files into another storage directory and pointing another server instance at that directory with `FRACKTAL_STORAGE_DIR`.
-- **CI verification** – `python benchmarks/run_benchmarks.py ...` is deterministic; run it in CI to ensure lossless recall and retrieval metrics stay healthy.
-
-## 7. Release-readiness checks
-
-Run these in a clean virtualenv before publishing:
-
-```bash
-python -m pip install -e .[dev]
-python -m pytest
-python benchmarks/run_benchmarks.py --storage-dir tmp_bench --output bench_report.json
+```jsonc
+{"tool_name": "build_context",
+ "arguments": {"project_id": "alpha-app",
+               "query": "why does the login test fail",
+               "token_budget": 1000}}
 ```
 
-Then do one manual smoke test in your MCP client:
+The result has `text` (the prompt block), `used_tokens`, `budget_tokens`,
+`sections` (checkpoint, decisions, relevant, recent), `included_ids`,
+`omitted_items` and `truncated`. Token counts are estimated as
+`ceil(chars / 4)`.
 
-1. start the server
-2. call `store_memory`
-3. call `search_memories`
-4. call `create_checkpoint`
-5. call `restore_working_set`
+### Execution history
 
----
+```jsonc
+{"tool_name": "record_tool_run",
+ "arguments": {"project_id": "alpha-app", "tool_name": "pytest",
+               "input_data": "pytest -q tests/test_auth.py",
+               "output_data": "1 failed, 42 passed",
+               "status": "failure", "tags": ["tests"]}}
+```
 
-Questions or feature requests? Reach out at gorygrey@protonmail.com. 
+```jsonc
+{"tool_name": "record_file_change",
+ "arguments": {"project_id": "alpha-app", "file_path": "src/auth.py",
+               "diff": "diff --git a/src/auth.py b/src/auth.py ..."}}
+```
+
+```jsonc
+{"tool_name": "record_test_result",
+ "arguments": {"project_id": "alpha-app", "test_name": "test_login",
+               "result": "failed", "output": "AssertionError: 401"}}
+```
+
+### Decisions
+
+```jsonc
+{"tool_name": "record_decision",
+ "arguments": {"project_id": "alpha-app",
+               "title": "Keep SQLite WAL as storage backend",
+               "rationale": "Local, crash-safe, fits 16 GB laptops",
+               "status": "accepted"}}
+```
+
+### Checkpoints
+
+```jsonc
+{"tool_name": "create_checkpoint",
+ "arguments": {"project_id": "alpha-app",
+               "content": "Fixed refresh flow; open: mobile test",
+               "summary": "Checkpoint after auth fix",
+               "plan": "1) add mobile test 2) update docs",
+               "state": {"open_tasks": ["add mobile test", "update docs"]}}}
+```
+
+```jsonc
+{"tool_name": "restore_checkpoint", "arguments": {"checkpoint_id": "<id>"}}
+{"tool_name": "rollback_to_checkpoint", "arguments": {"checkpoint_id": "<id>"}}
+```
+
+### Parallel agents
+
+```jsonc
+{"tool_name": "store_memory",
+ "arguments": {"content": "scratch hypothesis for parser bug",
+               "project_id": "alpha-app",
+               "agent_id": "worker-2", "visibility": "private"}}
+```
+
+## 4. Resources
+
+| URI | Content |
+|-----|---------|
+| `fracktal://projects` | Storage stats and per-project counts. |
+| `fracktal://project/{project_id}/working-set` | Working set for a project. |
+| `fracktal://project/{project_id}/context` | Default 2000-token context pack. |
+
+## 5. Troubleshooting
+
+- **Missing old memories** — run `fracktal migrate <old codex dir>`.
+- **Integrity error on retrieve** — the stored bytes no longer match the
+  recorded SHA-256. Run `verify_store` to list all affected records.
+- **Search returns nothing for a new record** — wait for the write call to
+  return before searching; writes are committed before the tool responds.
+- **Concurrent agents** — the store uses SQLite WAL and retries lock waits for
+  up to 30 seconds. Keep `project_id` and `agent_id` stable per agent.

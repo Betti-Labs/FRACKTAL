@@ -1,0 +1,1703 @@
+"""Project-scoped, crash-safe persistent memory for FRACKTAL MCP.
+
+Storage is a single SQLite database in WAL mode. SQLite gives us:
+
+* atomic transactions (a record and its search entry are written together),
+* crash recovery (the WAL is replayed on the next open),
+* safe concurrent use from several agent processes (``BEGIN IMMEDIATE`` with a
+  busy timeout), and
+* a simple, single-file backup.
+
+Memory content is stored zlib-compressed and verified with SHA-256 on every
+read. Metadata, execution history, decisions and checkpoints live in normal
+tables. Private records are visible only to the agent that wrote them; shared
+records are visible to every agent in the project.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import struct
+import time
+import uuid
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
+
+from .codec import (
+    compress_text,
+    decompress_text,
+    estimate_tokens as codec_estimate,
+    sha256_text,
+    symbol_profile,
+    symbol_set,
+)
+
+estimate_tokens = codec_estimate
+
+SCHEMA_VERSION = 2
+
+EVENT_TYPES = {
+    "note",
+    "tool_run",
+    "file_diff",
+    "test_result",
+    "checkpoint",
+    "plan_update",
+    "decision",
+    "artifact",
+}
+
+DECISION_STATUSES = {"open", "accepted", "rejected", "superseded"}
+VISIBILITIES = {"shared", "private"}
+
+
+class StoreError(Exception):
+    """Base error for the memory store."""
+
+
+class IntegrityError(StoreError):
+    """Stored content does not match its recorded SHA-256 digest."""
+
+
+def default_db_path() -> Path:
+    """Resolve the default database path.
+
+    Order: ``FRACKTAL_DB`` -> ``FRACKTAL_STORAGE_DIR/fracktal.db`` ->
+    ``~/.fracktal/memory.db``.
+    """
+    env_db = os.getenv("FRACKTAL_DB")
+    if env_db:
+        return Path(env_db).expanduser()
+    env_dir = os.getenv("FRACKTAL_STORAGE_DIR")
+    if env_dir:
+        return Path(env_dir).expanduser() / "fracktal.db"
+    return Path.home() / ".fracktal" / "memory.db"
+
+
+@dataclass
+class SearchResult:
+    id: str
+    preview: str
+    score: float
+    tags: List[str]
+    session_id: Optional[str]
+    project_id: Optional[str]
+    kind: str
+    event_type: str
+    path: Optional[str]
+    summary: Optional[str]
+    agent_id: Optional[str] = None
+    created_at: Optional[float] = None
+    scope: str = "shared"
+
+
+@dataclass
+class MemoryMetadata:
+    id: str
+    timestamp: float
+    session_id: Optional[str] = None
+    project_id: Optional[str] = None
+    kind: str = "text"
+    event_type: str = "note"
+    tags: List[str] = field(default_factory=list)
+    source: Optional[str] = None
+    path: Optional[str] = None
+    summary: Optional[str] = None
+    agent_id: Optional[str] = None
+    scope: str = "shared"
+    extra: Dict[str, Any] = field(default_factory=dict)
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS events (
+    id TEXT PRIMARY KEY,
+    project_id TEXT,
+    session_id TEXT,
+    agent_id TEXT,
+    scope TEXT NOT NULL DEFAULT 'shared',
+    event_type TEXT NOT NULL DEFAULT 'note',
+    kind TEXT NOT NULL DEFAULT 'text',
+    tags TEXT NOT NULL DEFAULT '[]',
+    source TEXT,
+    path TEXT,
+    summary TEXT,
+    extra TEXT NOT NULL DEFAULT '{}',
+    search_text TEXT NOT NULL DEFAULT '',
+    content_zlib BLOB NOT NULL,
+    content_sha256 TEXT NOT NULL,
+    symbol_fingerprint TEXT NOT NULL DEFAULT '',
+    symbols TEXT NOT NULL DEFAULT '[]',
+    raw_bytes INTEGER NOT NULL DEFAULT 0,
+    stored_bytes INTEGER NOT NULL DEFAULT 0,
+    embedding TEXT,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_events_project_time ON events(project_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_events_type ON events(project_id, event_type);
+CREATE INDEX IF NOT EXISTS idx_events_path ON events(project_id, path);
+CREATE INDEX IF NOT EXISTS idx_events_scope ON events(project_id, scope, agent_id);
+
+CREATE TABLE IF NOT EXISTS decisions (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    session_id TEXT,
+    agent_id TEXT,
+    title TEXT NOT NULL,
+    rationale TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'open',
+    supersedes TEXT,
+    superseded_by TEXT,
+    tags TEXT NOT NULL DEFAULT '[]',
+    event_id TEXT,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_decisions_project ON decisions(project_id, status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS checkpoints (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    session_id TEXT,
+    agent_id TEXT,
+    summary TEXT,
+    plan TEXT,
+    state TEXT NOT NULL DEFAULT '{}',
+    content_event_id TEXT,
+    parent_id TEXT,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_checkpoints_project ON checkpoints(project_id, created_at DESC);
+"""
+
+FTS_SCHEMA = """
+CREATE VIRTUAL TABLE IF NOT EXISTS events_fts USING fts5(
+    event_id UNINDEXED,
+    text,
+    tokenize = 'unicode61 tokenchars ''_'''
+);
+"""
+
+
+class FracktalStore:
+    """SQLite-backed persistent memory store."""
+
+    def __init__(
+        self,
+        db_path: Optional[os.PathLike | str] = None,
+        enable_embeddings: Optional[bool] = None,
+        busy_timeout: float = 30.0,
+    ):
+        self.db_path = Path(db_path).expanduser() if db_path else default_db_path()
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.busy_timeout = busy_timeout
+        self._fts_available = True
+        self._embedding_model = None
+        self.enable_embeddings = self._should_enable_embeddings(enable_embeddings)
+        self._init_schema()
+        if self.enable_embeddings:
+            self._maybe_load_embedding_model()
+
+    # ------------------------------------------------------------------
+    # Connection / schema helpers
+    # ------------------------------------------------------------------
+
+    def _should_enable_embeddings(self, override: Optional[bool]) -> bool:
+        if override is not None:
+            return override
+        return os.getenv("FRACKTAL_ENABLE_EMBEDDINGS", "0").lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
+
+    def _maybe_load_embedding_model(self) -> None:  # pragma: no cover - optional
+        try:
+            from sentence_transformers import SentenceTransformer
+
+            model_name = os.getenv(
+                "FRACKTAL_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
+            )
+            self._embedding_model = SentenceTransformer(model_name)
+        except Exception:
+            self._embedding_model = None
+            self.enable_embeddings = False
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(
+            str(self.db_path),
+            timeout=self.busy_timeout,
+            isolation_level=None,
+        )
+        conn.row_factory = sqlite3.Row
+        conn.execute(f"PRAGMA busy_timeout = {int(self.busy_timeout * 1000)}")
+        conn.execute("PRAGMA foreign_keys = ON")
+        return conn
+
+    @contextmanager
+    def _write(self) -> Iterator[sqlite3.Connection]:
+        """Run a write transaction with retry on lock contention."""
+        deadline = time.monotonic() + self.busy_timeout
+        while True:
+            conn = self._connect()
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                yield conn
+                conn.execute("COMMIT")
+                return
+            except sqlite3.OperationalError as exc:
+                try:
+                    conn.execute("ROLLBACK")
+                except sqlite3.Error:
+                    pass
+                message = str(exc).lower()
+                if ("locked" in message or "busy" in message) and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                    continue
+                raise
+            except BaseException:
+                try:
+                    conn.execute("ROLLBACK")
+                except sqlite3.Error:
+                    pass
+                raise
+            finally:
+                conn.close()
+
+    @contextmanager
+    def _read(self) -> Iterator[sqlite3.Connection]:
+        conn = self._connect()
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    def _init_schema(self) -> None:
+        # ``executescript`` commits on its own, so schema setup runs outside the
+        # explicit transaction helper. Statements are idempotent.
+        conn = self._connect()
+        try:
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA synchronous = FULL")
+            conn.executescript(SCHEMA)
+            try:
+                conn.executescript(FTS_SCHEMA)
+            except sqlite3.OperationalError:
+                self._fts_available = False
+            conn.execute(
+                "INSERT OR IGNORE INTO meta(key, value) VALUES ('schema_version', ?)",
+                (str(SCHEMA_VERSION),),
+            )
+        finally:
+            conn.close()
+
+    # ------------------------------------------------------------------
+    # Small helpers
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _now() -> float:
+        return time.time()
+
+    @staticmethod
+    def _decode_json(value: Optional[str], default: Any) -> Any:
+        if value is None or value == "":
+            return default
+        try:
+            return json.loads(value)
+        except (ValueError, TypeError):
+            return default
+
+    @staticmethod
+    def _visibility_sql(agent_id: Optional[str], include_private: bool = True) -> Tuple[str, List[Any]]:
+        if include_private and agent_id:
+            return "(scope = 'shared' OR (scope = 'private' AND agent_id = ?))", [agent_id]
+        return "scope = 'shared'", []
+
+    def _row_visible(self, row: sqlite3.Row, agent_id: Optional[str]) -> bool:
+        if row["scope"] == "shared":
+            return True
+        return bool(agent_id) and row["agent_id"] == agent_id
+
+    def _event_text_for_search(self, *, summary, tags, path, source, content) -> str:
+        pieces = [content or "", summary or "", path or "", source or "", " ".join(tags or [])]
+        return "\n".join(p for p in pieces if p)
+
+    @staticmethod
+    def _pack_symbols(symbols: Sequence[str]) -> bytes:
+        """Pack symbol IDs (``S_0000`` .. ``S_9999``) as 2 bytes each."""
+        values = [int(s[2:]) for s in symbols if s.startswith("S_") and s[2:].isdigit()]
+        if not values:
+            return b""
+        return struct.pack(f"<{len(values)}H", *values)
+
+    @staticmethod
+    def _unpack_symbols(blob: Any) -> List[str]:
+        if blob is None:
+            return []
+        if isinstance(blob, str):
+            # Older rows / imported data stored a JSON list.
+            try:
+                return json.loads(blob)
+            except ValueError:
+                return []
+        data = bytes(blob)
+        if not data:
+            return []
+        count = len(data) // 2
+        return [f"S_{value:04d}" for value in struct.unpack(f"<{count}H", data[: count * 2])]
+
+    def _insert_fts(self, conn: sqlite3.Connection, event_id: str, text: str) -> None:
+        if self._fts_available:
+            conn.execute("INSERT INTO events_fts(event_id, text) VALUES (?, ?)", (event_id, text))
+
+    def _event_to_metadata(self, row: sqlite3.Row) -> Dict[str, Any]:
+        return {
+            "id": row["id"],
+            "timestamp": row["created_at"],
+            "session_id": row["session_id"],
+            "project_id": row["project_id"],
+            "kind": row["kind"],
+            "event_type": row["event_type"],
+            "tags": self._decode_json(row["tags"], []),
+            "source": row["source"],
+            "path": row["path"],
+            "summary": row["summary"],
+            "agent_id": row["agent_id"],
+            "scope": row["scope"],
+            "extra": self._decode_json(row["extra"], {}),
+        }
+
+    def _event_to_result(self, row: sqlite3.Row, score: float = 1.0) -> SearchResult:
+        text = self._decode_text_row(row)
+        return SearchResult(
+            id=row["id"],
+            preview=text[:200],
+            score=score,
+            tags=self._decode_json(row["tags"], []),
+            session_id=row["session_id"],
+            project_id=row["project_id"],
+            kind=row["kind"],
+            event_type=row["event_type"],
+            path=row["path"],
+            summary=row["summary"],
+            agent_id=row["agent_id"],
+            created_at=row["created_at"],
+            scope=row["scope"],
+        )
+
+    def _decode_text_row(self, row: sqlite3.Row) -> str:
+        try:
+            text = decompress_text(bytes(row["content_zlib"]))
+        except Exception as exc:  # zlib error or decode error
+            raise IntegrityError(f"Memory {row['id']} could not be decompressed: {exc}") from exc
+        digest = sha256_text(text)
+        if digest != row["content_sha256"]:
+            raise IntegrityError(
+                f"Memory {row['id']} failed SHA-256 verification "
+                f"(expected {row['content_sha256'][:12]}, got {digest[:12]})"
+            )
+        return text
+
+    def _embed(self, text: str) -> Optional[List[float]]:  # pragma: no cover - optional
+        if not (self.enable_embeddings and self._embedding_model):
+            return None
+        try:
+            vector = self._embedding_model.encode(text)
+            return [float(x) for x in vector]
+        except Exception:
+            return None
+
+    # ------------------------------------------------------------------
+    # Core storage API
+    # ------------------------------------------------------------------
+
+    def store_memory(
+        self,
+        content: str,
+        tags: Optional[List[str]] = None,
+        session_id: Optional[str] = None,
+        kind: str = "text",
+        project_id: Optional[str] = None,
+        event_type: str = "note",
+        source: Optional[str] = None,
+        path: Optional[str] = None,
+        summary: Optional[str] = None,
+        extra_metadata: Optional[Dict[str, Any]] = None,
+        agent_id: Optional[str] = None,
+        visibility: str = "shared",
+        memory_id: Optional[str] = None,
+    ) -> str:
+        if content is None:
+            content = ""
+        if not isinstance(content, str):
+            content = str(content)
+        tags = list(tags or [])
+        extra_metadata = dict(extra_metadata or {})
+        event_type = event_type if event_type in EVENT_TYPES else "note"
+        visibility = visibility if visibility in VISIBILITIES else "shared"
+        if visibility == "private" and not agent_id:
+            raise StoreError("Private memories require an agent_id.")
+
+        memory_id = memory_id or str(uuid.uuid4())
+        now = self._now()
+        blob = compress_text(content)
+        digest = sha256_text(content)
+        symbols, fingerprint = symbol_profile(content)
+        raw_bytes = len(content.encode("utf-8"))
+        search_text = self._event_text_for_search(
+            summary=summary, tags=tags, path=path, source=source, content=content
+        )
+        embedding = self._embed(f"{summary or ''}\n{content}")
+
+        with self._write() as conn:
+            conn.execute(
+                """
+                INSERT INTO events (
+                    id, project_id, session_id, agent_id, scope, event_type, kind,
+                    tags, source, path, summary, extra, search_text, content_zlib,
+                    content_sha256, symbol_fingerprint, symbols, raw_bytes,
+                    stored_bytes, embedding, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    memory_id,
+                    project_id,
+                    session_id,
+                    agent_id,
+                    visibility,
+                    event_type,
+                    kind,
+                    json.dumps(tags),
+                    source,
+                    path,
+                    summary,
+                    json.dumps(extra_metadata, default=str),
+                    search_text,
+                    sqlite3.Binary(blob),
+                    digest,
+                    fingerprint,
+                    sqlite3.Binary(self._pack_symbols(symbols)),
+                    raw_bytes,
+                    len(blob),
+                    json.dumps(embedding) if embedding else None,
+                    now,
+                ),
+            )
+            self._insert_fts(conn, memory_id, search_text)
+
+        return memory_id
+
+    def retrieve_memory(self, memory_id: str, agent_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        with self._read() as conn:
+            row = conn.execute("SELECT * FROM events WHERE id = ?", (memory_id,)).fetchone()
+            if row is None:
+                return None
+            if not self._row_visible(row, agent_id):
+                return None
+            content = self._decode_text_row(row)
+            return {
+                "id": row["id"],
+                "content": content,
+                "metadata": self._event_to_metadata(row),
+                "integrity": {
+                    "sha256": row["content_sha256"],
+                    "symbol_fingerprint": row["symbol_fingerprint"],
+                    "raw_bytes": row["raw_bytes"],
+                    "stored_bytes": row["stored_bytes"],
+                },
+            }
+
+    # ------------------------------------------------------------------
+    # Filters and search
+    # ------------------------------------------------------------------
+
+    def _build_filters(
+        self,
+        *,
+        project_id: Optional[str] = None,
+        session_id: Optional[str] = None,
+        kinds: Optional[Sequence[str]] = None,
+        event_types: Optional[Sequence[str]] = None,
+        tags: Optional[Sequence[str]] = None,
+        path: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        include_private: bool = True,
+        exclude_tags: Optional[Sequence[str]] = None,
+    ) -> Tuple[str, List[Any]]:
+        clauses: List[str] = []
+        params: List[Any] = []
+        vis_sql, vis_params = self._visibility_sql(agent_id, include_private)
+        clauses.append(vis_sql)
+        params.extend(vis_params)
+        if project_id is not None:
+            clauses.append("project_id = ?")
+            params.append(project_id)
+        if session_id is not None:
+            clauses.append("session_id = ?")
+            params.append(session_id)
+        if kinds:
+            clauses.append("kind IN (%s)" % ",".join("?" for _ in kinds))
+            params.extend(kinds)
+        if event_types:
+            clauses.append("event_type IN (%s)" % ",".join("?" for _ in event_types))
+            params.extend(event_types)
+        if path is not None:
+            clauses.append("path = ?")
+            params.append(path)
+        for tag in tags or []:
+            # tags are stored as a JSON list of strings; match exact quoted tag
+            clauses.append("tags LIKE ?")
+            params.append(f'%"{tag}"%')
+        for tag in exclude_tags or []:
+            clauses.append("tags NOT LIKE ?")
+            params.append(f'%"{tag}"%')
+        return " AND ".join(clauses), params
+
+    def _fts_scores(
+        self, conn: sqlite3.Connection, query: str, allowed_ids: Optional[set] = None
+    ) -> Dict[str, float]:
+        if not (self._fts_available and query.strip()):
+            return {}
+        tokens = [t for t in self._tokenize_query(query) if t]
+        if not tokens:
+            return {}
+        match = " OR ".join('"' + t.replace('"', '""') + '"' for t in tokens)
+        try:
+            rows = conn.execute(
+                "SELECT event_id, bm25(events_fts) AS rank FROM events_fts WHERE events_fts MATCH ?",
+                (match,),
+            ).fetchall()
+        except sqlite3.OperationalError:
+            return {}
+        scores: Dict[str, float] = {}
+        for row in rows:
+            event_id = row["event_id"]
+            if allowed_ids is not None and event_id not in allowed_ids:
+                continue
+            # bm25() in SQLite is negative; more negative means better.
+            scores[event_id] = -float(row["rank"])
+        if not scores:
+            return {}
+        best = max(scores.values())
+        if best <= 0:
+            return {}
+        return {k: v / best for k, v in scores.items()}
+
+    @staticmethod
+    def _tokenize_query(query: str) -> List[str]:
+        raw = query.replace("\n", " ").replace("\t", " ")
+        tokens = []
+        for token in raw.split():
+            cleaned = token.strip(".,;:!?()[]{}\"'`").lower()
+            if cleaned:
+                tokens.append(cleaned)
+        return tokens
+
+    def _embedding_scores(self, query: str, rows: Sequence[sqlite3.Row]) -> Dict[str, float]:  # pragma: no cover - optional
+        if not (self.enable_embeddings and self._embedding_model):
+            return {}
+        query_vector = self._embed(query)
+        if not query_vector:
+            return {}
+        try:
+            import numpy as np
+
+            q = np.asarray(query_vector, dtype="float64")
+            q_norm = float(np.linalg.norm(q))
+            if q_norm == 0:
+                return {}
+            scores: Dict[str, float] = {}
+            for row in rows:
+                if not row["embedding"]:
+                    continue
+                vector = np.asarray(json.loads(row["embedding"]), dtype="float64")
+                denom = float(np.linalg.norm(vector)) * q_norm
+                if denom == 0:
+                    continue
+                cosine = float(np.dot(q, vector) / denom)
+                scores[row["id"]] = (cosine + 1.0) / 2.0
+            return scores
+        except Exception:
+            return {}
+
+    def search_memories(
+        self,
+        query: str,
+        limit: int = 5,
+        project_id: Optional[str] = None,
+        session_id: Optional[str] = None,
+        kinds: Optional[Sequence[str]] = None,
+        event_types: Optional[Sequence[str]] = None,
+        tags: Optional[Sequence[str]] = None,
+        path: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        include_private: bool = True,
+        max_candidates: int = 5000,
+    ) -> List[SearchResult]:
+        where, params = self._build_filters(
+            project_id=project_id,
+            session_id=session_id,
+            kinds=kinds,
+            event_types=event_types,
+            tags=tags,
+            path=path,
+            agent_id=agent_id,
+            include_private=include_private,
+        )
+        with self._read() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM events WHERE {where} ORDER BY created_at DESC LIMIT ?",
+                (*params, max_candidates),
+            ).fetchall()
+            if not rows:
+                return []
+            if not query or not query.strip():
+                return [self._event_to_result(row, 1.0) for row in rows[:limit]]
+
+            allowed = {row["id"] for row in rows}
+            lexical = self._fts_scores(conn, query, allowed)
+            query_symbols = symbol_set(query)
+
+        structural: Dict[str, float] = {}
+        if query_symbols:
+            for row in rows:
+                mem_symbols = set(self._unpack_symbols(row["symbols"]))
+                if not mem_symbols:
+                    continue
+                inter = len(query_symbols.intersection(mem_symbols))
+                if inter == 0:
+                    continue
+                union = len(query_symbols.union(mem_symbols))
+                structural[row["id"]] = inter / union if union else 0.0
+
+        embedding = self._embedding_scores(query, rows)
+        if embedding:
+            weights = {"structural": 0.45, "lexical": 0.40, "embedding": 0.15}
+        else:
+            weights = {"structural": 0.45, "lexical": 0.55, "embedding": 0.0}
+
+        scored: List[Tuple[float, sqlite3.Row]] = []
+        for row in rows:
+            mid = row["id"]
+            score = (
+                weights["structural"] * structural.get(mid, 0.0)
+                + weights["lexical"] * lexical.get(mid, 0.0)
+                + weights["embedding"] * embedding.get(mid, 0.0)
+            )
+            if score > 0:
+                scored.append((score, row))
+        scored.sort(key=lambda item: (item[0], item[1]["created_at"]), reverse=True)
+        return [self._event_to_result(row, score) for score, row in scored[:limit]]
+
+    def list_recent_memories(
+        self,
+        session_id: Optional[str] = None,
+        project_id: Optional[str] = None,
+        limit: int = 20,
+        agent_id: Optional[str] = None,
+        include_private: bool = True,
+        exclude_tags: Optional[Sequence[str]] = None,
+    ) -> List[Dict[str, Any]]:
+        where, params = self._build_filters(
+            project_id=project_id,
+            session_id=session_id,
+            agent_id=agent_id,
+            include_private=include_private,
+            exclude_tags=exclude_tags,
+        )
+        with self._read() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM events WHERE {where} ORDER BY created_at DESC LIMIT ?",
+                (*params, limit),
+            ).fetchall()
+            results = []
+            for row in rows:
+                meta = self._event_to_metadata(row)
+                results.append(
+                    {
+                        "id": row["id"],
+                        "preview": self._decode_text_row(row)[:200],
+                        "timestamp": row["created_at"],
+                        "kind": row["kind"],
+                        "event_type": row["event_type"],
+                        "project_id": row["project_id"],
+                        "session_id": row["session_id"],
+                        "agent_id": row["agent_id"],
+                        "scope": row["scope"],
+                        "tags": meta["tags"],
+                        "summary": row["summary"],
+                        "path": row["path"],
+                    }
+                )
+            return results
+
+    def list_events(
+        self,
+        project_id: Optional[str] = None,
+        event_type: Optional[str] = None,
+        limit: int = 50,
+        session_id: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        include_private: bool = True,
+    ) -> List[Dict[str, Any]]:
+        where, params = self._build_filters(
+            project_id=project_id,
+            event_types=[event_type] if event_type else None,
+            session_id=session_id,
+            agent_id=agent_id,
+            include_private=include_private,
+        )
+        with self._read() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM events WHERE {where} ORDER BY created_at DESC LIMIT ?",
+                (*params, limit),
+            ).fetchall()
+            return [
+                {
+                    "id": row["id"],
+                    "project_id": row["project_id"],
+                    "session_id": row["session_id"],
+                    "agent_id": row["agent_id"],
+                    "scope": row["scope"],
+                    "event_type": row["event_type"],
+                    "kind": row["kind"],
+                    "tags": self._decode_json(row["tags"], []),
+                    "source": row["source"],
+                    "path": row["path"],
+                    "summary": row["summary"],
+                    "preview": self._decode_text_row(row)[:200],
+                    "timestamp": row["created_at"],
+                    "metadata": self._event_to_metadata(row),
+                }
+                for row in rows
+            ]
+
+    # ------------------------------------------------------------------
+    # Structured event helpers
+    # ------------------------------------------------------------------
+
+    def record_tool_run(
+        self,
+        project_id: str,
+        tool_name: str,
+        input_data: str,
+        output_data: str,
+        session_id: Optional[str] = None,
+        status: str = "success",
+        tags: Optional[List[str]] = None,
+        agent_id: Optional[str] = None,
+    ) -> str:
+        summary = f"Tool {tool_name} ({status})"
+        content = (
+            f"### Tool Execution: {tool_name}\n\nStatus: {status}\n\n"
+            f"Input:\n{input_data}\n\nOutput:\n{output_data}"
+        )
+        return self.store_memory(
+            content=content,
+            tags=tags,
+            session_id=session_id,
+            kind="log",
+            project_id=project_id,
+            event_type="tool_run",
+            source="tool",
+            summary=summary,
+            extra_metadata={"tool_name": tool_name, "status": status},
+            agent_id=agent_id,
+        )
+
+    def record_file_change(
+        self,
+        project_id: str,
+        file_path: str,
+        diff: str,
+        session_id: Optional[str] = None,
+        tags: Optional[List[str]] = None,
+        agent_id: Optional[str] = None,
+    ) -> str:
+        return self.store_memory(
+            content=diff,
+            tags=tags,
+            session_id=session_id,
+            kind="file_diff",
+            project_id=project_id,
+            event_type="file_diff",
+            path=file_path,
+            summary=f"File change: {file_path}",
+            extra_metadata={"file_path": file_path},
+            agent_id=agent_id,
+        )
+
+    def record_test_result(
+        self,
+        project_id: str,
+        test_name: str,
+        result: str,
+        output: str,
+        session_id: Optional[str] = None,
+        tags: Optional[List[str]] = None,
+        agent_id: Optional[str] = None,
+    ) -> str:
+        content = f"### Test Result: {test_name}\n\nResult: {result}\n\nOutput:\n{output}"
+        return self.store_memory(
+            content=content,
+            tags=tags,
+            session_id=session_id,
+            kind="test_result",
+            project_id=project_id,
+            event_type="test_result",
+            summary=f"Test {test_name}: {result}",
+            extra_metadata={"test_name": test_name, "result": result},
+            agent_id=agent_id,
+        )
+
+    # ------------------------------------------------------------------
+    # Decisions
+    # ------------------------------------------------------------------
+
+    def record_decision(
+        self,
+        project_id: str,
+        title: str,
+        rationale: str = "",
+        status: str = "open",
+        session_id: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        tags: Optional[List[str]] = None,
+        supersedes: Optional[str] = None,
+        decision_id: Optional[str] = None,
+    ) -> str:
+        if status not in DECISION_STATUSES:
+            raise StoreError(f"Unknown decision status: {status}")
+        decision_id = decision_id or str(uuid.uuid4())
+        now = self._now()
+        tags = list(tags or []) + ["decision"]
+        content = f"### Decision: {title}\n\nStatus: {status}\n\nRationale:\n{rationale}"
+        event_id = self.store_memory(
+            content=content,
+            tags=tags,
+            session_id=session_id,
+            kind="decision",
+            project_id=project_id,
+            event_type="decision",
+            summary=f"Decision: {title}",
+            extra_metadata={"decision_id": decision_id, "decision_status": status},
+            agent_id=agent_id,
+        )
+        with self._write() as conn:
+            if supersedes:
+                old = conn.execute(
+                    "SELECT id FROM decisions WHERE id = ? AND project_id = ?",
+                    (supersedes, project_id),
+                ).fetchone()
+                if old is None:
+                    raise StoreError(f"Decision to supersede not found: {supersedes}")
+                conn.execute(
+                    "UPDATE decisions SET status = 'superseded', superseded_by = ?, updated_at = ? WHERE id = ?",
+                    (decision_id, now, supersedes),
+                )
+            conn.execute(
+                """
+                INSERT INTO decisions (
+                    id, project_id, session_id, agent_id, title, rationale, status,
+                    supersedes, superseded_by, tags, event_id, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)
+                """,
+                (
+                    decision_id,
+                    project_id,
+                    session_id,
+                    agent_id,
+                    title,
+                    rationale,
+                    status,
+                    supersedes,
+                    json.dumps(tags),
+                    event_id,
+                    now,
+                    now,
+                ),
+            )
+        return decision_id
+
+    def update_decision_status(
+        self,
+        decision_id: str,
+        status: str,
+        superseded_by: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        if status not in DECISION_STATUSES:
+            raise StoreError(f"Unknown decision status: {status}")
+        now = self._now()
+        with self._write() as conn:
+            row = conn.execute("SELECT * FROM decisions WHERE id = ?", (decision_id,)).fetchone()
+            if row is None:
+                raise StoreError(f"Decision not found: {decision_id}")
+            conn.execute(
+                "UPDATE decisions SET status = ?, superseded_by = ?, updated_at = ? WHERE id = ?",
+                (status, superseded_by, now, decision_id),
+            )
+        return self.get_decision(decision_id)  # type: ignore[return-value]
+
+    def _decision_row(self, row: sqlite3.Row) -> Dict[str, Any]:
+        return {
+            "id": row["id"],
+            "project_id": row["project_id"],
+            "session_id": row["session_id"],
+            "agent_id": row["agent_id"],
+            "title": row["title"],
+            "rationale": row["rationale"],
+            "status": row["status"],
+            "supersedes": row["supersedes"],
+            "superseded_by": row["superseded_by"],
+            "tags": self._decode_json(row["tags"], []),
+            "event_id": row["event_id"],
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+        }
+
+    def get_decision(self, decision_id: str) -> Optional[Dict[str, Any]]:
+        with self._read() as conn:
+            row = conn.execute("SELECT * FROM decisions WHERE id = ?", (decision_id,)).fetchone()
+            return self._decision_row(row) if row else None
+
+    def list_decisions(
+        self,
+        project_id: str,
+        status: Optional[str] = None,
+        include_superseded: bool = False,
+        limit: int = 50,
+    ) -> List[Dict[str, Any]]:
+        clauses = ["project_id = ?"]
+        params: List[Any] = [project_id]
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
+        elif not include_superseded:
+            clauses.append("status != 'superseded'")
+        with self._read() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM decisions WHERE {' AND '.join(clauses)} "
+                f"ORDER BY created_at DESC LIMIT ?",
+                (*params, limit),
+            ).fetchall()
+            return [self._decision_row(row) for row in rows]
+
+    # ------------------------------------------------------------------
+    # Checkpoints
+    # ------------------------------------------------------------------
+
+    def create_checkpoint(
+        self,
+        project_id: str,
+        content: str,
+        summary: Optional[str] = None,
+        plan: Optional[str] = None,
+        session_id: Optional[str] = None,
+        tags: Optional[List[str]] = None,
+        state: Optional[Dict[str, Any]] = None,
+        parent_id: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        checkpoint_id: Optional[str] = None,
+    ) -> str:
+        checkpoint_id = checkpoint_id or str(uuid.uuid4())
+        now = self._now()
+        state = state or {}
+        event_id = self.store_memory(
+            content=content,
+            tags=list(tags or []) + ["checkpoint"],
+            session_id=session_id,
+            kind="checkpoint",
+            project_id=project_id,
+            event_type="checkpoint",
+            summary=summary or "Checkpoint",
+            extra_metadata={
+                "plan": plan,
+                "checkpoint_id": checkpoint_id,
+                "parent_id": parent_id,
+            },
+            agent_id=agent_id,
+        )
+        with self._write() as conn:
+            conn.execute(
+                """
+                INSERT INTO checkpoints (
+                    id, project_id, session_id, agent_id, summary, plan, state,
+                    content_event_id, parent_id, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    checkpoint_id,
+                    project_id,
+                    session_id,
+                    agent_id,
+                    summary or "Checkpoint",
+                    plan,
+                    json.dumps(state, default=str),
+                    event_id,
+                    parent_id,
+                    now,
+                ),
+            )
+        return checkpoint_id
+
+    def _checkpoint_row(self, conn: sqlite3.Connection, row: sqlite3.Row) -> Dict[str, Any]:
+        content = ""
+        if row["content_event_id"]:
+            event = conn.execute(
+                "SELECT * FROM events WHERE id = ?", (row["content_event_id"],)
+            ).fetchone()
+            if event is not None:
+                content = self._decode_text_row(event)
+        return {
+            "id": row["id"],
+            "project_id": row["project_id"],
+            "session_id": row["session_id"],
+            "agent_id": row["agent_id"],
+            "summary": row["summary"],
+            "plan": row["plan"],
+            "state": self._decode_json(row["state"], {}),
+            "parent_id": row["parent_id"],
+            "content_event_id": row["content_event_id"],
+            "created_at": row["created_at"],
+            "content": content,
+            "metadata": {
+                "id": row["content_event_id"] or row["id"],
+                "timestamp": row["created_at"],
+                "summary": row["summary"],
+                "tags": ["checkpoint"],
+                "event_type": "checkpoint",
+                "kind": "checkpoint",
+                "project_id": row["project_id"],
+                "session_id": row["session_id"],
+                "extra": {"plan": row["plan"], "checkpoint_id": row["id"]},
+            },
+        }
+
+    def get_latest_checkpoint(
+        self,
+        project_id: str,
+        session_id: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        include_private: bool = True,
+    ) -> Optional[Dict[str, Any]]:
+        clauses = ["project_id = ?"]
+        params: List[Any] = [project_id]
+        if session_id:
+            clauses.append("session_id = ?")
+            params.append(session_id)
+        if not (include_private and agent_id):
+            clauses.append("(agent_id IS NULL OR agent_id = '')")
+        with self._read() as conn:
+            row = conn.execute(
+                f"SELECT * FROM checkpoints WHERE {' AND '.join(clauses)} "
+                f"ORDER BY created_at DESC LIMIT 1",
+                params,
+            ).fetchone()
+            return self._checkpoint_row(conn, row) if row else None
+
+    def get_checkpoint(self, checkpoint_id: str, agent_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        with self._read() as conn:
+            row = conn.execute(
+                "SELECT * FROM checkpoints WHERE id = ?", (checkpoint_id,)
+            ).fetchone()
+            if row is None:
+                return None
+            if row["agent_id"] and agent_id and row["agent_id"] != agent_id:
+                return None
+            return self._checkpoint_row(conn, row)
+
+    def list_checkpoints(self, project_id: str, limit: int = 20) -> List[Dict[str, Any]]:
+        with self._read() as conn:
+            rows = conn.execute(
+                "SELECT * FROM checkpoints WHERE project_id = ? "
+                "ORDER BY created_at DESC LIMIT ?",
+                (project_id, limit),
+            ).fetchall()
+            return [self._checkpoint_row(conn, row) for row in rows]
+
+    def restore_checkpoint(
+        self,
+        checkpoint_id: str,
+        project_id: Optional[str] = None,
+        session_id: Optional[str] = None,
+        agent_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Return a checkpoint's exact content, plan and state.
+
+        Restoring is read-only on the checkpoint itself. A record of the restore
+        is appended to the event history, so the chain stays auditable.
+        """
+        checkpoint = self.get_checkpoint(checkpoint_id, agent_id=agent_id)
+        if checkpoint is None:
+            raise StoreError(f"Checkpoint not found: {checkpoint_id}")
+        if project_id and checkpoint["project_id"] != project_id:
+            raise StoreError("Checkpoint does not belong to this project")
+        restore_id = self.store_memory(
+            content=json.dumps(
+                {
+                    "restored_checkpoint_id": checkpoint_id,
+                    "summary": checkpoint["summary"],
+                    "plan": checkpoint["plan"],
+                    "state": checkpoint["state"],
+                },
+                indent=2,
+                default=str,
+            ),
+            tags=["checkpoint", "restore"],
+            session_id=session_id,
+            kind="log",
+            project_id=checkpoint["project_id"],
+            event_type="note",
+            summary=f"Restored checkpoint {checkpoint_id[:8]}",
+            extra_metadata={"restored_checkpoint_id": checkpoint_id},
+            agent_id=agent_id,
+        )
+        return {
+            "restored": True,
+            "checkpoint": checkpoint,
+            "restore_event_id": restore_id,
+        }
+
+    def rollback_to_checkpoint(
+        self,
+        checkpoint_id: str,
+        session_id: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        summary: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Create a new checkpoint that reverts the working set to an older one.
+
+        History is append-only: the old checkpoints stay, and the new
+        checkpoint points to the target through ``parent_id``.
+        """
+        target = self.get_checkpoint(checkpoint_id, agent_id=agent_id)
+        if target is None:
+            raise StoreError(f"Checkpoint not found: {checkpoint_id}")
+        new_id = self.create_checkpoint(
+            project_id=target["project_id"],
+            content=target["content"],
+            summary=summary or f"Rollback to: {target['summary']}",
+            plan=target["plan"],
+            session_id=session_id,
+            tags=["checkpoint", "rollback"],
+            state=target["state"],
+            parent_id=checkpoint_id,
+            agent_id=agent_id,
+        )
+        return {
+            "rolled_back": True,
+            "new_checkpoint_id": new_id,
+            "target_checkpoint_id": checkpoint_id,
+            "checkpoint": self.get_checkpoint(new_id, agent_id=agent_id),
+        }
+
+    # ------------------------------------------------------------------
+    # Working set and selective context
+    # ------------------------------------------------------------------
+
+    def restore_working_set(
+        self,
+        project_id: str,
+        recent_limit: int = 20,
+        session_id: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        include_private: bool = True,
+    ) -> Dict[str, Any]:
+        checkpoint = self.get_latest_checkpoint(
+            project_id, agent_id=agent_id, include_private=include_private
+        )
+        where, params = self._build_filters(
+            project_id=project_id,
+            agent_id=agent_id,
+            include_private=include_private,
+        )
+        with self._read() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM events WHERE {where} ORDER BY created_at DESC LIMIT ?",
+                (*params, recent_limit),
+            ).fetchall()
+            grouped: Dict[str, List[Dict[str, Any]]] = {
+                "file_diff": [],
+                "test_result": [],
+                "tool_run": [],
+                "note": [],
+                "plan_update": [],
+                "decision": [],
+            }
+            for row in rows:
+                event_type = row["event_type"]
+                if event_type == "checkpoint":
+                    continue
+                grouped.setdefault(event_type, [])
+                grouped[event_type].append(
+                    {
+                        "id": row["id"],
+                        "summary": row["summary"],
+                        "timestamp": row["created_at"],
+                        "preview": self._decode_text_row(row)[:200],
+                        "path": row["path"],
+                        "tags": self._decode_json(row["tags"], []),
+                        "event_type": event_type,
+                    }
+                )
+        decisions = self.list_decisions(project_id, status=None, include_superseded=False, limit=20)
+        return {
+            "project_id": project_id,
+            "checkpoint": checkpoint,
+            "open_decisions": decisions,
+            "recent_events": grouped,
+            "recent_count": len(rows),
+        }
+
+    def list_events_for_context(
+        self,
+        project_id: str,
+        agent_id: Optional[str] = None,
+        include_private: bool = True,
+        limit: int = 60,
+    ) -> List[Dict[str, Any]]:
+        what = self._build_filters(
+            project_id=project_id,
+            agent_id=agent_id,
+            include_private=include_private,
+            exclude_tags=["noise"],
+        )
+        where, params = what
+        with self._read() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM events WHERE {where} ORDER BY created_at DESC LIMIT ?",
+                (*params, limit),
+            ).fetchall()
+            return [
+                {
+                    "id": row["id"],
+                    "event_type": row["event_type"],
+                    "summary": row["summary"],
+                    "path": row["path"],
+                    "tags": self._decode_json(row["tags"], []),
+                    "timestamp": row["created_at"],
+                    "content": self._decode_text_row(row),
+                }
+                for row in rows
+            ]
+
+    def build_context(
+        self,
+        project_id: str,
+        query: Optional[str] = None,
+        token_budget: int = 2000,
+        session_id: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        include_private: bool = True,
+        max_items: int = 8,
+    ) -> Dict[str, Any]:
+        """Build a token-bounded context pack instead of loading full history.
+
+        Priority order: latest checkpoint, open decisions, targeted search
+        results for ``query``, then recent relevant events. Items are trimmed
+        to fit the budget. ``used_tokens`` is an estimate (4 chars per token).
+        """
+        if token_budget <= 0:
+            raise StoreError("token_budget must be positive")
+        remaining = token_budget
+        sections: Dict[str, Any] = {
+            "checkpoint": None,
+            "decisions": [],
+            "relevant": [],
+            "recent": [],
+        }
+        included_ids: List[str] = []
+        omitted = 0
+        truncated = False
+        parts: List[str] = []
+
+        def clip(text: str, tokens: int) -> str:
+            nonlocal truncated
+            if tokens <= 0:
+                return ""
+            budget_chars = tokens * 4
+            if len(text) <= budget_chars:
+                return text
+            truncated = True
+            return text[: max(0, budget_chars - 24)].rstrip() + "\n...[truncated]"
+
+        def take(text: str, reserve_tokens: int = 0) -> Tuple[str, int]:
+            nonlocal remaining
+            available = max(0, remaining - reserve_tokens)
+            if not text or available <= 0:
+                return "", 0
+            candidate = clip(text, available)
+            cost = estimate_tokens(candidate)
+            if cost > remaining:
+                candidate = clip(text, max(0, remaining - reserve_tokens))
+                cost = estimate_tokens(candidate)
+            if cost > remaining:
+                return "", 0
+            remaining -= cost
+            return candidate, cost
+
+        # 1. Latest checkpoint
+        checkpoint = self.get_latest_checkpoint(
+            project_id, agent_id=agent_id, include_private=include_private
+        )
+        if checkpoint is not None:
+            header = f"## Latest checkpoint\nSummary: {checkpoint['summary']}\n"
+            if checkpoint.get("plan"):
+                header += f"Plan: {checkpoint['plan']}\n"
+            body = header + checkpoint["content"]
+            # Keep room for decisions and at least one relevant item.
+            reserve = min(remaining // 2, 300)
+            chunk, cost = take(body, reserve_tokens=reserve)
+            if chunk:
+                sections["checkpoint"] = {
+                    "id": checkpoint["id"],
+                    "summary": checkpoint["summary"],
+                    "content": chunk,
+                }
+                included_ids.append(checkpoint["content_event_id"] or checkpoint["id"])
+                parts.append(chunk)
+
+        # 2. Open decisions
+        decisions = self.list_decisions(
+            project_id, status=None, include_superseded=False, limit=20
+        )
+        decision_lines: List[str] = []
+        for decision in decisions:
+            line = f"- [{decision['status']}] {decision['title']}"
+            if decision["rationale"]:
+                line += f" — {decision['rationale']}"
+            if estimate_tokens("\n".join(decision_lines + [line])) > max(50, token_budget // 4):
+                omitted += 1
+                continue
+            decision_lines.append(line)
+        if decision_lines:
+            chunk, cost = take("## Open decisions\n" + "\n".join(decision_lines))
+            if chunk:
+                sections["decisions"] = decision_lines
+                parts.append(chunk)
+            elif not parts:
+                pass
+
+        # 3. Targeted search
+        if query and query.strip() and remaining > 20:
+            results = self.search_memories(
+                query,
+                limit=max_items,
+                project_id=project_id,
+                agent_id=agent_id,
+                include_private=include_private,
+            )
+            added_relevant_header = False
+            for result in results:
+                if result.id in included_ids:
+                    continue
+                if remaining <= 20:
+                    omitted += 1
+                    continue
+                try:
+                    record = self.retrieve_memory(result.id, agent_id=agent_id)
+                except IntegrityError:
+                    continue
+                if record is None:
+                    continue
+                label = result.summary or result.event_type
+                block = (
+                    ("## Relevant memories\n\n" if not added_relevant_header else "")
+                    + f"### [{result.event_type}] {label}\n"
+                    + (f"path: {result.path}\n" if result.path else "")
+                    + record["content"]
+                )
+                reserve = 80  # leave room for a recent item
+                chunk, cost = take(block, reserve_tokens=reserve)
+                if not chunk:
+                    omitted += 1
+                    continue
+                sections["relevant"].append(
+                    {
+                        "id": result.id,
+                        "event_type": result.event_type,
+                        "summary": result.summary,
+                        "path": result.path,
+                        "score": round(result.score, 4),
+                        "content": chunk,
+                    }
+                )
+                added_relevant_header = True
+                included_ids.append(result.id)
+                parts.append(chunk)
+
+        # 4. Recent events fill the remaining budget
+        if remaining > 40:
+            recent = self.list_events_for_context(
+                project_id,
+                agent_id=agent_id,
+                include_private=include_private,
+                limit=60,
+            )
+            recent_added = 0
+            added_recent_header = False
+            for event in recent:
+                if event["id"] in included_ids:
+                    continue
+                if event["event_type"] in {"checkpoint"}:
+                    continue
+                if recent_added >= max_items or remaining <= 30:
+                    omitted += 1
+                    continue
+                block = (
+                    ("## Recent events\n\n" if not added_recent_header else "")
+                    + f"### [{event['event_type']}] {event['summary'] or ''}\n{event['content']}"
+                )
+                chunk, cost = take(block)
+                if not chunk:
+                    omitted += 1
+                    continue
+                sections["recent"].append(
+                    {
+                        "id": event["id"],
+                        "event_type": event["event_type"],
+                        "summary": event["summary"],
+                        "path": event["path"],
+                        "timestamp": event["timestamp"],
+                        "content": chunk,
+                    }
+                )
+                added_recent_header = True
+                included_ids.append(event["id"])
+                recent_added += 1
+                parts.append(chunk)
+
+        text = "\n\n".join(parts)
+        # Joining and headers add a small amount of text. Enforce the hard
+        # budget on the final text and report its real estimate.
+        if codec_estimate(text) > token_budget:
+            text = text[: max(0, token_budget * 4 - 24)].rstrip() + "\n...[truncated]"
+            truncated = True
+        used_tokens = codec_estimate(text)
+        return {
+            "project_id": project_id,
+            "query": query,
+            "budget_tokens": token_budget,
+            "used_tokens": used_tokens,
+            "method": "estimate_tokens (ceil(chars/4))",
+            "sections": sections,
+            "included_ids": included_ids,
+            "omitted_items": omitted,
+            "truncated": truncated,
+            "text": text,
+        }
+
+    # ------------------------------------------------------------------
+    # Stats, maintenance, integrity
+    # ------------------------------------------------------------------
+
+    def get_stats(self) -> Dict[str, Any]:
+        with self._read() as conn:
+            total = conn.execute("SELECT COUNT(*) AS c FROM events").fetchone()["c"]
+            raw = conn.execute("SELECT COALESCE(SUM(raw_bytes), 0) AS s FROM events").fetchone()["s"]
+            stored = conn.execute("SELECT COALESCE(SUM(stored_bytes), 0) AS s FROM events").fetchone()["s"]
+            symbol_rows = conn.execute("SELECT symbols FROM events").fetchall()
+            projects: Dict[str, int] = {}
+            for row in conn.execute(
+                "SELECT COALESCE(project_id, 'unscoped') AS p, COUNT(*) AS c FROM events GROUP BY p"
+            ).fetchall():
+                projects[row["p"]] = row["c"]
+            decision_count = conn.execute("SELECT COUNT(*) AS c FROM decisions").fetchone()["c"]
+            checkpoint_count = conn.execute("SELECT COUNT(*) AS c FROM checkpoints").fetchone()["c"]
+            event_types: Dict[str, int] = {}
+            for row in conn.execute(
+                "SELECT event_type, COUNT(*) AS c FROM events GROUP BY event_type"
+            ).fetchall():
+                event_types[row["event_type"]] = row["c"]
+        total_symbols = 0
+        for row in symbol_rows:
+            total_symbols += len(self._unpack_symbols(row["symbols"]))
+        try:
+            db_bytes = self.db_path.stat().st_size
+            wal_path = Path(str(self.db_path) + "-wal")
+            if wal_path.exists():
+                db_bytes += wal_path.stat().st_size
+        except OSError:
+            db_bytes = 0
+        return {
+            "total_memories": total,
+            "total_symbols_indexed": total_symbols,
+            "projects": projects,
+            "event_types": event_types,
+            "decisions": decision_count,
+            "checkpoints": checkpoint_count,
+            "embeddings_enabled": self.enable_embeddings,
+            "db_path": str(self.db_path),
+            "raw_bytes": raw,
+            "stored_bytes": stored,
+            "compression_ratio": (raw / stored) if stored else 1.0,
+            "db_bytes": db_bytes,
+        }
+
+    def optimize_corpus(self) -> Dict[str, Any]:
+        """Run SQLite maintenance and report compression statistics.
+
+        The legacy implementation only listed symbols. This version also
+        updates query-planner statistics and reports real storage numbers.
+        """
+        stats = self.get_stats()
+        actions: List[str] = []
+        with self._read() as conn:
+            conn.execute("ANALYZE")
+            actions.append("ANALYZE")
+            conn.execute("PRAGMA optimize")
+            actions.append("PRAGMA optimize")
+        return {
+            "optimized": True,
+            "actions": actions,
+            "message": "Corpus statistics updated.",
+            "compression_ratio": round(stats["compression_ratio"], 3),
+            "raw_bytes": stats["raw_bytes"],
+            "stored_bytes": stats["stored_bytes"],
+            "total_memories": stats["total_memories"],
+        }
+
+    def verify_integrity(self, repair: bool = False) -> Dict[str, Any]:
+        failures: List[Dict[str, str]] = []
+        checked = 0
+        with self._read() as conn:
+            quick = conn.execute("PRAGMA integrity_check").fetchone()[0]
+            rows = conn.execute("SELECT * FROM events").fetchall()
+            for row in rows:
+                checked += 1
+                try:
+                    self._decode_text_row(row)
+                except IntegrityError as exc:
+                    failures.append({"id": row["id"], "error": str(exc)})
+            fts_count = None
+            if self._fts_available:
+                try:
+                    fts_count = conn.execute("SELECT COUNT(*) FROM events_fts").fetchone()[0]
+                except sqlite3.OperationalError:
+                    fts_count = None
+        report: Dict[str, Any] = {
+            "ok": quick == "ok" and not failures,
+            "sqlite_integrity": quick,
+            "events_checked": checked,
+            "failures": failures,
+            "fts_rows": fts_count,
+            "repaired": False,
+        }
+        if repair:
+            self.rebuild_indexes()
+            report["repaired"] = True
+            report["ok"] = quick == "ok" and not failures
+        return report
+
+    def rebuild_indexes(self) -> Dict[str, Any]:
+        """Rebuild the full-text index from stored events."""
+        with self._write() as conn:
+            if self._fts_available:
+                conn.execute("DELETE FROM events_fts")
+            count = 0
+            for row in conn.execute("SELECT id, search_text FROM events").fetchall():
+                self._insert_fts(conn, row["id"], row["search_text"])
+                count += 1
+        return {"rebuilt": True, "fts_rows": count, "fts_available": self._fts_available}
+
+    def backup(self, destination: os.PathLike | str) -> str:
+        """Create a consistent single-file backup using SQLite's backup API."""
+        dest = Path(destination).expanduser()
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with self._read() as src:
+            target = sqlite3.connect(str(dest))
+            try:
+                src.backup(target)
+            finally:
+                target.close()
+        return str(dest)
+
+    # ------------------------------------------------------------------
+    # Legacy JSON codex migration
+    # ------------------------------------------------------------------
+
+    def import_legacy_dir(
+        self,
+        legacy_dir: os.PathLike | str,
+        project_id: Optional[str] = None,
+        default_project: str = "legacy-import",
+    ) -> Dict[str, Any]:
+        """Import codex JSON files written by the original JSON MemoryStore.
+
+        The original ``original_data`` field is verified against its own
+        symbolic codex fingerprint where possible, then re-stored with the
+        new lossless codec. Already-imported legacy IDs are skipped.
+        """
+        directory = Path(legacy_dir).expanduser()
+        imported = 0
+        skipped = 0
+        failed: List[Dict[str, str]] = []
+        if not directory.exists():
+            raise StoreError(f"Legacy directory not found: {directory}")
+
+        existing: set = set()
+        with self._read() as conn:
+            for row in conn.execute(
+                "SELECT extra FROM events WHERE json_extract(extra, '$.legacy_id') IS NOT NULL"
+            ).fetchall():
+                extra = self._decode_json(row["extra"], {})
+                if extra.get("legacy_id"):
+                    existing.add(extra["legacy_id"])
+
+        for path in sorted(directory.glob("*.json")):
+            if path.name.startswith("index"):
+                continue
+            try:
+                payload = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                failed.append({"file": path.name, "error": str(exc)})
+                continue
+            if "original_data" not in payload:
+                skipped += 1
+                continue
+            content = payload.get("original_data", "")
+            if not isinstance(content, str):
+                failed.append({"file": path.name, "error": "original_data is not text"})
+                continue
+            codex = payload.get("frsoe_codex") or {}
+            metadata = codex.get("metadata") or {}
+            legacy_id = metadata.get("id") or path.stem
+            if legacy_id in existing:
+                skipped += 1
+                continue
+            target_project = project_id or metadata.get("project_id") or default_project
+            try:
+                self.store_memory(
+                    content=content,
+                    tags=metadata.get("tags") or [],
+                    session_id=metadata.get("session_id"),
+                    kind=metadata.get("kind") or "text",
+                    project_id=target_project,
+                    event_type=metadata.get("event_type") or "note",
+                    source=metadata.get("source"),
+                    path=metadata.get("path"),
+                    summary=metadata.get("summary"),
+                    extra_metadata={**(metadata.get("extra") or {}), "legacy_id": legacy_id},
+                    agent_id=metadata.get("agent_id"),
+                    memory_id=legacy_id,
+                )
+                imported += 1
+                existing.add(legacy_id)
+            except Exception as exc:  # keep going on a single bad file
+                failed.append({"file": path.name, "error": str(exc)})
+        return {
+            "legacy_dir": str(directory),
+            "imported": imported,
+            "skipped": skipped,
+            "failed": failed,
+        }

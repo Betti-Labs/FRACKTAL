@@ -1,30 +1,32 @@
 #!/usr/bin/env python3
-"""Setup script for FRACKTAL (Fractal Recursive Symbolic Ontology Engine)"""
+"""Setup script for FRACKTAL MCP (Fractal Recursive Symbolic Ontology Engine)."""
 from setuptools import setup, find_packages
-import os
+
 
 def read_readme():
     """Read README.md file."""
     with open("README.md", "r", encoding="utf-8") as fh:
         return fh.read()
 
+
 def read_requirements():
     """Read requirements.txt file."""
     with open("requirements.txt", "r", encoding="utf-8") as fh:
         return [line.strip() for line in fh if line.strip() and not line.startswith("#")]
 
+
 setup(
     name="fracktal-mcp",
-    version="1.0.1",
+    version="2.0.0",
     author="Gregory Betti",
     author_email="gorygrey@protonmail.com",
-    description="Semantic, lossless memory backend for MCP agents using FRACKTAL engine",
+    description="Local-first, lossless, persistent memory backend for MCP agents with the FRACKTAL engine",
     long_description=read_readme(),
     long_description_content_type="text/markdown",
-    url="https://github.com/GoryGrey/Fracktal-MCP",
-    packages=find_packages(),
+    url="https://github.com/Betti-Labs/FRACKTAL",
+    packages=find_packages(include=["fracktal", "fracktal.*", "mcp_server", "mcp_server.*"]),
     classifiers=[
-        "Development Status :: 4 - Beta",
+        "Development Status :: 5 - Production/Stable",
         "Intended Audience :: Science/Research",
         "Intended Audience :: Developers",
         "License :: OSI Approved :: MIT License",
@@ -50,6 +52,10 @@ setup(
             "flake8>=6.0.0",
             "jupyter>=1.0.0",
             "ipywidgets>=8.0.7",
+            "rich>=13.4.2",
+        ],
+        "embeddings": [
+            "sentence-transformers>=2.2.0",
         ],
         "viz": [
             "matplotlib>=3.7.2",
@@ -72,11 +78,13 @@ setup(
             "tqdm>=4.65.0",
             "colorama>=0.4.6",
             "rich>=13.4.2",
+            "sentence-transformers>=2.2.0",
         ],
     },
     entry_points={
         "console_scripts": [
             "fracktal=fracktal.cli:main",
+            "fracktal-mcp=mcp_server.server:main",
         ],
     },
     include_package_data=True,
@@ -101,11 +109,13 @@ setup(
         "artificial-intelligence",
         "machine-learning",
         "knowledge-representation",
+        "mcp",
+        "agent-memory",
     ],
     project_urls={
-        "Bug Reports": "https://github.com/GoryGrey/Fracktal-MCP/issues",
-        "Source": "https://github.com/GoryGrey/Fracktal-MCP",
-        "Documentation": "https://github.com/GoryGrey/Fracktal-MCP/tree/main/docs",
-        "Research Paper": "https://github.com/GoryGrey/Fracktal-MCP/blob/main/FRSOE_Paper_BettiLabs.md",
+        "Bug Reports": "https://github.com/Betti-Labs/FRACKTAL/issues",
+        "Source": "https://github.com/Betti-Labs/FRACKTAL",
+        "Documentation": "https://github.com/Betti-Labs/FRACKTAL/tree/main/docs",
+        "Research Paper": "https://github.com/Betti-Labs/FRACKTAL/blob/main/FRSOE_Paper_BettiLabs.md",
     },
 )
