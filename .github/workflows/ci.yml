@@ -119,9 +119,17 @@ jobs:
             throw "ISCC.exe not found"
           }
           Write-Host "Using ISCC: $iscc"
-          & $iscc "packaging\fracktal.iss" 2>&1 | Tee-Object -FilePath iscc.log
+          & $iscc "packaging\fracktal.iss" 2>&1 | Tee-Object -FilePath iscc.log | Out-Host
           if ($LASTEXITCODE -ne 0) {
-            Get-Content iscc.log -Tail 40 | ForEach-Object { Write-Host "::error::$_" }
+            $raw = Get-Content iscc.log -Raw
+            Write-Host "=== FULL ISCC LOG START ==="
+            Write-Host $raw
+            Write-Host "=== FULL ISCC LOG END ==="
+            $summary = "### ISCC failure log`n`n" + $raw + "`n"
+            $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            $tail = (($raw -split "`r?`n") | Select-Object -Last 8) -join ' | '
+            $tail = $tail.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+            Write-Host "::error title=ISCC failed::$tail"
             throw "ISCC failed"
           }
           Get-ChildItem packaging\output
