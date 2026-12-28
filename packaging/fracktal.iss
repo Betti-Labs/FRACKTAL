@@ -69,7 +69,7 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Parameter
 
 [Registry]
 ; Add the install directory to the per-user PATH when the task is selected.
-Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Check: NeedsAddPath('{app}') and TaskSelected('addtopath')
+Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Check: NeedsAddPath('{app}') and IsTaskSelected('addtopath')
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Parameters: "diagnostics"; Description: "Run Fracktal diagnostics after install"; Flags: nowait postinstall skipifsilent

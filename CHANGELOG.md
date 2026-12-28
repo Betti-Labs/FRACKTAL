@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.1.0-beta.1] - 2026-12-28
 
+### Phase 14 — Larity Labs rebranding and private beta qualification
+- **Identity**: Fracktal is now a Larity Labs product (tagline "Infinite projects.
+  Finite context.", category "Local-first persistent memory infrastructure for
+  AI agents."). Package metadata, desktop titles, About screen, installer,
+  README and docs updated. Historical Betti Labs attribution, the MIT license
+  and contributor credits are preserved in `NOTICE` and Git history. The
+  `fracktal` / `fracktal-mcp` technical names and existing MCP configs stay.
+- **Visual identity**: new SVG logo, wordmark, app icon, `.ico`, favicon and
+  GitHub social preview in `branding/` (black/charcoal, cool-blue recursive
+  motif, offline assets), subtle "A Larity Labs product" attribution.
+- **Reliability**: root-caused the intermittent CI compaction failure (a loser
+  of a concurrent compaction compared archive size against re-read inline
+  bytes instead of its snapshot and returned the wrong error). CAS conflict is
+  now reported correctly; active compaction jobs are deduplicated inside the
+  write transaction; cancelled jobs cannot be overwritten by the worker.
+  New randomized concurrency/backup/lifecycle/permission tests.
+- **Performance**: batched retrieval (`retrieve_memories`), single-connection
+  working-state reads, one-transaction session-start metrics, no preview rows
+  in context prefetch, fewer recreations. On the 174-event workload:
+  `build_fractal_context` median 35.8 ms (p95 56.2 ms), `session_start` with
+  query 35.3 ms (p95 71.1 ms), without query 7.5 ms. Both now meet the
+  sub-100 ms target.
+- **Windows standalone**: PyInstaller exe (`fracktal.exe`, product commands
+  only, no Python needed), Inno Setup per-user installer with Start menu
+  shortcuts, icon and uninstaller, portable zip, SHA-256 file. Build, smoke
+  test and silent install/uninstall run in Windows CI. Unsigned: SmartScreen
+  warning documented. FRSOE legacy compression commands need the pip install
+  (pandas/numpy are excluded from the exe for size).
+- **Onboarding wizard**: `fracktal onboard` (7 steps: install, project, agent,
+  knowledge import, connect, verify, begin work), also a Start menu shortcut
+  in the installer. `scripts/qualify_windows.ps1` runs onboarding, diagnostics
+  and real-agent qualification on a Windows PC.
+- **Freebuff integration**: `agent_packs/freebuff/` skill + instructions
+  (MCP tools + project instructions, since Freebuff has no lifecycle hooks).
+- **Beta release**: Linux package `fracktal-0.1.0-beta.1-linux-x86_64.tar.gz`,
+  wheel, sdist and docs bundle; new docs for product description,
+  compatibility matrix, branding, repository transfer, real-agent
+  qualification and build; regenerated screenshots incl. About.
+- **Repository transfer**: destination `github.com/laritylabs` verified as the
+  Larity Labs organization; transfer not performed (needs admin). URLs remain
+  `Betti-Labs/FRACKTAL` until the transfer is confirmed.
+- **Not done**: real-agent task/token evaluation (no agent or model in the
+  build VM), physical Windows UI click-through, code signing, merge to `main`.
+
+## [0.1.0-beta.1] — Phase 13 productization
+
 Private beta: productization phase (Phase 13). Version restarts the public
 line at 0.1.0-beta.1 (`0.1.0b1`); the previous internal line was 2.1.0.
 
