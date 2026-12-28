@@ -55,6 +55,22 @@ EVENT_TYPES = {
 DECISION_STATUSES = {"open", "accepted", "rejected", "superseded"}
 VISIBILITIES = {"shared", "private"}
 
+MEMORY_TYPES = {
+    "verified_fact",
+    "discovery",
+    "decision",
+    "failed_approach",
+    "assumption",
+    "idea",
+    "question",
+    "plan",
+    "error_resolution",
+    "constraint",
+    "note",
+    "checkpoint",
+}
+MEMORY_STATUSES = {"active", "archived"}
+
 # Codec IDs shared with fracktal.fractal (kept local to avoid import cycles).
 _CODEC_IDS = {"raw": 0, "zlib": 1, "zstd": 2, "brotli": 3, "lzma": 4}
 
@@ -144,6 +160,10 @@ CREATE TABLE IF NOT EXISTS events (
     stored_bytes INTEGER NOT NULL DEFAULT 0,
     embedding TEXT,
     codec TEXT NOT NULL DEFAULT 'zlib',
+    memory_type TEXT NOT NULL DEFAULT 'note',
+    importance REAL NOT NULL DEFAULT 0.5,
+    status TEXT NOT NULL DEFAULT 'active',
+    updated_at REAL,
     created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_events_project_time ON events(project_id, created_at DESC);
@@ -193,6 +213,45 @@ CREATE TABLE IF NOT EXISTS fractal_archives (
     stats TEXT NOT NULL DEFAULT '{}',
     created_at REAL NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS maintenance_jobs (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    project_id TEXT,
+    status TEXT NOT NULL DEFAULT 'queued',
+    progress REAL NOT NULL DEFAULT 0.0,
+    message TEXT NOT NULL DEFAULT '',
+    options TEXT NOT NULL DEFAULT '{}',
+    result TEXT,
+    error TEXT,
+    pid INTEGER,
+    created_at REAL NOT NULL,
+    updated_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_jobs_status ON maintenance_jobs(status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    action TEXT NOT NULL,
+    target_id TEXT,
+    project_id TEXT,
+    agent_id TEXT,
+    detail TEXT NOT NULL DEFAULT '{}',
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_audit_project ON audit_log(project_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS context_stats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id TEXT,
+    agent_id TEXT,
+    session_id TEXT,
+    builder TEXT NOT NULL,
+    tokens INTEGER NOT NULL DEFAULT 0,
+    latency_ms REAL NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_context_stats_time ON context_stats(created_at DESC);
 """
 
 FTS_SCHEMA = """
@@ -310,6 +369,21 @@ class FracktalStore:
             columns = {row[1] for row in conn.execute("PRAGMA table_info(events)").fetchall()}
             if "codec" not in columns:
                 conn.execute("ALTER TABLE events ADD COLUMN codec TEXT NOT NULL DEFAULT 'zlib'")
+            # Phase 13 lifecycle columns (backward-compatible migrations).
+            if "memory_type" not in columns:
+                conn.execute(
+                    "ALTER TABLE events ADD COLUMN memory_type TEXT NOT NULL DEFAULT 'note'"
+                )
+            if "importance" not in columns:
+                conn.execute(
+                    "ALTER TABLE events ADD COLUMN importance REAL NOT NULL DEFAULT 0.5"
+                )
+            if "status" not in columns:
+                conn.execute(
+                    "ALTER TABLE events ADD COLUMN status TEXT NOT NULL DEFAULT 'active'"
+                )
+            if "updated_at" not in columns:
+                conn.execute("ALTER TABLE events ADD COLUMN updated_at REAL")
             try:
                 conn.executescript(FTS_SCHEMA)
             except sqlite3.OperationalError:
@@ -395,6 +469,10 @@ class FracktalStore:
             "summary": row["summary"],
             "agent_id": row["agent_id"],
             "scope": row["scope"],
+            "memory_type": row["memory_type"] if "memory_type" in row.keys() else "note",
+            "importance": row["importance"] if "importance" in row.keys() else 0.5,
+            "status": row["status"] if "status" in row.keys() else "active",
+            "updated_at": row["updated_at"] if "updated_at" in row.keys() else row["created_at"],
             "extra": self._decode_json(row["extra"], {}),
         }
 
@@ -513,6 +591,8 @@ class FracktalStore:
         agent_id: Optional[str] = None,
         visibility: str = "shared",
         memory_id: Optional[str] = None,
+        memory_type: Optional[str] = None,
+        importance: Optional[float] = None,
     ) -> str:
         if content is None:
             content = ""
@@ -524,6 +604,24 @@ class FracktalStore:
         visibility = visibility if visibility in VISIBILITIES else "shared"
         if visibility == "private" and not agent_id:
             raise StoreError("Private memories require an agent_id.")
+        if memory_type is None:
+            memory_type = {
+                "decision": "decision",
+                "checkpoint": "checkpoint",
+                "plan_update": "plan",
+            }.get(event_type, "note")
+        if memory_type not in MEMORY_TYPES:
+            raise StoreError(f"Unknown memory_type: {memory_type}")
+        if importance is None:
+            from .lifecycle import score_importance
+
+            importance = score_importance(
+                event_type=event_type,
+                memory_type=memory_type,
+                content=content,
+                tags=tags,
+            )
+        importance = max(0.0, min(1.0, float(importance)))
 
         memory_id = memory_id or str(uuid.uuid4())
         now = self._now()
@@ -543,8 +641,9 @@ class FracktalStore:
                     id, project_id, session_id, agent_id, scope, event_type, kind,
                     tags, source, path, summary, extra, search_text, content_zlib,
                     content_sha256, symbol_fingerprint, symbols, raw_bytes,
-                    stored_bytes, embedding, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    stored_bytes, embedding, memory_type, importance, status,
+                    updated_at, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     memory_id,
@@ -567,6 +666,10 @@ class FracktalStore:
                     raw_bytes,
                     len(blob),
                     json.dumps(embedding) if embedding else None,
+                    memory_type,
+                    importance,
+                    "active",
+                    now,
                     now,
                 ),
             )
@@ -610,12 +713,16 @@ class FracktalStore:
         agent_id: Optional[str] = None,
         include_private: bool = True,
         exclude_tags: Optional[Sequence[str]] = None,
+        status: Optional[str] = "active",
     ) -> Tuple[str, List[Any]]:
         clauses: List[str] = []
         params: List[Any] = []
         vis_sql, vis_params = self._visibility_sql(agent_id, include_private)
         clauses.append(vis_sql)
         params.extend(vis_params)
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
         if project_id is not None:
             clauses.append("project_id = ?")
             params.append(project_id)
@@ -826,6 +933,7 @@ class FracktalStore:
         session_id: Optional[str] = None,
         agent_id: Optional[str] = None,
         include_private: bool = True,
+        status: Optional[str] = "active",
     ) -> List[Dict[str, Any]]:
         where, params = self._build_filters(
             project_id=project_id,
@@ -833,6 +941,7 @@ class FracktalStore:
             session_id=session_id,
             agent_id=agent_id,
             include_private=include_private,
+            status=status,
         )
         with self._read() as conn:
             rows = conn.execute(
@@ -1386,6 +1495,7 @@ class FracktalStore:
         """
         if token_budget <= 0:
             raise StoreError("token_budget must be positive")
+        _started = time.perf_counter()
         remaining = token_budget
         sections: Dict[str, Any] = {
             "checkpoint": None,
@@ -1561,6 +1671,11 @@ class FracktalStore:
             text = text[: max(0, token_budget * 4 - 24)].rstrip() + "\n...[truncated]"
             truncated = True
         used_tokens = codec_estimate(text)
+        self.record_context_stat(
+            project_id=project_id, agent_id=agent_id, session_id=session_id,
+            builder="build_context", tokens=used_tokens,
+            latency_ms=(time.perf_counter() - _started) * 1000.0,
+        )
         return {
             "project_id": project_id,
             "query": query,
@@ -1592,7 +1707,8 @@ class FracktalStore:
         """Build a hierarchical, evidence-traceable context pack."""
         from .context import build_fractal_context as _build
 
-        return _build(
+        _started = time.perf_counter()
+        result = _build(
             self,
             project_id=project_id,
             query=query,
@@ -1603,6 +1719,16 @@ class FracktalStore:
             max_items=max_items,
             mode=mode,
         )
+        try:
+            self.record_context_stat(
+                project_id=project_id, agent_id=agent_id, session_id=session_id,
+                builder=f"build_fractal_context:{mode}",
+                tokens=int(result.get("used_tokens", 0)),
+                latency_ms=(time.perf_counter() - _started) * 1000.0,
+            )
+        except Exception:
+            pass
+        return result
 
     def expand_evidence(
         self,
@@ -1740,6 +1866,27 @@ class FracktalStore:
             "saved_bytes": current_physical - len(archive),
             "stats": stats,
         }
+
+    def record_context_stat(
+        self,
+        *,
+        project_id: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        session_id: Optional[str] = None,
+        builder: str = "context",
+        tokens: int = 0,
+        latency_ms: float = 0.0,
+    ) -> None:
+        """Record one context build for the measured analytics view."""
+        try:
+            with self._write() as conn:
+                conn.execute(
+                    "INSERT INTO context_stats(project_id, agent_id, session_id, builder, tokens, latency_ms, created_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (project_id, agent_id, session_id, builder, int(tokens), float(latency_ms), self._now()),
+                )
+        except sqlite3.Error:
+            pass
 
     def get_stats(self) -> Dict[str, Any]:
         with self._read() as conn:
@@ -1954,3 +2101,249 @@ class FracktalStore:
             "skipped": skipped,
             "failed": failed,
         }
+
+    # ------------------------------------------------------------------
+    # Phase 13: memory lifecycle, sessions, background jobs
+    # ------------------------------------------------------------------
+
+    def audit(self, action: str, target_id: Optional[str] = None, project_id: Optional[str] = None,
+              agent_id: Optional[str] = None, detail: Optional[Dict[str, Any]] = None) -> None:
+        """Append an entry to the local audit log (never stores content)."""
+        with self._write() as conn:
+            conn.execute(
+                "INSERT INTO audit_log(action, target_id, project_id, agent_id, detail, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (action, target_id, project_id, agent_id, json.dumps(detail or {}, default=str), self._now()),
+            )
+
+    def update_memory(
+        self,
+        memory_id: str,
+        *,
+        content: Optional[str] = None,
+        summary: Optional[str] = None,
+        tags: Optional[List[str]] = None,
+        memory_type: Optional[str] = None,
+        importance: Optional[float] = None,
+        agent_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Edit one record; the content hash, index and compression are refreshed."""
+        from .lifecycle import update_memory as _update
+
+        return _update(
+            self, memory_id, content=content, summary=summary, tags=tags,
+            memory_type=memory_type, importance=importance, agent_id=agent_id,
+        )
+
+    def archive_memory(self, memory_id: str, archived: bool = True,
+                       agent_id: Optional[str] = None) -> Dict[str, Any]:
+        from .lifecycle import set_archived
+
+        return set_archived(self, memory_id, archived=archived, agent_id=agent_id)
+
+    def delete_memory(self, memory_id: str, agent_id: Optional[str] = None,
+                      confirm: bool = True) -> Dict[str, Any]:
+        """Permanently delete one record after writing an audit entry."""
+        if not confirm:
+            raise StoreError("Deletion requires confirm=True")
+        from .lifecycle import delete_memory as _delete
+
+        return _delete(self, memory_id, agent_id=agent_id)
+
+    def search_events(
+        self,
+        query: str = "",
+        *,
+        project_id: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        memory_types: Optional[Sequence[str]] = None,
+        event_types: Optional[Sequence[str]] = None,
+        date_from: Optional[float] = None,
+        date_to: Optional[float] = None,
+        status: Optional[str] = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> List[Dict[str, Any]]:
+        """Rich search for the memory explorer (filters + pagination)."""
+        clauses = ["1=1"]
+        params: List[Any] = []
+        if project_id:
+            clauses.append("project_id = ?")
+            params.append(project_id)
+        if agent_id:
+            clauses.append("(agent_id = ? OR agent_id IS NULL OR agent_id = '')")
+            params.append(agent_id)
+        if memory_types:
+            clauses.append("memory_type IN (%s)" % ",".join("?" for _ in memory_types))
+            params.extend(memory_types)
+        if event_types:
+            clauses.append("event_type IN (%s)" % ",".join("?" for _ in event_types))
+            params.extend(event_types)
+        if date_from is not None:
+            clauses.append("created_at >= ?")
+            params.append(float(date_from))
+        if date_to is not None:
+            clauses.append("created_at <= ?")
+            params.append(float(date_to))
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
+        where = " AND ".join(clauses)
+        with self._read() as conn:
+            if query and query.strip():
+                tokens = self._tokenize_query(query)[:12]
+                like = " AND ".join(
+                    "(search_text LIKE ? ESCAPE '\\' OR summary LIKE ? ESCAPE '\\')" for _ in tokens
+                )
+                like_params: List[Any] = []
+                for token in tokens:
+                    escaped = token.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                    like_params.extend([f"%{escaped}%", f"%{escaped}%"])
+                rows = conn.execute(
+                    f"SELECT * FROM events WHERE {where} AND {like} "
+                    f"ORDER BY created_at DESC LIMIT ? OFFSET ?",
+                    (*params, *like_params, limit, offset),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    f"SELECT * FROM events WHERE {where} ORDER BY created_at DESC LIMIT ? OFFSET ?",
+                    (*params, limit, offset),
+                ).fetchall()
+            output = []
+            for row in rows:
+                output.append(
+                    {
+                        "id": row["id"],
+                        "project_id": row["project_id"],
+                        "session_id": row["session_id"],
+                        "agent_id": row["agent_id"],
+                        "scope": row["scope"],
+                        "event_type": row["event_type"],
+                        "memory_type": row["memory_type"],
+                        "importance": row["importance"],
+                        "status": row["status"],
+                        "kind": row["kind"],
+                        "tags": self._decode_json(row["tags"], []),
+                        "source": row["source"],
+                        "path": row["path"],
+                        "summary": row["summary"],
+                        "preview": self._decode_text_row(row)[:240],
+                        "timestamp": row["created_at"],
+                        "updated_at": row["updated_at"],
+                    }
+                )
+            return output
+
+    def find_duplicates(self, project_id: Optional[str] = None, near_threshold: float = 0.9) -> Dict[str, Any]:
+        from .lifecycle import find_duplicates as _find
+
+        return _find(self, project_id=project_id, near_threshold=near_threshold)
+
+    def find_stale(self, project_id: Optional[str] = None, policy: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        from .lifecycle import find_stale as _stale
+
+        return _stale(self, project_id=project_id, policy=policy)
+
+    def find_contradictions(self, project_id: Optional[str] = None) -> Dict[str, Any]:
+        from .lifecycle import find_contradictions as _contra
+
+        return _contra(self, project_id=project_id)
+
+    def memory_health(self, project_id: Optional[str] = None,
+                      policy: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        from .lifecycle import memory_health as _health
+
+        return _health(self, project_id=project_id, policy=policy)
+
+    def apply_retention(self, project_id: Optional[str] = None,
+                        policy: Optional[Dict[str, Any]] = None,
+                        dry_run: bool = False) -> Dict[str, Any]:
+        from .lifecycle import apply_retention as _retention
+
+        return _retention(self, project_id=project_id, policy=policy, dry_run=dry_run)
+
+    def export_memories(self, project_id: Optional[str] = None, include_private: bool = True,
+                        agent_id: Optional[str] = None) -> Dict[str, Any]:
+        from .lifecycle import export_memories as _export
+
+        return _export(self, project_id=project_id, include_private=include_private, agent_id=agent_id)
+
+    def import_memories(self, payload: Dict[str, Any], project_id: Optional[str] = None,
+                       dedupe: bool = True) -> Dict[str, Any]:
+        from .lifecycle import import_memories as _import
+
+        return _import(self, payload, project_id=project_id, dedupe=dedupe)
+
+    def list_audit_log(self, project_id: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:
+        with self._read() as conn:
+            if project_id:
+                rows = conn.execute(
+                    "SELECT * FROM audit_log WHERE project_id = ? ORDER BY created_at DESC LIMIT ?",
+                    (project_id, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM audit_log ORDER BY created_at DESC LIMIT ?", (limit,)
+                ).fetchall()
+            return [
+                {
+                    "id": row["id"],
+                    "action": row["action"],
+                    "target_id": row["target_id"],
+                    "project_id": row["project_id"],
+                    "agent_id": row["agent_id"],
+                    "detail": self._decode_json(row["detail"], {}),
+                    "created_at": row["created_at"],
+                }
+                for row in rows
+            ]
+
+    def session_start(self, project_id: Optional[str] = None, agent_id: Optional[str] = None,
+                      session_id: Optional[str] = None, query: Optional[str] = None,
+                      token_budget: int = 1500, cwd: Optional[str] = None) -> Dict[str, Any]:
+        from .session import start_session
+
+        return start_session(
+            self, project_id=project_id, agent_id=agent_id, session_id=session_id,
+            query=query, token_budget=token_budget, cwd=cwd,
+        )
+
+    def session_end(self, project_id: str, *, summary: str, session_id: Optional[str] = None,
+                    agent_id: Optional[str] = None, unfinished_tasks: Optional[List[str]] = None,
+                    modified_files: Optional[List[str]] = None,
+                    verification: Optional[str] = None, next_action: Optional[str] = None,
+                    content: Optional[str] = None) -> Dict[str, Any]:
+        from .session import end_session
+
+        return end_session(
+            self, project_id, summary=summary, session_id=session_id, agent_id=agent_id,
+            unfinished_tasks=unfinished_tasks, modified_files=modified_files,
+            verification=verification, next_action=next_action, content=content,
+        )
+
+    # Background maintenance jobs (separate process; writes are never blocked).
+    def start_compaction(self, project_id: str, **options: Any) -> Dict[str, Any]:
+        from .background import start_compaction_job
+
+        return start_compaction_job(self, project_id, **options)
+
+    def get_job(self, job_id: str) -> Optional[Dict[str, Any]]:
+        from .background import get_job
+
+        return get_job(self, job_id)
+
+    def list_jobs(self, limit: int = 30) -> List[Dict[str, Any]]:
+        from .background import list_jobs
+
+        return list_jobs(self, limit=limit)
+
+    def cancel_job(self, job_id: str) -> Dict[str, Any]:
+        from .background import cancel_job
+
+        return cancel_job(self, job_id)
+
+    def recover_jobs(self) -> Dict[str, Any]:
+        from .background import recover_jobs
+
+        return recover_jobs(self)
+

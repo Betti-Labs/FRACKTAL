@@ -17,7 +17,7 @@ def read_requirements():
 
 setup(
     name="fracktal-mcp",
-    version="2.1.0",
+    version="0.1.0b1",
     author="Gregory Betti",
     author_email="gorygrey@protonmail.com",
     description="Local-first, lossless, persistent memory backend for MCP agents with the FRACKTAL engine",

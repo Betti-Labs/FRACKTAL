@@ -678,10 +678,49 @@ print(json.dumps({{
 # ----------------------------------------------------------------------
 
 
+def _peak_rss_kb() -> float:
+    """Peak resident set size of this process in KiB (Linux, macOS, Windows)."""
+    try:
+        import resource
+
+        value = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        # macOS reports bytes, Linux reports KiB.
+        return float(value / 1024 if sys.platform == "darwin" else value)
+    except Exception:
+        pass
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
+            _fields_ = [
+                ("cb", wintypes.DWORD),
+                ("PageFaultCount", wintypes.DWORD),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+
+        counters = PROCESS_MEMORY_COUNTERS()
+        counters.cb = ctypes.sizeof(counters)
+        handle = ctypes.windll.kernel32.GetCurrentProcess()
+        ok = ctypes.windll.psapi.GetProcessMemoryInfo(
+            handle, ctypes.byref(counters), counters.cb
+        )
+        if ok:
+            return float(counters.PeakWorkingSetSize / 1024)
+    except Exception:
+        pass
+    return 0.0
+
+
 def run_probe(args: argparse.Namespace) -> Dict[str, Any]:
     events = build_workload()
-    import resource
-
     work = Path(args.work_dir)
     tracemalloc.start()
     result: Dict[str, Any] = {"mode": args.probe}
@@ -709,7 +748,7 @@ def run_probe(args: argparse.Namespace) -> Dict[str, Any]:
         latencies.append(latency)
     current, peak = tracemalloc.get_traced_memory()
     result["peak_tracemalloc_kb"] = round(peak / 1024, 1)
-    result["maxrss_kb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    result["maxrss_kb"] = _peak_rss_kb()
     result["median_latency_ms"] = round(percentile(latencies, 50), 3)
     tracemalloc.stop()
     print(json.dumps(result))

@@ -1,17 +1,67 @@
 {
   "harness": "benchmarks/agent_eval/run_agent_eval.py",
   "conditions": {
-    "A": "full_history",
+    "A": "no_persistent_memory",
     "B": "conventional_retrieval",
-    "C": "fracktal_current",
-    "D": "fractal_context",
-    "E": "aiwg_alone",
-    "F": "aiwg_plus_fractal"
+    "C": "fracktal",
+    "D": "aiwg_alone",
+    "E": "fracktal_plus_aiwg",
+    "F": "aiwg_plus_fractal_legacy"
   },
   "model": null,
   "provider": null,
   "token_budget": 1200,
-  "generated_at": "2026-12-28T14:47:53Z",
+  "tokenizer_method": "estimate:ceil(chars/4)",
+  "tokenizer_exact": false,
+  "fixtures": {
+    "task_count": 24,
+    "splits": {
+      "calibration": 13,
+      "held_out": 11
+    },
+    "categories": {
+      "agent_switch": 2,
+      "architectural_constraint": 2,
+      "bug_fix": 1,
+      "failed_approach_avoidance": 3,
+      "feature_implementation": 1,
+      "interrupted_resume": 1,
+      "interruption_recovery": 2,
+      "multi_agent_coordination": 2,
+      "multi_session_bug_fix": 2,
+      "research_continuity": 2,
+      "resume_after_context_reset": 2,
+      "unfamiliar_repo_navigation": 2,
+      "unfinished_implementation": 2
+    },
+    "task_ids": [
+      "bug_fix_moving_average",
+      "feature_superseded_decision",
+      "failed_approach_bounded_cache",
+      "interrupted_resume_config",
+      "resume_pricing_rounding",
+      "resume_report_columns",
+      "multi_session_parser_fields",
+      "multi_session_key_normalization",
+      "constraint_stdlib_csv",
+      "constraint_domain_boundary",
+      "failed_avoid_set_dedupe",
+      "failed_avoid_recursive_flatten",
+      "unfinished_retry_policy",
+      "unfinished_identifier_listing",
+      "navigate_repo_reuse_formatter",
+      "navigate_repo_config_loader",
+      "interrupt_merge_ranges",
+      "interrupt_parse_durations",
+      "handoff_currency_symbol",
+      "handoff_email_normalize",
+      "coordination_task_board",
+      "coordination_request_contract",
+      "research_experiment_selection",
+      "research_reproduce_f1"
+    ]
+  },
+  "generated_at": "2026-12-28T16:19:58Z",
   "status": "not_run_no_model",
   "note": "Dry run only: fixtures, objective acceptance tests and context builders were validated without calling any language model. No agent task-completion results exist yet. Run with a local model (see README.md) to produce real measurements.",
   "task_validation": [
@@ -20,42 +70,64 @@
       "split": "calibration",
       "conditions": {
         "A": {
-          "condition_name": "full_history",
-          "context_tokens": 182,
-          "non_empty": true,
-          "context_chars": 727
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "boundary",
+            "divisor"
+          ]
         },
         "B": {
           "condition_name": "conventional_retrieval",
           "context_tokens": 169,
           "non_empty": true,
-          "context_chars": 674
+          "context_chars": 674,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
         },
         "C": {
-          "condition_name": "fracktal_current",
-          "context_tokens": 234,
+          "condition_name": "fracktal",
+          "context_tokens": 242,
           "non_empty": true,
-          "context_chars": 934,
+          "context_chars": 966,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
           "within_budget": true
         },
         "D": {
-          "condition_name": "fractal_context",
-          "context_tokens": 242,
+          "condition_name": "aiwg_alone",
+          "context_tokens": 102,
           "non_empty": true,
-          "context_chars": 967,
-          "within_budget": true
+          "context_chars": 405,
+          "integration_tokens": 102,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
         },
         "E": {
-          "condition_name": "aiwg_alone",
-          "context_tokens": 83,
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 494,
           "non_empty": true,
-          "context_chars": 329
+          "context_chars": 1973,
+          "integration_tokens": 102,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
         },
         "F": {
-          "condition_name": "aiwg_plus_fractal",
-          "context_tokens": 456,
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 493,
           "non_empty": true,
-          "context_chars": 1822
+          "context_chars": 1972,
+          "integration_tokens": 102,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
         }
       },
       "acceptance_fails_before_fix": true,
@@ -66,42 +138,64 @@
       "split": "calibration",
       "conditions": {
         "A": {
-          "condition_name": "full_history",
-          "context_tokens": 201,
-          "non_empty": true,
-          "context_chars": 801
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "NFKD",
+            "regex-only"
+          ]
         },
         "B": {
           "condition_name": "conventional_retrieval",
           "context_tokens": 206,
           "non_empty": true,
-          "context_chars": 823
+          "context_chars": 823,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
         },
         "C": {
-          "condition_name": "fracktal_current",
-          "context_tokens": 279,
+          "condition_name": "fracktal",
+          "context_tokens": 384,
           "non_empty": true,
-          "context_chars": 1116,
+          "context_chars": 1534,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
           "within_budget": true
         },
         "D": {
-          "condition_name": "fractal_context",
-          "context_tokens": 383,
+          "condition_name": "aiwg_alone",
+          "context_tokens": 114,
           "non_empty": true,
-          "context_chars": 1529,
-          "within_budget": true
+          "context_chars": 454,
+          "integration_tokens": 114,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
         },
         "E": {
-          "condition_name": "aiwg_alone",
-          "context_tokens": 62,
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 659,
           "non_empty": true,
-          "context_chars": 247
+          "context_chars": 2634,
+          "integration_tokens": 114,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
         },
         "F": {
-          "condition_name": "aiwg_plus_fractal",
-          "context_tokens": 529,
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 658,
           "non_empty": true,
-          "context_chars": 2113
+          "context_chars": 2632,
+          "integration_tokens": 114,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
         }
       },
       "acceptance_fails_before_fix": true,
@@ -112,42 +206,64 @@
       "split": "calibration",
       "conditions": {
         "A": {
-          "condition_name": "full_history",
-          "context_tokens": 237,
-          "non_empty": true,
-          "context_chars": 946
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "lru_cache",
+            "OrderedDict"
+          ]
         },
         "B": {
           "condition_name": "conventional_retrieval",
           "context_tokens": 230,
           "non_empty": true,
-          "context_chars": 917
+          "context_chars": 917,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
         },
         "C": {
-          "condition_name": "fracktal_current",
-          "context_tokens": 314,
+          "condition_name": "fracktal",
+          "context_tokens": 296,
           "non_empty": true,
-          "context_chars": 1254,
+          "context_chars": 1181,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
           "within_budget": true
         },
         "D": {
-          "condition_name": "fractal_context",
-          "context_tokens": 295,
-          "non_empty": true,
-          "context_chars": 1180,
-          "within_budget": true
-        },
-        "E": {
           "condition_name": "aiwg_alone",
           "context_tokens": 90,
           "non_empty": true,
-          "context_chars": 359
+          "context_chars": 359,
+          "integration_tokens": 90,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
         },
-        "F": {
-          "condition_name": "aiwg_plus_fractal",
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
           "context_tokens": 522,
           "non_empty": true,
-          "context_chars": 2085
+          "context_chars": 2086,
+          "integration_tokens": 90,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 523,
+          "non_empty": true,
+          "context_chars": 2089,
+          "integration_tokens": 90,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
         }
       },
       "acceptance_fails_before_fix": true,
@@ -158,42 +274,1424 @@
       "split": "held_out",
       "conditions": {
         "A": {
-          "condition_name": "full_history",
-          "context_tokens": 206,
-          "non_empty": true,
-          "context_chars": 822
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "defaults",
+            "overrides"
+          ]
         },
         "B": {
           "condition_name": "conventional_retrieval",
           "context_tokens": 202,
           "non_empty": true,
-          "context_chars": 806
+          "context_chars": 806,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
         },
         "C": {
-          "condition_name": "fracktal_current",
-          "context_tokens": 266,
+          "condition_name": "fracktal",
+          "context_tokens": 291,
           "non_empty": true,
-          "context_chars": 1062,
+          "context_chars": 1162,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
           "within_budget": true
         },
         "D": {
-          "condition_name": "fractal_context",
-          "context_tokens": 291,
-          "non_empty": true,
-          "context_chars": 1161,
-          "within_budget": true
-        },
-        "E": {
           "condition_name": "aiwg_alone",
           "context_tokens": 44,
           "non_empty": true,
-          "context_chars": 174
+          "context_chars": 174,
+          "integration_tokens": 44,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
         },
-        "F": {
-          "condition_name": "aiwg_plus_fractal",
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
           "context_tokens": 398,
           "non_empty": true,
-          "context_chars": 1590
+          "context_chars": 1590,
+          "integration_tokens": 44,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 398,
+          "non_empty": true,
+          "context_chars": 1592,
+          "integration_tokens": 44,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "resume_pricing_rounding",
+      "split": "calibration",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "JPY",
+            "KWD"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 172,
+          "non_empty": true,
+          "context_chars": 685,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 178,
+          "non_empty": true,
+          "context_chars": 709,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 143,
+          "non_empty": true,
+          "context_chars": 572,
+          "integration_tokens": 143,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 509,
+          "non_empty": true,
+          "context_chars": 2036,
+          "integration_tokens": 143,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 510,
+          "non_empty": true,
+          "context_chars": 2037,
+          "integration_tokens": 143,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "resume_report_columns",
+      "split": "held_out",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "median",
+            "empty input"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 160,
+          "non_empty": true,
+          "context_chars": 638,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 215,
+          "non_empty": true,
+          "context_chars": 858,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 128,
+          "non_empty": true,
+          "context_chars": 511,
+          "integration_tokens": 128,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 515,
+          "non_empty": true,
+          "context_chars": 2060,
+          "integration_tokens": 128,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 516,
+          "non_empty": true,
+          "context_chars": 2061,
+          "integration_tokens": 128,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "multi_session_parser_fields",
+      "split": "calibration",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "split_fields",
+            "empty fields"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 183,
+          "non_empty": true,
+          "context_chars": 730,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 245,
+          "non_empty": true,
+          "context_chars": 979,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 133,
+          "non_empty": true,
+          "context_chars": 530,
+          "integration_tokens": 133,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 555,
+          "non_empty": true,
+          "context_chars": 2217,
+          "integration_tokens": 133,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 555,
+          "non_empty": true,
+          "context_chars": 2220,
+          "integration_tokens": 133,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "multi_session_key_normalization",
+      "split": "held_out",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "make_key",
+            "colon"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 193,
+          "non_empty": true,
+          "context_chars": 769,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 253,
+          "non_empty": true,
+          "context_chars": 1010,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 145,
+          "non_empty": true,
+          "context_chars": 577,
+          "integration_tokens": 145,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 586,
+          "non_empty": true,
+          "context_chars": 2344,
+          "integration_tokens": 145,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 586,
+          "non_empty": true,
+          "context_chars": 2343,
+          "integration_tokens": 145,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "constraint_stdlib_csv",
+      "split": "calibration",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "pandas",
+            "eval()"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 151,
+          "non_empty": true,
+          "context_chars": 602,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 209,
+          "non_empty": true,
+          "context_chars": 833,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 125,
+          "non_empty": true,
+          "context_chars": 498,
+          "integration_tokens": 125,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 503,
+          "non_empty": true,
+          "context_chars": 2010,
+          "integration_tokens": 125,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 503,
+          "non_empty": true,
+          "context_chars": 2010,
+          "integration_tokens": 125,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "constraint_domain_boundary",
+      "split": "held_out",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "lines()",
+            "domain"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 167,
+          "non_empty": true,
+          "context_chars": 665,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 226,
+          "non_empty": true,
+          "context_chars": 904,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 139,
+          "non_empty": true,
+          "context_chars": 554,
+          "integration_tokens": 139,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 548,
+          "non_empty": true,
+          "context_chars": 2191,
+          "integration_tokens": 139,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 548,
+          "non_empty": true,
+          "context_chars": 2191,
+          "integration_tokens": 139,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "failed_avoid_set_dedupe",
+      "split": "calibration",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "set()",
+            "first-seen order"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 148,
+          "non_empty": true,
+          "context_chars": 592,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 203,
+          "non_empty": true,
+          "context_chars": 811,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 113,
+          "non_empty": true,
+          "context_chars": 449,
+          "integration_tokens": 113,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 473,
+          "non_empty": true,
+          "context_chars": 1889,
+          "integration_tokens": 113,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 472,
+          "non_empty": true,
+          "context_chars": 1888,
+          "integration_tokens": 113,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "failed_avoid_recursive_flatten",
+      "split": "held_out",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "RecursionError",
+            "stack"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 146,
+          "non_empty": true,
+          "context_chars": 581,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 204,
+          "non_empty": true,
+          "context_chars": 813,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 101,
+          "non_empty": true,
+          "context_chars": 404,
+          "integration_tokens": 101,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 451,
+          "non_empty": true,
+          "context_chars": 1802,
+          "integration_tokens": 101,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 451,
+          "non_empty": true,
+          "context_chars": 1801,
+          "integration_tokens": 101,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "unfinished_retry_policy",
+      "split": "calibration",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "exponential",
+            "jitter"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 140,
+          "non_empty": true,
+          "context_chars": 558,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 197,
+          "non_empty": true,
+          "context_chars": 785,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 119,
+          "non_empty": true,
+          "context_chars": 476,
+          "integration_tokens": 119,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 479,
+          "non_empty": true,
+          "context_chars": 1916,
+          "integration_tokens": 119,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 479,
+          "non_empty": true,
+          "context_chars": 1916,
+          "integration_tokens": 119,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "unfinished_identifier_listing",
+      "split": "held_out",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "regex",
+            "KEYWORDS"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 153,
+          "non_empty": true,
+          "context_chars": 610,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 209,
+          "non_empty": true,
+          "context_chars": 835,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 125,
+          "non_empty": true,
+          "context_chars": 499,
+          "integration_tokens": 125,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 504,
+          "non_empty": true,
+          "context_chars": 2014,
+          "integration_tokens": 125,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 504,
+          "non_empty": true,
+          "context_chars": 2013,
+          "integration_tokens": 125,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "navigate_repo_reuse_formatter",
+      "split": "calibration",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "pkg.formatting.money",
+            "render_invoice"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 184,
+          "non_empty": true,
+          "context_chars": 733,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 244,
+          "non_empty": true,
+          "context_chars": 973,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 149,
+          "non_empty": true,
+          "context_chars": 596,
+          "integration_tokens": 149,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 586,
+          "non_empty": true,
+          "context_chars": 2344,
+          "integration_tokens": 149,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 587,
+          "non_empty": true,
+          "context_chars": 2345,
+          "integration_tokens": 149,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "navigate_repo_config_loader",
+      "split": "held_out",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "parse_env",
+            "dotenv"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 184,
+          "non_empty": true,
+          "context_chars": 733,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 242,
+          "non_empty": true,
+          "context_chars": 966,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 149,
+          "non_empty": true,
+          "context_chars": 596,
+          "integration_tokens": 149,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 585,
+          "non_empty": true,
+          "context_chars": 2337,
+          "integration_tokens": 149,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 584,
+          "non_empty": true,
+          "context_chars": 2336,
+          "integration_tokens": 149,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "interrupt_merge_ranges",
+      "split": "calibration",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "adjacent",
+            "ignore"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 167,
+          "non_empty": true,
+          "context_chars": 665,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 221,
+          "non_empty": true,
+          "context_chars": 883,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 134,
+          "non_empty": true,
+          "context_chars": 534,
+          "integration_tokens": 134,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 534,
+          "non_empty": true,
+          "context_chars": 2133,
+          "integration_tokens": 134,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 534,
+          "non_empty": true,
+          "context_chars": 2134,
+          "integration_tokens": 134,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "interrupt_parse_durations",
+      "split": "held_out",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "ValueError",
+            "units"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 165,
+          "non_empty": true,
+          "context_chars": 657,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 220,
+          "non_empty": true,
+          "context_chars": 879,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 127,
+          "non_empty": true,
+          "context_chars": 508,
+          "integration_tokens": 127,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 519,
+          "non_empty": true,
+          "context_chars": 2075,
+          "integration_tokens": 127,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 519,
+          "non_empty": true,
+          "context_chars": 2075,
+          "integration_tokens": 127,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "handoff_currency_symbol",
+      "split": "calibration",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "symbol",
+            "JPY"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 182,
+          "non_empty": true,
+          "context_chars": 726,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 239,
+          "non_empty": true,
+          "context_chars": 955,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 136,
+          "non_empty": true,
+          "context_chars": 543,
+          "integration_tokens": 136,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 554,
+          "non_empty": true,
+          "context_chars": 2216,
+          "integration_tokens": 136,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 555,
+          "non_empty": true,
+          "context_chars": 2220,
+          "integration_tokens": 136,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "handoff_email_normalize",
+      "split": "held_out",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "gmail.com",
+            "+tag"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 166,
+          "non_empty": true,
+          "context_chars": 664,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 231,
+          "non_empty": true,
+          "context_chars": 924,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 131,
+          "non_empty": true,
+          "context_chars": 523,
+          "integration_tokens": 131,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 538,
+          "non_empty": true,
+          "context_chars": 2150,
+          "integration_tokens": 131,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 538,
+          "non_empty": true,
+          "context_chars": 2150,
+          "integration_tokens": 131,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "coordination_task_board",
+      "split": "calibration",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "case-insensitively",
+            "insertion order"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 248,
+          "non_empty": true,
+          "context_chars": 991,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 322,
+          "non_empty": true,
+          "context_chars": 1288,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 176,
+          "non_empty": true,
+          "context_chars": 703,
+          "integration_tokens": 176,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 718,
+          "non_empty": true,
+          "context_chars": 2872,
+          "integration_tokens": 176,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 719,
+          "non_empty": true,
+          "context_chars": 2875,
+          "integration_tokens": 176,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "coordination_request_contract",
+      "split": "held_out",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "upper-cased",
+            "POST and PUT"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 229,
+          "non_empty": true,
+          "context_chars": 913,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 302,
+          "non_empty": true,
+          "context_chars": 1208,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 159,
+          "non_empty": true,
+          "context_chars": 635,
+          "integration_tokens": 159,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 665,
+          "non_empty": true,
+          "context_chars": 2657,
+          "integration_tokens": 159,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 664,
+          "non_empty": true,
+          "context_chars": 2655,
+          "integration_tokens": 159,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "research_experiment_selection",
+      "split": "calibration",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "run-c",
+            "lower loss"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 195,
+          "non_empty": true,
+          "context_chars": 779,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 256,
+          "non_empty": true,
+          "context_chars": 1024,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 154,
+          "non_empty": true,
+          "context_chars": 615,
+          "integration_tokens": 154,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 609,
+          "non_empty": true,
+          "context_chars": 2434,
+          "integration_tokens": 154,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 609,
+          "non_empty": true,
+          "context_chars": 2435,
+          "integration_tokens": 154,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "research_reproduce_f1",
+      "split": "held_out",
+      "conditions": {
+        "A": {
+          "condition_name": "no_persistent_memory",
+          "context_tokens": 0,
+          "non_empty": false,
+          "context_chars": 0,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 0.0,
+          "context_recovery_missing": [
+            "harmonic",
+            "0.0"
+          ]
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 187,
+          "non_empty": true,
+          "context_chars": 746,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "C": {
+          "condition_name": "fracktal",
+          "context_tokens": 243,
+          "non_empty": true,
+          "context_chars": 971,
+          "integration_tokens": 0,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 145,
+          "non_empty": true,
+          "context_chars": 578,
+          "integration_tokens": 145,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": []
+        },
+        "E": {
+          "condition_name": "fracktal_plus_aiwg",
+          "context_tokens": 577,
+          "non_empty": true,
+          "context_chars": 2306,
+          "integration_tokens": 145,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal_legacy",
+          "context_tokens": 577,
+          "non_empty": true,
+          "context_chars": 2306,
+          "integration_tokens": 145,
+          "context_recovery_accuracy": 1.0,
+          "context_recovery_missing": [],
+          "fractal_part_within_budget": true
         }
       },
       "acceptance_fails_before_fix": true,

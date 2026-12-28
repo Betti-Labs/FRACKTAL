@@ -1,0 +1,195 @@
+"""Background maintenance jobs (compaction) in a separate process.
+
+Normal writes are never blocked: compaction runs in its own worker process,
+encodes from a snapshot and applies the archive in one short transaction.
+Jobs report progress in SQLite, can be cancelled, and interrupted jobs are
+marked and cleaned up on the next maintenance call.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+
+def _connect(store):
+    return store._connect()
+
+
+def _pid_alive(pid: Optional[int]) -> bool:
+    if not pid:
+        return False
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            handle = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+            if not handle:
+                return False
+            code = ctypes.c_ulong()
+            alive = bool(ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259
+            ctypes.windll.kernel32.CloseHandle(handle)
+            return alive
+        os.kill(int(pid), 0)
+        return True
+    except Exception:
+        return False
+
+
+def _terminate(pid: int) -> bool:
+    try:
+        if os.name == "nt":
+            os.kill(int(pid), signal.SIGTERM)
+        else:
+            os.kill(int(pid), signal.SIGTERM)
+        return True
+    except Exception:
+        return False
+
+
+def _job_row(row) -> Dict[str, Any]:
+    return {
+        "id": row["id"],
+        "kind": row["kind"],
+        "project_id": row["project_id"],
+        "status": row["status"],
+        "progress": row["progress"],
+        "message": row["message"],
+        "options": json.loads(row["options"] or "{}"),
+        "result": json.loads(row["result"]) if row["result"] else None,
+        "error": row["error"],
+        "pid": row["pid"],
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+def get_job(store, job_id: str) -> Optional[Dict[str, Any]]:
+    with store._read() as conn:
+        row = conn.execute("SELECT * FROM maintenance_jobs WHERE id = ?", (job_id,)).fetchone()
+    return _job_row(row) if row else None
+
+
+def list_jobs(store, limit: int = 30) -> List[Dict[str, Any]]:
+    with store._read() as conn:
+        rows = conn.execute(
+            "SELECT * FROM maintenance_jobs ORDER BY created_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+    return [_job_row(row) for row in rows]
+
+
+def recover_jobs(store) -> Dict[str, Any]:
+    """Mark jobs whose worker died as interrupted, and refresh running jobs."""
+    recovered: List[str] = []
+    running: List[str] = []
+    now = time.time()
+    with store._read() as conn:
+        rows = conn.execute(
+            "SELECT id, status, pid FROM maintenance_jobs WHERE status IN ('queued', 'running', 'cancel_requested')"
+        ).fetchall()
+    for row in rows:
+        if row["status"] == "running" and not _pid_alive(row["pid"]):
+            with store._write() as conn:
+                conn.execute(
+                    "UPDATE maintenance_jobs SET status = 'interrupted', message = ?, error = ?, updated_at = ? "
+                    "WHERE id = ? AND status = 'running'",
+                    (
+                        "Worker process exited before finishing. Stored data is unchanged; start compaction again to retry.",
+                        "worker process not running",
+                        now,
+                        row["id"],
+                    ),
+                )
+            recovered.append(row["id"])
+        elif row["status"] == "running":
+            running.append(row["id"])
+    return {"recovered": recovered, "running": running}
+
+
+def start_compaction_job(store, project_id: str, **options: Any) -> Dict[str, Any]:
+    if not project_id:
+        raise ValueError("project_id is required")
+    recover_jobs(store)
+    job_id = str(uuid.uuid4())
+    now = time.time()
+    allowed = {"use_repair", "use_templates", "adaptive", "level"}
+    clean_options = {k: v for k, v in options.items() if k in allowed and v is not None}
+    with store._write() as conn:
+        conn.execute(
+            "INSERT INTO maintenance_jobs (id, kind, project_id, status, progress, message, options, created_at, updated_at) "
+            "VALUES (?, 'compact', ?, 'queued', 0.0, 'queued', ?, ?, ?)",
+            (job_id, project_id, json.dumps(clean_options), now, now),
+        )
+    env = dict(os.environ)
+    package_root = str(Path(__file__).resolve().parents[1])
+    env["PYTHONPATH"] = package_root + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    command = [
+        sys.executable,
+        "-m",
+        "fracktal.maintenance",
+        "--job",
+        job_id,
+        "--db",
+        str(store.db_path),
+    ]
+    kwargs: Dict[str, Any] = {
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+        "env": env,
+        "close_fds": True,
+    }
+    if os.name == "nt":
+        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        kwargs["creationflags"] = flags
+    else:
+        kwargs["start_new_session"] = True
+    try:
+        proc = subprocess.Popen(command, **kwargs)
+    except Exception as exc:
+        with store._write() as conn:
+            conn.execute(
+                "UPDATE maintenance_jobs SET status = 'failed', error = ?, message = ?, updated_at = ? WHERE id = ?",
+                (f"could not start worker: {exc}", "worker start failed", time.time(), job_id),
+            )
+        return get_job(store, job_id) or {"id": job_id, "status": "failed", "error": str(exc)}
+    with store._write() as conn:
+        conn.execute(
+            "UPDATE maintenance_jobs SET pid = ?, updated_at = ? WHERE id = ?",
+            (proc.pid, time.time(), job_id),
+        )
+    return get_job(store, job_id) or {"id": job_id, "status": "queued", "pid": proc.pid}
+
+
+def cancel_job(store, job_id: str) -> Dict[str, Any]:
+    job = get_job(store, job_id)
+    if job is None:
+        raise ValueError(f"Job not found: {job_id}")
+    now = time.time()
+    if job["status"] in {"completed", "failed", "cancelled", "interrupted"}:
+        return {"id": job_id, "status": job["status"], "cancelled": False, "reason": "job already finished"}
+    with store._write() as conn:
+        conn.execute(
+            "UPDATE maintenance_jobs SET status = 'cancel_requested', message = 'cancel requested', updated_at = ? "
+            "WHERE id = ?",
+            (now, job_id),
+        )
+    pid = job.get("pid")
+    if pid and _pid_alive(int(pid)):
+        _terminate(int(pid))
+    with store._write() as conn:
+        conn.execute(
+            "UPDATE maintenance_jobs SET status = 'cancelled', message = 'cancelled', updated_at = ? WHERE id = ?",
+            (time.time(), job_id),
+        )
+    if job.get("project_id"):
+        store.audit("cancel_job", target_id=job_id, project_id=job["project_id"])
+    return {"id": job_id, "status": "cancelled", "cancelled": True}

@@ -378,8 +378,15 @@ Examples:
     aiwg_parser.add_argument('--db', help='SQLite database path')
     aiwg_parser.add_argument('--query', help='Query for export')
     aiwg_parser.add_argument('--token-budget', type=int, default=1500)
+
+    # Phase 13 product commands (setup, connect, hooks, export, desktop, ...)
+    from .product_cli import register as register_product_commands
+    product_handlers = register_product_commands(subparsers)
     
     args = parser.parse_args()
+
+    if args.command in product_handlers:
+        sys.exit(product_handlers[args.command](args))
     
     if not args.command:
         parser.print_help()
