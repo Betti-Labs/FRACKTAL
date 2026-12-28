@@ -87,6 +87,55 @@ def test_concurrent_compactions_do_not_lose_records(tmp_path, monkeypatch):
     assert report.get("ok") is True
 
 
+def test_concurrent_compaction_reports_cas_conflict_not_size(tmp_path, monkeypatch):
+    """Regression: after the winner commits, the loser must still report a CAS conflict.
+
+    Reproduces the Phase 13 CI flake where the loser read current inline bytes
+    after the winner had already moved the rows into the archive, and then
+    misreported the race as "archive is not smaller than inline storage".
+    """
+    db = tmp_path / "cas-order.sqlite"
+    seed = FracktalStore(db_path=db, enable_embeddings=False)
+    _seed_repetitive(seed)
+    real_compress = fractal.compress_records
+    loser_snapshot = threading.Event()
+    winner_committed = threading.Event()
+
+    def controlled(records, config):
+        result = real_compress(records, config)
+        if threading.current_thread().name == "loser":
+            loser_snapshot.set()
+            # Return only after the winner has committed its archive.
+            assert winner_committed.wait(timeout=10)
+        else:
+            assert loser_snapshot.wait(timeout=10)
+        return result
+
+    monkeypatch.setattr(fractal, "compress_records", controlled)
+    results = {}
+
+    def run_winner():
+        store = FracktalStore(db_path=db, enable_embeddings=False)
+        results["winner"] = store.compact_project("p")
+        winner_committed.set()
+
+    def run_loser():
+        store = FracktalStore(db_path=db, enable_embeddings=False)
+        results["loser"] = store.compact_project("p")
+
+    winner_thread = threading.Thread(target=run_winner, name="winner")
+    loser_thread = threading.Thread(target=run_loser, name="loser")
+    winner_thread.start()
+    loser_thread.start()
+    winner_thread.join(timeout=30)
+    loser_thread.join(timeout=30)
+    assert results["winner"].get("compacted") is True, results
+    assert results["loser"].get("compacted") is False, results
+    assert "concurrent" in results["loser"].get("reason", ""), results
+    checker = FracktalStore(db_path=db, enable_embeddings=False)
+    assert checker.verify_integrity()["ok"] is True
+
+
 def test_integrity_check_reports_missing_archive_record(store):
     ids = _seed_repetitive(store, count=20)
     result = store.compact_project("p")

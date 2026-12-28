@@ -1,8 +1,12 @@
 {
+  "product": "Fracktal",
+  "publisher": "Larity Labs",
+  "tagline": "Infinite projects. Finite context.",
+  "category": "Local-first persistent memory infrastructure for AI agents.",
   "package": "fracktal-mcp",
   "version": "0.1.0b1",
   "display_version": "0.1.0-beta.1",
-  "built_at": "2026-12-28T16:47:21Z",
+  "built_at": "2026-12-28T18:09:58Z",
   "platform": "linux",
   "python": "3.12.3",
   "bundle": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/dist/fracktal-mcp-0.1.0-beta.1-bundle.zip",
@@ -11,18 +15,18 @@
   "artifacts": [
     {
       "file": "fracktal-mcp-0.1.0-beta.1-bundle.zip",
-      "bytes": 945780,
-      "sha256": "4484a827379ff91b79c53c608428a83bfcc583d189a4c6f9f21512d2f2d43840"
+      "bytes": 2213160,
+      "sha256": "8974e9f879b1825af62f81b7c93f048518998da41b0e9c5c23618290d362499b"
     },
     {
       "file": "fracktal_mcp-0.1.0b1-py3-none-any.whl",
-      "bytes": 150792,
-      "sha256": "fab54a03db6b3c944622832edded74e6923505b5ab9887f1e8e3881c99ead5a0"
+      "bytes": 168314,
+      "sha256": "7e43df212d9684d976449baf4bebaf91da90dbf3c35808b82c69cf48fb8bf325"
     },
     {
       "file": "fracktal_mcp-0.1.0b1.tar.gz",
-      "bytes": 1148182,
-      "sha256": "0562952651a241cd54399b833a59b341bde11e91b19f445416fb29bc1e60b051"
+      "bytes": 1937347,
+      "sha256": "45854cd004fe880be0818b52199f49290e052b1293d6aeab0b53cf0377e8f94e"
     }
   ]
 }

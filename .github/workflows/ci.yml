@@ -81,21 +81,28 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pyinstaller build zstandard brotli
       - name: Build wheel, bundle and standalone exe
-        run: python scripts/build_release.py --with-exe
+        shell: pwsh
+        run: |
+          python scripts/build_release.py --with-exe 2>&1 | Tee-Object -FilePath build-release.log
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path ".\dist\fracktal.exe")) {
+            Get-Content build-release.log -Tail 40 | ForEach-Object { Write-Host "::error::$_" }
+            throw "fracktal.exe was not built"
+          }
       - name: Smoke test standalone exe
         shell: pwsh
         run: |
           $exe = ".\dist\fracktal.exe"
-          if (-not (Test-Path $exe)) { throw "fracktal.exe was not built" }
-          $version = & $exe version
-          Write-Host "exe version: $version"
-          if ($version.Trim() -ne "0.1.0b1") { throw "Unexpected exe version: $version" }
+          if (-not (Test-Path $exe)) { Write-Host "::error::fracktal.exe was not built"; throw "fracktal.exe was not built" }
           $env:FRACKTAL_HOME = Join-Path $env:RUNNER_TEMP "fracktal-app-home"
-          & $exe setup --project-dir . --project-id ci-standalone --agent freebuff --db ci_standalone.sqlite | Out-Null
-          & $exe diagnostics --db ci_standalone.sqlite | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "diagnostics failed" }
-          & $exe test-connection --db ci_standalone.sqlite
-          if ($LASTEXITCODE -ne 0) { throw "standalone MCP connection test failed" }
+          & $exe version 2>&1 | ForEach-Object { Write-Host $_ }
+          $version = (& $exe version 2>&1 | Select-Object -Last 1).ToString().Trim()
+          if ($LASTEXITCODE -ne 0 -or $version -ne "0.1.0b1") { Write-Host "::error::Unexpected exe version: $version"; throw "Unexpected exe version: $version" }
+          & $exe setup --project-dir . --project-id ci-standalone --agent freebuff --db ci_standalone.sqlite 2>&1 | Tee-Object -FilePath exe-setup.log | Select-Object -Last 5 | ForEach-Object { Write-Host $_ }
+          if ($LASTEXITCODE -ne 0) { Get-Content exe-setup.log -Tail 30 | ForEach-Object { Write-Host "::error::$_" }; throw "exe setup failed" }
+          & $exe diagnostics --db ci_standalone.sqlite 2>&1 | Tee-Object -FilePath exe-diagnostics.log | Select-Object -Last 3 | ForEach-Object { Write-Host $_ }
+          if ($LASTEXITCODE -ne 0) { Get-Content exe-diagnostics.log -Tail 30 | ForEach-Object { Write-Host "::error::$_" }; throw "diagnostics failed" }
+          & $exe test-connection --db ci_standalone.sqlite 2>&1 | Tee-Object -FilePath exe-connection.log | ForEach-Object { Write-Host $_ }
+          if ($LASTEXITCODE -ne 0) { Get-Content exe-connection.log -Tail 30 | ForEach-Object { Write-Host "::error::$_" }; throw "standalone MCP connection test failed" }
       - name: Build Windows installer (Inno Setup)
         shell: pwsh
         run: |
@@ -149,4 +156,8 @@ jobs:
             dist/SHA256SUMS-windows.txt
             dist/release_manifest.json
             packaging/output/*
+            build-release.log
+            exe-setup.log
+            exe-diagnostics.log
+            exe-connection.log
           if-no-files-found: warn

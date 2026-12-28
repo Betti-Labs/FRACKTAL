@@ -1850,14 +1850,12 @@ class FracktalStore:
             use_repair=use_repair, use_templates=use_templates, adaptive=adaptive, level=level
         )
         archive, stats = compress_records(records, config)
-        # Current physical content bytes for this project.
-        current_inline = 0
-        with self._read() as conn:
-            for row in conn.execute(
-                "SELECT id, codec, stored_bytes FROM events WHERE project_id = ?", (project_id,)
-            ).fetchall():
-                if row["codec"] != "fractal":
-                    current_inline += int(row["stored_bytes"])
+        # Physical content bytes from the same snapshot as the archive. Reading
+        # this again after encoding would observe another compaction's commit
+        # and misreport a compare-and-swap conflict as "not smaller".
+        current_inline = sum(
+            int(row["stored_bytes"]) for row in rows if row["codec"] != "fractal"
+        )
         current_physical = current_inline + int(old_archive["archive_bytes"] if old_archive else 0)
         # A small fixed allowance covers the archive row metadata.
         if len(archive) + 128 >= current_physical and old_archive is None:
