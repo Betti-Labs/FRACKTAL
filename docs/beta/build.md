@@ -39,7 +39,9 @@ cd dist && sha256sum -c SHA256SUMS.txt
 ## Standalone Windows executable and installer
 
 The `windows-standalone` CI job (`.github/workflows/ci.yml`) builds the Windows
-app on a real `windows-latest` runner and smoke-tests it:
+app on a real `windows-latest` runner and smoke-tests it. Verified green in
+run `52360010833`: every step below passed, including the silent install and
+uninstall check (artifact `fracktal-windows-standalone`):
 
 1. `python scripts/build_release.py --with-exe` builds the wheel, sdist,
    bundle and a single-file PyInstaller executable `dist\\fracktal.exe` with
@@ -67,6 +69,7 @@ Reproduce locally on Windows 10/11 with Python 3.12 and Inno Setup 6:
 py -3.12 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt pyinstaller build zstandard brotli
 .venv\Scripts\python.exe scripts\build_release.py --with-exe
+Copy-Item -Force LICENSE packaging\LICENSE.txt   # Inno Setup needs a .txt license
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging\fracktal.iss
 Get-FileHash dist\fracktal.exe, packaging\output\Fracktal-Setup-0.1.0-beta.1.exe -Algorithm SHA256
 ```
@@ -94,8 +97,10 @@ later by adding a certificate to the CI secret store and signing with
 
 ### Linux
 
-A Linux standalone binary is not part of the beta (the build VM's Python lacks
-the shared `libpython` that PyInstaller needs). Use the wheel + virtual
+A Linux standalone single-file binary is not part of the beta (the build VM's
+Python lacks the shared `libpython` that PyInstaller needs). Use the Linux
+installation package `dist/fracktal-0.1.0-beta.1-linux-x86_64.tar.gz` (wheel,
+`install.sh`, docs), or the wheel + virtual
 environment, or `scripts/install.sh`.
 
 ## Reproducibility notes

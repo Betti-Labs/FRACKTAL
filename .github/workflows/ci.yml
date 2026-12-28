@@ -189,6 +189,9 @@ jobs:
           Get-FileHash dist\fracktal.exe, dist\Fracktal-Setup-*.exe, dist\Fracktal-0.1.0-beta.1-windows-x64-portable.zip -Algorithm SHA256 |
             ForEach-Object { "$($_.Hash.ToLower())  $($_.Path | Split-Path -Leaf)" } | Set-Content dist\SHA256SUMS-windows.txt
           Get-Content dist\SHA256SUMS-windows.txt
+          "### Windows standalone SHA-256`n```text" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          Get-Content dist\SHA256SUMS-windows.txt | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "```" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
       - name: Upload Windows standalone artifacts
         if: always()
         uses: actions/upload-artifact@v4

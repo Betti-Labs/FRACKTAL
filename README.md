@@ -135,26 +135,47 @@ Resources: `fracktal://projects`,
 `fracktal://project/{project_id}/working-set`,
 `fracktal://project/{project_id}/context`.
 
-## Measured status (0.1.0-beta.1)
+## Measured status (0.1.0-beta.1, Phase 14)
 
-- **Tests**: 124 passed, 1 skipped locally (previous 81 preserved). New suites:
-  product lifecycle/sessions/hooks/jobs/onboarding/importer/CLI (`24`), desktop
-  (`16`), expanded agent-eval suite (`12`).
-- **CI**: all 4 jobs pass on GitHub Actions — Ubuntu and Windows, Python 3.11
-  and 3.12 — including the full test suite, CLI smoke, product smoke and the
-  validation harness (run 52335785617).
-- **Install**: Linux fresh venv → install → setup → connected agent in 64.5 s.
-- **Context**: full history 17,786 estimated tokens → `build_context` 799
-  tokens (−95.5%) at an 800-token budget with full fact coverage. Latency:
-  `build_context` median 30–32 ms (p95 49 ms); `build_fractal_context` median
-  199 ms (p95 506 ms) — the fractal builder does **not** meet the 100 ms
-  target.
-- **Reliability**: 120/120 concurrent writes, 0 errors; crash recovery after
-  SIGTERM keeps all committed records; background compaction does not block
-  writes.
-- **Not measured**: real agent task success and end-to-end token reduction
-  (no LLM available here; 24-scenario A–F harness ready), physical Windows
-  desktop/agent apps, standalone executable build, 100 MB/1 GB benchmarks.
+- **Tests**: 145 passed, 1 skipped locally on Python 3.12 (the skip is the
+  original optional plotly notebook test). New Phase 14 suites: reliability
+  under randomized concurrency/backup/lifecycle/permissions (`4`), wizard,
+  onboarding, frozen-exe routing, brand/desktop and lean-import tests (`5`),
+  plus the deterministic concurrent-compaction CAS regression test.
+- **CI**: GitHub Actions has 5 jobs — Ubuntu and Windows, Python 3.11 and 3.12
+  (full tests, CLI smoke, product smoke, agent-eval dry run, validation
+  harness) plus `windows-standalone` (PyInstaller exe, smoke test of
+  `version`/`setup`/`diagnostics`/`test-connection`, Inno Setup installer,
+  silent install/uninstall, portable zip, SHA-256 file). Run `52360010833` on
+  `17aeb82`: all 5 jobs passed. Run `52355727345` on `787e09d`: all 4 test
+  jobs passed on Ubuntu and Windows.
+- **Windows standalone**: `fracktal.exe` + `Fracktal-Setup-0.1.0-beta.1.exe` +
+  portable zip, built and smoke-tested in Windows CI; artifact
+  `fracktal-windows-standalone` (includes `SHA256SUMS-windows.txt`). Unsigned:
+  expect a SmartScreen warning (see `docs/beta/install_windows.md`).
+- **Linux package**: `dist/fracktal-0.1.0-beta.1-linux-x86_64.tar.gz` (wheel +
+  `install.sh` + docs), plus wheel, sdist and docs bundle with
+  `SHA256SUMS.txt`. Fresh venv wheel install verified.
+- **Install**: Linux fresh venv → install → setup → connected agent in 64.5 s
+  (Phase 13 measurement). Windows installer silent install → diagnostics →
+  uninstall verified in CI.
+- **Context latency** (174-event workload, Linux x64, `benchmarks/interactive_perf.py`):
+  `build_fractal_context` median **35.8 ms**, p95 **56.2 ms** (was 198.9/506.1);
+  `session_start` with query **35.3 ms** / p95 **71.1 ms** (was 101.4/218.0);
+  without query **7.5 ms** / p95 **27.5 ms**; `build_context` at 800/1500
+  budget 24.8/32.6 ms. Both interactive paths now meet the sub-100 ms target.
+- **Context size estimate** (not agent token savings): full history 17,786
+  estimated tokens → `build_context` 799 tokens (−95.5%) at an 800-token
+  budget with full fact coverage; fractal context used 1,499 tokens (13 full
+  items, 7 references).
+- **Reliability**: 120/120 concurrent writes, 0 errors; crash recovery keeps
+  all committed records; background compaction does not block writes. The
+  intermittent CI compaction failure was root-caused and fixed (CAS loser
+  reported the wrong error; deterministic regression test added).
+- **Not measured**: real agent task success and end-to-end agent token
+  savings (no supported agent or LLM in the build VM; 24-scenario A–F harness
+  and Windows runner ready — see `docs/beta/real_agent_qualification.md`),
+  physical Windows desktop/agent click-through, 100 MB/1 GB benchmarks.
 
 Details and raw data: [acceptance report](docs/beta/acceptance_report.md),
 [validation_results.json](docs/validation_results.json),

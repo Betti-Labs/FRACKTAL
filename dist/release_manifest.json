@@ -6,7 +6,7 @@
   "package": "fracktal-mcp",
   "version": "0.1.0b1",
   "display_version": "0.1.0-beta.1",
-  "built_at": "2026-12-28T18:16:58Z",
+  "built_at": "2026-12-28T18:44:35Z",
   "platform": "linux",
   "python": "3.12.3",
   "bundle": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/dist/fracktal-mcp-0.1.0-beta.1-bundle.zip",
@@ -16,23 +16,23 @@
   "artifacts": [
     {
       "file": "fracktal-0.1.0-beta.1-linux-x86_64.tar.gz",
-      "bytes": 183157,
-      "sha256": "998fa53745ed9e7f854168ae818c1a0167885cfaa3af78f63c324d19ae6708b6"
+      "bytes": 185514,
+      "sha256": "c61ba59702f13bb327e41fedfbb30f939a0918bc337cceab4a9cec324a50fff0"
     },
     {
       "file": "fracktal-mcp-0.1.0-beta.1-bundle.zip",
-      "bytes": 2221700,
-      "sha256": "c55de1d024499074a7bc1d5aa8248072837830f34200a45bf0a4eb369465de2c"
+      "bytes": 2227647,
+      "sha256": "6ff48d9148bc8d8ef5aff2dae282a299d9e7741f2c8f229ddd2abf328da03bd9"
     },
     {
       "file": "fracktal_mcp-0.1.0b1-py3-none-any.whl",
-      "bytes": 168346,
-      "sha256": "a09ae5b90a8d98f0fce1f57b6488c691aa2895880522f8d26daf30c4ef6bef95"
+      "bytes": 169465,
+      "sha256": "4c3436f847e64246424fcb0a4c6500574e01b8742401b649397550c2c4b389b6"
     },
     {
       "file": "fracktal_mcp-0.1.0b1.tar.gz",
-      "bytes": 2439962,
-      "sha256": "59d4dd09e217ee4fce4fc57ae3c9725e99b5bc57f45878860a7bd2f492765ea1"
+      "bytes": 2449807,
+      "sha256": "9c57d2b649e9ff84c6bfb5858179eb380c6c76cd4036b62f6ed82ef1ac48da92"
     }
   ]
 }
