@@ -311,6 +311,14 @@ def cmd_version(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_serve_mcp(args: argparse.Namespace) -> int:
+    """Run the MCP server over stdio (used by standalone executables)."""
+    from mcp_server.server import main as server_main
+
+    server_main()
+    return 0
+
+
 def register(subparsers: Any) -> Dict[str, Callable[[argparse.Namespace], int]]:
     """Register product commands; returns handlers keyed by command name."""
     handlers: Dict[str, Callable[[argparse.Namespace], int]] = {}
@@ -422,5 +430,8 @@ def register(subparsers: Any) -> Dict[str, Callable[[argparse.Namespace], int]]:
 
     p = subparsers.add_parser("version", help="Print the Fracktal version")
     handlers["version"] = cmd_version
+
+    p = subparsers.add_parser("serve-mcp", help="Run the Fracktal MCP server over stdio")
+    handlers["serve-mcp"] = cmd_serve_mcp
 
     return handlers

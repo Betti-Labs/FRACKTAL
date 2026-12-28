@@ -32,6 +32,15 @@ jobs:
           python -m fracktal.cli doctor --db ci_smoke.sqlite
       - name: Agent evaluation dry run (no model)
         run: python benchmarks/agent_eval/run_agent_eval.py --dry-run --output ci_agent_eval_dryrun.json
+      - name: Product smoke (setup, hooks, onboarding import, MCP handshake)
+        env:
+          FRACKTAL_HOME: ${{ runner.temp }}/fracktal-home
+        run: |
+          python -m fracktal.cli setup --project-dir . --project-id ci-product --agent claude_code --db ci_product.sqlite
+          echo '{"session_id":"ci","source":"startup"}' | python -m fracktal.hooks session-start --client plain --project-id ci-product --db ci_product.sqlite
+          echo '{"session_id":"ci","reason":"other"}' | python -m fracktal.hooks session-end --project-id ci-product --db ci_product.sqlite
+          python -m fracktal.cli onboard-project --project-id ci-product --path . --dry-run --db ci_product.sqlite
+          python -m fracktal.cli test-connection --db ci_product.sqlite
       - name: Validation harness smoke (Windows + Linux)
         run: python benchmarks/validation.py --work-dir ci_validation_work --output ci_validation.json
         timeout-minutes: 10
