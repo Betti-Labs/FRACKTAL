@@ -1,23 +1,19 @@
 # Fracktal one-command setup for Windows PowerShell.
 # Usage:
-#   powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 [-ProjectId myproject]
-# Optional environment variables: PYTHON (e.g. py), FRACKTAL_DB
+#   powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 [-ProjectDir .] [-ProjectId name] [-Agent claude_code]
+# Optional environment variables: PYTHON (e.g. py), VENV_DIR, FRACKTAL_DB
 param(
-    [string]$ProjectId = ""
+    [string]$ProjectDir = ".",
+    [string]$ProjectId = "",
+    [string]$Agent = ""
 )
 $ErrorActionPreference = "Stop"
 
 $RepoDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-Set-Location $RepoDir
-
-if (-not $ProjectId) { $ProjectId = Split-Path -Leaf (Get-Location) }
 $VenvDir = if ($env:VENV_DIR) { $env:VENV_DIR } else { Join-Path $RepoDir ".venv" }
-$PythonExe = if ($env:VENV_DIR) { Join-Path $VenvDir "Scripts\python.exe" } else { Join-Path $VenvDir "Scripts\python.exe" }
-if ($env:FRACKTAL_DB) {
-    $DbPath = $env:FRACKTAL_DB
-} else {
-    $DbPath = Join-Path $env:USERPROFILE ".fracktal\memory.db"
-}
+$PythonExe = Join-Path $VenvDir "Scripts\python.exe"
+$ProjectPath = (Resolve-Path $ProjectDir).Path
+if (-not $ProjectId) { $ProjectId = Split-Path -Leaf $ProjectPath }
 
 Write-Host "==> Creating virtual environment at $VenvDir"
 if ($env:PYTHON) {
@@ -29,18 +25,31 @@ if ($env:PYTHON) {
 }
 if ($LASTEXITCODE -ne 0) { throw "Failed to create virtual environment" }
 & $PythonExe -m pip install --upgrade pip | Out-Null
-& $PythonExe -m pip install -e . pytest zstandard brotli
+if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
+& $PythonExe -m pip install -e $RepoDir zstandard brotli
+if ($LASTEXITCODE -ne 0) { throw "Fracktal install failed" }
 
-Write-Host "==> Initializing project '$ProjectId' at $DbPath"
-New-Item -ItemType Directory -Force -Path (Split-Path -Parent $DbPath) | Out-Null
-& $PythonExe -m fracktal.cli init --project-id $ProjectId --db $DbPath
+$SetupArgs = @("-m", "fracktal.cli", "setup", "--project-dir", $ProjectPath, "--project-id", $ProjectId)
+if ($env:FRACKTAL_DB) { $SetupArgs += @("--db", $env:FRACKTAL_DB) }
+if ($Agent) { $SetupArgs += @("--agent", $Agent) }
+
+Write-Host "==> Setting up project '$ProjectId' at $ProjectPath"
+& $PythonExe @SetupArgs
+if ($LASTEXITCODE -ne 0) { throw "Fracktal setup failed" }
+
+Write-Host "==> Testing the MCP server connection"
+& $PythonExe -m fracktal.cli test-connection
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Connection test did not pass. Run: `"$PythonExe`" -m fracktal.cli diagnostics"
+}
 
 Write-Host ""
 Write-Host "Fracktal is installed."
 Write-Host ""
-Write-Host "Database: $DbPath"
-Write-Host "Python:   $PythonExe"
-Write-Host "Server:   `$env:FRACKTAL_DB='$DbPath'; & '$PythonExe' -m mcp_server.server"
-Write-Host ""
-Write-Host "Add this server to your MCP client (see examples/clients/), then call:"
-Write-Host "  restore_working_set(project_id='$ProjectId')"
+Write-Host "Project: $ProjectPath ($ProjectId)"
+Write-Host "Python:  $PythonExe"
+if (-not $Agent) {
+    Write-Host "Connect an agent: `"$PythonExe`" -m fracktal.cli connect --project-dir `"$ProjectPath`" --agent claude_code"
+}
+Write-Host "Dashboard: `"$PythonExe`" -m fracktal.cli desktop"
+Write-Host "Docs:      docs\beta\quickstart.md"

@@ -1,12 +1,17 @@
 # Installing Fracktal on Windows
 
+> For the 0.1.0-beta.1 product install (`fracktal setup`, agent hooks,
+> dashboard), use the beta guide: [docs/beta/install_windows.md](beta/install_windows.md)
+> and [docs/beta/quickstart.md](beta/quickstart.md). This page keeps the
+> detailed manual and legacy notes.
+
 Fracktal targets Python 3.11+ on Windows 10/11 x64 and uses only
-cross-platform libraries (SQLite WAL, pathlib, stdio MCP). The CI workflow
-`.github/workflows/ci.yml` runs the full test suite, `fracktal init`,
-`doctor`, the validation harness and the agent-eval dry run on
-`windows-latest`; **that workflow has not been executed from this environment
-yet** — treat Windows as "configured, pending CI confirmation" until a run
-appears.
+cross-platform libraries (SQLite WAL, pathlib, stdio MCP). GitHub Actions
+`windows-latest` (Python 3.11 and 3.12) passes the full test suite, CLI smoke,
+product smoke and the validation harness — see
+[docs/beta/acceptance_report.md](beta/acceptance_report.md). The interactive
+dashboard and installer script were not run on a physical Windows desktop
+from the build environment.
 
 ## PowerShell setup (recommended)
 
@@ -104,7 +109,7 @@ your MCP client to call `restore_working_set(project_id="my-project")`.
 
 ## Pending checks
 
-- GitHub Actions `windows-latest` job has not been observed passing from the
-  build environment (no remote run available here).
-- PowerShell installer was syntax-reviewed but not executed on Windows here.
-- Windows MCP client GUI integration was not exercised here.
+- PowerShell installer was syntax-reviewed but not executed on a Windows
+  desktop here (CI runs the equivalent CLI steps directly).
+- Windows desktop dashboard rendering and agent app integration were not
+  exercised on a physical Windows machine here.

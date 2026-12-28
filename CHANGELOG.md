@@ -5,6 +5,66 @@ All notable changes to FRACKTAL will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0-beta.1] - 2026-12-28
+
+Private beta: productization phase (Phase 13). Version restarts the public
+line at 0.1.0-beta.1 (`0.1.0b1`); the previous internal line was 2.1.0.
+
+### Added
+- **Sessions & hooks**: `session_start` / `session_end` MCP tools and
+  `fracktal.hooks` bridge; `session-start` context injection and `session-end`
+  auto-save for Claude Code (`.claude/settings.json`), Codex
+  (`.codex/hooks.json`) and Cursor (`.cursor/hooks.json`). Freebuff limitation
+  documented (no session hooks).
+- **Onboarding & agent setup**: `fracktal setup`, `connect`, `disconnect`,
+  `test-connection`, `diagnostics`, `upgrade`, `serve-mcp`. Config writers
+  create timestamped backups, preserve unrelated settings and update Fracktal
+  blocks instead of duplicating them. Updated `scripts/install.ps1` and
+  `scripts/install.sh`.
+- **Memory lifecycle** (`fracktal/lifecycle.py`): memory types, importance
+  heuristic, exact/near duplicate detection, contradiction candidates, stale
+  detection, archive/restore, permanent delete with audit log, retention that
+  only archives, JSON export/import with SHA-256 verification, `search_events`.
+- **Background compaction** (`fracktal/background.py`, `maintenance.py`):
+  separate worker process, job progress table, cancel, interruption recovery;
+  normal writes continue.
+- **Fracktal Desktop** (`fracktal/desktop.py` + offline assets): local loopback
+  web app with token cookie, CSRF header, CSP; dashboard, projects, memories,
+  agents, measured-only analytics, settings, backups, retention, jobs.
+- **Dogfooding import** (`fracktal/importer.py`, `onboard-project`): Markdown/
+  text split by heading with provenance, duplicate detection, dry-run, caps.
+- **Expanded agent eval**: 24 scenarios (13 calibration, 11 held-out) across 10
+  categories, conditions A–F, tokenizer-aware token counting, memory write/
+  retrieval/expansion overhead accounting, recovery accuracy, repeated-mistake
+  checks, two-agent handoff.
+- **Beta packaging**: `scripts/build_release.py` (wheel, sdist, bundle,
+  SHA256SUMS, manifest), `packaging/fracktal.spec` standalone executable spec,
+  `docs/beta/*` guides/templates, screenshots.
+
+### Changed
+- `events` table gains `memory_type`, `importance`, `status`, `updated_at`;
+  new tables `maintenance_jobs`, `audit_log`, `context_stats`. Automatic,
+  backward-compatible migration; pre-upgrade backups made by `upgrade`/`setup`.
+- `search_memories` / lists default to active records; archived records are
+  excluded until restored.
+- MCP server instructions and 35 tools; agent permission checks
+  (`allowed_projects`, `read_only`, `allow_delete`) applied to writes/deletes.
+- Version `0.1.0b1` in `setup.py` and `fracktal/__init__.py`.
+
+### Fixed
+- Windows CI validation harness failed on POSIX-only `resource` import; now
+  uses a portable peak-RSS probe.
+- Session pack escapes `</memory>` in stored content and labels it untrusted.
+
+### Verified / not verified
+- Verified: 124 passed / 1 skipped locally; all 4 GitHub Actions jobs (Ubuntu,
+  Windows; Python 3.11, 3.12) pass; real MCP handshake; desktop headless
+  walkthrough; lifecycle, concurrency, crash, hooks, background jobs, importer,
+  onboarding, backup/restore tests.
+- Not verified: real LLM agent evaluation (no model), physical Windows desktop
+  and agent apps, standalone executable build (missing shared libpython in
+  build VM), 100 MB/1 GB benchmarks, `aiwg use` flows, macOS.
+
 ## [2.1.0] - 2026-12-28
 
 ### Added

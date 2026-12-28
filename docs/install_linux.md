@@ -97,7 +97,8 @@ See `docs/migration_guide.md` and `docs/aiwg_integration.md`.
 
 ## Verification status
 
-Linux execution is verified in this environment (see
-`docs/validation_report.md`). Windows steps are in
-`docs/install_windows.md`; the Windows CI workflow exists but its first run
-result is pending.
+Linux execution is verified in this environment and in CI (see
+`docs/validation_report.md` and `docs/beta/acceptance_report.md`). Windows CI
+(3.11 and 3.12) now passes the full suite, product smoke and validation
+harness. For the 0.1.0-beta.1 product install see
+`docs/beta/install_linux.md` and `docs/beta/quickstart.md`.

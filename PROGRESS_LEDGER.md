@@ -147,3 +147,27 @@ Each entry is evidence-based. Full detail: `docs/modernization_report.md`,
 | Raw machine-readable results | done | `docs/compression_results*.json`, `context_bench_results.json`, `agent_eval_dryrun.json`, `aiwg_validation_results.json`, `validation_results.json`, `benchmarks/baselines/phase6_baseline.json` |
 | Comparison table + reproduce commands | done | `docs/release_notes.md`, README, compression report |
 | Push to main | **not done (blocked)** | real LLM eval unavailable, Windows CI pending, 100 MB/1 GB unrun; dev branch retained per instructions |
+
+## Phase 13 — Productization and private beta (0.1.0-beta.1)
+
+Experimental compression research deprioritized; FRK3 engine and all Phase 6–12
+artifacts preserved. Branch `freebuff/f9c4d2fb99edf1fb7950a9fe`; `main` untouched.
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| CI audit of previous commit | done | `5b3d9e5` CI: Linux jobs passed; Windows jobs passed all tests but failed validation smoke because the RAM probe imported POSIX-only `resource`. Fixed with portable peak-RSS probe. |
+| Session continuity | done | `fracktal/session.py`, MCP `session_start`/`session_end`, `fracktal/hooks.py`; pack restores checkpoint/tasks/decisions/constraints/failed approaches/questions/recent changes; untrusted `<memory>` wrapper with breakout escaping. |
+| Agent compatibility | done for config/hooks (app flows unverified) | Claude Code `.mcp.json` + `.claude/settings.json` hooks + `CLAUDE.md`; Codex `.codex/config.toml` + `.codex/hooks.json` + `AGENTS.md`; Cursor `.cursor/mcp.json` + `.cursor/hooks.json` + `.cursor/rules/fracktal.mdc`; Freebuff `.agents/mcp.json` + `AGENTS.md` (no session hooks by client design). Real MCP handshake: 35 tools. |
+| Windows-first install | done (Linux timed; Windows CI verified) | `fracktal setup/connect/disconnect/diagnostics/upgrade/test-connection`; backups + merge without clobbering; `scripts/install.ps1`/`install.sh` updated. Linux fresh install → setup → connection 64.5 s. Windows CI smoke passes. |
+| Memory lifecycle | done | `fracktal/lifecycle.py`: types, importance heuristic, exact/near duplicates, contradiction candidates, stale detection, archive/restore, audited delete, archive-only retention, JSON export/import with SHA-256, permissions. 24 product tests. |
+| Background compaction | done | separate worker process, progress, cancel, interrupted recovery; concurrent writes continue; tested. |
+| Fracktal Desktop | done (Linux headless verified) | stdlib local server, loopback + token + CSRF + CSP; 6 views; offline assets; 16 tests; 9 screenshots; headless Chromium 0 errors. Windows browser not viewed. |
+| Agent evaluation suite | expanded, real LLM **not run** | 24 scenarios (13 calibration, 11 held-out), conditions A–F, tokenizer-aware counting, write/retrieval/expansion overhead, recovery accuracy, repeated mistakes, two-agent handoff; dry run status `not_run_no_model`; exact commands in README. |
+| Dogfooding | workflow + Fracktal MCP run | `docs/dogfooding.md`; this repo dry-run + import: 43 files, 395 sections, re-run 0 imported / 395 duplicates (`docs/dogfooding_fracktal_mcp.json`). LARI/GreyFrame/SymGo/Fracktal OS not present here. |
+| Security review | done (automated + tests) | concurrency/crash/compaction, integrity, isolation, permissions, malformed inputs, prompt-injection wrapper, desktop auth/Host/Origin/CSRF/path checks, backup validation, safe uninstall/upgrade. Independent audit pending/see final review note. |
+| Beta packaging | done | wheel + sdist + docs bundle + `SHA256SUMS.txt` + manifest via `scripts/build_release.py`; standalone PyInstaller spec present, executable **not built** (build VM lacks shared libpython); Windows build instructions documented. |
+| Docs | done | `docs/beta/*` (quickstart, Windows/Linux install, compatibility, troubleshooting, limitations, backup, build, licenses, acceptance report, release notes, feedback/bug templates); README, CHANGELOG, ledger, `docs/dogfooding.md`. |
+| Tests | done | **124 passed, 1 skipped** locally (81 previous preserved; 19 new product + 16 desktop + 12 eval suite). |
+| CI | **passed** | Run 52335785617 on `b0081b5`: all 4 jobs success — ubuntu-latest and windows-latest, Python 3.11 and 3.12 — full tests, CLI smoke, eval dry run, product smoke (setup/hooks/import/MCP handshake), validation harness. |
+| Acceptance outcomes | measured | See `docs/beta/acceptance_report.md`: 120/120 writes, crash integrity ok, `build_context` median 30–32 ms / p95 49 ms; `build_fractal_context` median 199 ms exceeds 100 ms target; token reduction and task success remain unmeasured without an LLM. |
+| Push to main / public release | **not done** | dev branch retained; private beta readiness depends on real-agent evaluation and physical Windows verification. |

@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """Setup script for FRACKTAL MCP (Fractal Recursive Symbolic Ontology Engine)."""
+from pathlib import Path
+
 from setuptools import setup, find_packages
+
+ROOT = Path(__file__).resolve().parent
 
 
 def read_readme():
     """Read README.md file."""
-    with open("README.md", "r", encoding="utf-8") as fh:
+    with open(ROOT / "README.md", "r", encoding="utf-8") as fh:
         return fh.read()
 
 
 def read_requirements():
     """Read requirements.txt file."""
-    with open("requirements.txt", "r", encoding="utf-8") as fh:
+    with open(ROOT / "requirements.txt", "r", encoding="utf-8") as fh:
         return [line.strip() for line in fh if line.strip() and not line.startswith("#")]
 
 
@@ -94,6 +98,7 @@ setup(
             "docs/*.md",
             "examples/*.py",
             "tests/*.py",
+            "desktop_assets/*",
         ],
     },
     keywords=[

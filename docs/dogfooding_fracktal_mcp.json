@@ -1,0 +1,48 @@
+{
+  "project_id": "fracktal-mcp",
+  "root": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe",
+  "files_scanned": 43,
+  "planned_sections": 395,
+  "imported": 395,
+  "duplicates_skipped": 0,
+  "by_type": {
+    "note": 193,
+    "failed_approach": 24,
+    "discovery": 95,
+    "decision": 45,
+    "plan": 35,
+    "verified_fact": 3
+  },
+  "largest": [
+    {
+      "source": "docs/compression_report.md",
+      "heading": "10 MB results (quick mode)",
+      "bytes": 3465
+    },
+    {
+      "source": "docs/validation_report.md",
+      "heading": "Phases 7\u201312 verification",
+      "bytes": 3280
+    },
+    {
+      "source": "docs/compression_report.md",
+      "heading": "4. Ablations (1 MB, bytes; full JSON in `docs/compression_results.json`)",
+      "bytes": 2817
+    },
+    {
+      "source": "README.md",
+      "heading": "Fractal compression \u2014 measured results",
+      "bytes": 2675
+    },
+    {
+      "source": "docs/compression_report.md",
+      "heading": "3. Results at 1 MB (full matrix, raw JSON: `docs/compression_results.json`)",
+      "bytes": 2633
+    }
+  ],
+  "rerun_check": {
+    "imported": 0,
+    "duplicates_skipped": 395
+  },
+  "note": "Dry-run and real import run on the Fracktal MCP repository docs (Markdown/text only, capped at 200 files/1MB, code and build dirs skipped)."
+}
