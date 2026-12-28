@@ -241,6 +241,54 @@ def aiwg_command(action: str, project_id: str, aiwg_dir: Optional[str], db_path:
     return result
 
 
+def init_project(project_id: Optional[str] = None, db_path: Optional[str] = None):
+    """Initialize a local project memory store and print onboarding steps."""
+    from pathlib import Path
+    from .store import FracktalStore
+
+    project = project_id or Path.cwd().name.replace(" ", "-") or "default"
+    store = FracktalStore(db_path=db_path)
+    before = store.get_stats()
+    created = False
+    if project not in (before.get("projects") or {}):
+        store.store_memory(
+            f"Project {project} initialized with Fracktal MCP.",
+            project_id=project,
+            event_type="note",
+            tags=["init"],
+            summary="Project initialized",
+        )
+        created = True
+    stats = store.get_stats()
+    result = {
+        "project_id": project,
+        "db_path": stats.get("db_path"),
+        "created": created,
+        "records": stats.get("total_memories"),
+        "next_steps": [
+            f"Add the Fracktal MCP server to your client (see examples/mcp_config.json) with FRACKTAL_DB={stats.get('db_path')}.",
+            f"Start a session by calling restore_working_set(project_id='{project}').",
+            "Record decisions, tool runs, tests and checkpoints; use build_fractal_context for compact context.",
+        ],
+    }
+    print(json.dumps(result, indent=2))
+    return result
+
+
+def compact_project(project_id: str, db_path: Optional[str] = None, use_repair: bool = True,
+                    use_templates: bool = True, adaptive: bool = True, level: int = 3):
+    """Compact one project with the adaptive fractal codec."""
+    from .store import FracktalStore
+
+    store = FracktalStore(db_path=db_path)
+    result = store.compact_project(
+        project_id, use_repair=use_repair, use_templates=use_templates,
+        adaptive=adaptive, level=level,
+    )
+    print(json.dumps(result, indent=2, default=str))
+    return result
+
+
 def doctor(db_path: Optional[str] = None):
     """Check the memory store for integrity problems."""
     from .store import FracktalStore
@@ -304,6 +352,20 @@ Examples:
     migrate_parser.add_argument('--db', help='SQLite database path (default: FRACKTAL_DB or ~/.fracktal/memory.db)')
     migrate_parser.add_argument('--project-id', help='Move all imported records into this project')
 
+    # Init command (onboarding)
+    init_parser = subparsers.add_parser('init', help='Initialize a project memory store')
+    init_parser.add_argument('--project-id', help='Project id (default: current folder name)')
+    init_parser.add_argument('--db', help='SQLite database path')
+
+    # Compact command (adaptive fractal codec)
+    compact_parser = subparsers.add_parser('compact', help='Compact a project with the fractal codec')
+    compact_parser.add_argument('--project-id', required=True)
+    compact_parser.add_argument('--db', help='SQLite database path')
+    compact_parser.add_argument('--no-repair', action='store_true', help='Disable Re-Pair grammar rules')
+    compact_parser.add_argument('--no-templates', action='store_true', help='Disable template extraction')
+    compact_parser.add_argument('--no-adaptive', action='store_true', help='Disable adaptive selection')
+    compact_parser.add_argument('--level', type=int, default=3)
+
     # Doctor command
     doctor_parser = subparsers.add_parser('doctor', help='Verify storage integrity')
     doctor_parser.add_argument('--db', help='SQLite database path')
@@ -338,6 +400,14 @@ Examples:
             benchmark_file(args.input, args.verbose)
         elif args.command == 'migrate':
             migrate_legacy(args.legacy_dir, args.db, args.project_id)
+        elif args.command == 'init':
+            init_project(args.project_id, args.db)
+        elif args.command == 'compact':
+            compact_project(
+                args.project_id, args.db, use_repair=not args.no_repair,
+                use_templates=not args.no_templates, adaptive=not args.no_adaptive,
+                level=args.level,
+            )
         elif args.command == 'doctor':
             doctor(args.db)
         elif args.command == 'aiwg':

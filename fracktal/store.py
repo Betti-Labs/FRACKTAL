@@ -16,6 +16,7 @@ records are visible to every agent in the project.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -53,6 +54,9 @@ EVENT_TYPES = {
 
 DECISION_STATUSES = {"open", "accepted", "rejected", "superseded"}
 VISIBILITIES = {"shared", "private"}
+
+# Codec IDs shared with fracktal.fractal (kept local to avoid import cycles).
+_CODEC_IDS = {"raw": 0, "zlib": 1, "zstd": 2, "brotli": 3, "lzma": 4}
 
 
 class StoreError(Exception):
@@ -139,6 +143,7 @@ CREATE TABLE IF NOT EXISTS events (
     raw_bytes INTEGER NOT NULL DEFAULT 0,
     stored_bytes INTEGER NOT NULL DEFAULT 0,
     embedding TEXT,
+    codec TEXT NOT NULL DEFAULT 'zlib',
     created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_events_project_time ON events(project_id, created_at DESC);
@@ -176,6 +181,18 @@ CREATE TABLE IF NOT EXISTS checkpoints (
     created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_checkpoints_project ON checkpoints(project_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS fractal_archives (
+    project_id TEXT PRIMARY KEY,
+    archive BLOB NOT NULL,
+    archive_sha256 TEXT NOT NULL,
+    record_count INTEGER NOT NULL DEFAULT 0,
+    raw_bytes INTEGER NOT NULL DEFAULT 0,
+    archive_bytes INTEGER NOT NULL DEFAULT 0,
+    config TEXT NOT NULL DEFAULT '{}',
+    stats TEXT NOT NULL DEFAULT '{}',
+    created_at REAL NOT NULL
+);
 """
 
 FTS_SCHEMA = """
@@ -289,6 +306,10 @@ class FracktalStore:
             conn.execute("PRAGMA journal_mode = WAL")
             conn.execute("PRAGMA synchronous = FULL")
             conn.executescript(SCHEMA)
+            # Migration for databases created before the codec column existed.
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(events)").fetchall()}
+            if "codec" not in columns:
+                conn.execute("ALTER TABLE events ADD COLUMN codec TEXT NOT NULL DEFAULT 'zlib'")
             try:
                 conn.executescript(FTS_SCHEMA)
             except sqlite3.OperationalError:
@@ -395,11 +416,67 @@ class FracktalStore:
             scope=row["scope"],
         )
 
+    def _get_archive_reader(self, project_id: Optional[str]):
+        """Return a cached FractalReader for a project archive, if one exists."""
+        if project_id is None:
+            raise IntegrityError("Fractal archive lookup requires a project_id")
+        with self._read() as conn:
+            row = conn.execute(
+                "SELECT archive, archive_sha256 FROM fractal_archives WHERE project_id = ?",
+                (project_id,),
+            ).fetchone()
+        if row is None:
+            raise IntegrityError(
+                f"Project {project_id} has fractal-encoded records but no archive"
+            )
+        blob = bytes(row["archive"])
+        digest = hashlib.sha256(blob).hexdigest()
+        if digest != row["archive_sha256"]:
+            raise IntegrityError(f"Fractal archive for {project_id} failed SHA-256 verification")
+        cache = getattr(self, "_archive_cache", None)
+        if cache is None:
+            cache = self._archive_cache = {}
+        key = (project_id, digest)
+        reader = cache.get(key)
+        if reader is None:
+            from .fractal import FractalReader
+
+            reader = FractalReader(blob)
+            # Small bounded cache: keep at most two project archives in RAM.
+            if len(cache) >= 2:
+                cache.pop(next(iter(cache)))
+            cache[key] = reader
+        return reader
+
     def _decode_text_row(self, row: sqlite3.Row) -> str:
+        columns = row.keys()
+        codec = row["codec"] if "codec" in columns else "zlib"
         try:
-            text = decompress_text(bytes(row["content_zlib"]))
-        except Exception as exc:  # zlib error or decode error
-            raise IntegrityError(f"Memory {row['id']} could not be decompressed: {exc}") from exc
+            if codec == "fractal":
+                from .fractal import FractalDecodeError
+
+                try:
+                    reader = self._get_archive_reader(row["project_id"])
+                    raw = reader.decode_record(row["id"])
+                except FractalDecodeError as exc:
+                    raise IntegrityError(
+                        f"Memory {row['id']} failed fractal decode: {exc}"
+                    ) from exc
+                text = raw.decode("utf-8")
+            else:
+                from .fractal import FractalDecodeError, decompress_bytes
+
+                codec_id = _CODEC_IDS.get(codec, _CODEC_IDS["zlib"])
+                blob = bytes(row["content_zlib"])
+                try:
+                    raw = decompress_bytes(codec_id, blob, int(row["raw_bytes"]))
+                except FractalDecodeError as exc:
+                    raise IntegrityError(
+                        f"Memory {row['id']} could not be decompressed: {exc}"
+                    ) from exc
+                text = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise IntegrityError(f"Memory {row['id']} is not valid UTF-8: {exc}") from exc
         digest = sha256_text(text)
         if digest != row["content_sha256"]:
             raise IntegrityError(
@@ -1498,14 +1575,186 @@ class FracktalStore:
         }
 
     # ------------------------------------------------------------------
+    # Fractal context intelligence (Phase 9)
+    # ------------------------------------------------------------------
+
+    def build_fractal_context(
+        self,
+        project_id: str,
+        query: Optional[str] = None,
+        token_budget: int = 2000,
+        session_id: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        include_private: bool = True,
+        max_items: int = 12,
+        mode: str = "expanded",
+    ) -> Dict[str, Any]:
+        """Build a hierarchical, evidence-traceable context pack."""
+        from .context import build_fractal_context as _build
+
+        return _build(
+            self,
+            project_id=project_id,
+            query=query,
+            token_budget=token_budget,
+            session_id=session_id,
+            agent_id=agent_id,
+            include_private=include_private,
+            max_items=max_items,
+            mode=mode,
+        )
+
+    def expand_evidence(
+        self,
+        ids: Sequence[str],
+        agent_id: Optional[str] = None,
+        project_id: Optional[str] = None,
+        token_budget: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Expand context references into exact, full, model-readable evidence."""
+        from .context import expand_evidence as _expand
+
+        if isinstance(ids, str):
+            ids = [ids]
+        return _expand(
+            self,
+            ids,
+            agent_id=agent_id,
+            project_id=project_id,
+            token_budget=token_budget,
+        )
+
+    # ------------------------------------------------------------------
     # Stats, maintenance, integrity
     # ------------------------------------------------------------------
+
+    def compact_project(
+        self,
+        project_id: str,
+        *,
+        use_repair: bool = True,
+        use_templates: bool = True,
+        adaptive: bool = True,
+        level: int = 3,
+    ) -> Dict[str, Any]:
+        """Re-encode a project's records with the adaptive fractal codec.
+
+        The archive stores CDC chunks, Re-Pair grammar rules and parameterized
+        templates. The archive is written together with the event updates in
+        one SQLite transaction. If the archive is not smaller than the current
+        inline blobs, the project is left unchanged (adaptive at project level).
+        """
+        from .fractal import FractalConfig, compress_records
+
+        with self._read() as conn:
+            rows = conn.execute(
+                "SELECT * FROM events WHERE project_id = ? ORDER BY created_at, id",
+                (project_id,),
+            ).fetchall()
+            old_archive = conn.execute(
+                "SELECT archive_bytes FROM fractal_archives WHERE project_id = ?",
+                (project_id,),
+            ).fetchone()
+        if not rows:
+            return {"project_id": project_id, "compacted": False, "reason": "no records"}
+        records: Dict[str, bytes] = {}
+        for row in rows:
+            records[row["id"]] = self._decode_text_row(row).encode("utf-8")
+        config = FractalConfig(
+            use_repair=use_repair, use_templates=use_templates, adaptive=adaptive, level=level
+        )
+        archive, stats = compress_records(records, config)
+        # Current physical content bytes for this project.
+        current_inline = 0
+        with self._read() as conn:
+            for row in conn.execute(
+                "SELECT id, codec, stored_bytes FROM events WHERE project_id = ?", (project_id,)
+            ).fetchall():
+                if row["codec"] != "fractal":
+                    current_inline += int(row["stored_bytes"])
+        current_physical = current_inline + int(old_archive["archive_bytes"] if old_archive else 0)
+        # A small fixed allowance covers the archive row metadata.
+        if len(archive) + 128 >= current_physical and old_archive is None:
+            return {
+                "project_id": project_id,
+                "compacted": False,
+                "reason": "archive is not smaller than inline storage",
+                "archive_bytes": len(archive),
+                "current_inline_bytes": current_inline,
+                "stats": stats,
+            }
+        digest = hashlib.sha256(archive).hexdigest()
+        now = self._now()
+        # Only rows that were part of the snapshot are moved into the archive.
+        # Concurrent inserts that happened while compressing stay inline so no
+        # record can become a fractal-coded row that the archive does not hold.
+        snapshot_inline_ids = [row["id"] for row in rows if row["codec"] != "fractal"]
+        with self._write() as conn:
+            conn.execute(
+                """
+                INSERT INTO fractal_archives (
+                    project_id, archive, archive_sha256, record_count, raw_bytes,
+                    archive_bytes, config, stats, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(project_id) DO UPDATE SET
+                    archive = excluded.archive,
+                    archive_sha256 = excluded.archive_sha256,
+                    record_count = excluded.record_count,
+                    raw_bytes = excluded.raw_bytes,
+                    archive_bytes = excluded.archive_bytes,
+                    config = excluded.config,
+                    stats = excluded.stats,
+                    created_at = excluded.created_at
+                """,
+                (
+                    project_id,
+                    sqlite3.Binary(archive),
+                    digest,
+                    len(records),
+                    stats["raw_bytes"],
+                    len(archive),
+                    json.dumps(config.to_dict()),
+                    json.dumps(stats),
+                    now,
+                ),
+            )
+            conn.executemany(
+                "UPDATE events SET codec = 'fractal', content_zlib = ?, stored_bytes = 0 "
+                "WHERE id = ? AND project_id = ? AND codec != 'fractal'",
+                [(sqlite3.Binary(b""), event_id, project_id) for event_id in snapshot_inline_ids],
+            )
+        # Invalidate cached readers for this project.
+        cache = getattr(self, "_archive_cache", None)
+        if cache:
+            for key in [k for k in cache if k[0] == project_id]:
+                cache.pop(key, None)
+        return {
+            "project_id": project_id,
+            "compacted": True,
+            "record_count": len(records),
+            "archived_inline_events": len(snapshot_inline_ids),
+            "archive_bytes": len(archive),
+            "archive_sha256": digest,
+            "current_inline_bytes": current_inline,
+            "previous_archive_bytes": int(old_archive["archive_bytes"]) if old_archive else 0,
+            "saved_bytes": current_physical - len(archive),
+            "stats": stats,
+        }
 
     def get_stats(self) -> Dict[str, Any]:
         with self._read() as conn:
             total = conn.execute("SELECT COUNT(*) AS c FROM events").fetchone()["c"]
             raw = conn.execute("SELECT COALESCE(SUM(raw_bytes), 0) AS s FROM events").fetchone()["s"]
             stored = conn.execute("SELECT COALESCE(SUM(stored_bytes), 0) AS s FROM events").fetchone()["s"]
+            archive_bytes = conn.execute(
+                "SELECT COALESCE(SUM(archive_bytes), 0) AS s FROM fractal_archives"
+            ).fetchone()["s"]
+            archives = conn.execute(
+                "SELECT project_id, record_count, archive_bytes FROM fractal_archives"
+            ).fetchall()
+            fractal_events = conn.execute(
+                "SELECT COUNT(*) AS c FROM events WHERE codec = 'fractal'"
+            ).fetchone()["c"]
             symbol_rows = conn.execute("SELECT symbols FROM events").fetchall()
             projects: Dict[str, int] = {}
             for row in conn.execute(
@@ -1519,6 +1768,7 @@ class FracktalStore:
                 "SELECT event_type, COUNT(*) AS c FROM events GROUP BY event_type"
             ).fetchall():
                 event_types[row["event_type"]] = row["c"]
+        stored = int(stored) + int(archive_bytes)
         total_symbols = 0
         for row in symbol_rows:
             total_symbols += len(self._unpack_symbols(row["symbols"]))
@@ -1542,6 +1792,9 @@ class FracktalStore:
             "stored_bytes": stored,
             "compression_ratio": (raw / stored) if stored else 1.0,
             "db_bytes": db_bytes,
+            "fractal_events": fractal_events,
+            "archive_bytes": archive_bytes,
+            "archives": [dict(row) for row in archives],
         }
 
     def optimize_corpus(self) -> Dict[str, Any]:

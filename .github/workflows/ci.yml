@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "freebuff/**"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest zstandard brotli
+      - name: Run tests (Linux and Windows)
+        run: python -m pytest -q
+      - name: CLI init and doctor smoke test
+        run: |
+          python -m fracktal.cli init --project-id ci-smoke --db ci_smoke.sqlite
+          python -m fracktal.cli doctor --db ci_smoke.sqlite
+      - name: Agent evaluation dry run (no model)
+        run: python benchmarks/agent_eval/run_agent_eval.py --dry-run --output ci_agent_eval_dryrun.json
+      - name: Validation harness smoke (Windows + Linux)
+        run: python benchmarks/validation.py --work-dir ci_validation_work --output ci_validation.json
+        timeout-minutes: 10
+      - name: Upload smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-${{ matrix.os }}-py${{ matrix.python }}
+          path: |
+            ci_smoke.sqlite*
+            ci_agent_eval_dryrun.json
+            ci_validation.json
+          if-no-files-found: ignore

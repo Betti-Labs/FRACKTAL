@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from mcp.server.mcpserver import MCPServer
@@ -483,6 +484,108 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         except StoreError as exc:
             return _dumps({"error": str(exc)})
         return _dumps(context)
+
+    @server.tool()
+    def build_fractal_context(
+        project_id: str,
+        query: Optional[str] = None,
+        token_budget: int = 2000,
+        session_id: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        max_items: int = 12,
+        mode: str = "expanded",
+    ) -> str:
+        """Build an evidence-traceable fractal context pack.
+
+        mode='expanded' includes full evidence where the budget allows;
+        mode='outline' returns only the compact working set of references.
+        Items that do not fit stay in 'references' and can be expanded
+        exactly with expand_evidence(ids).
+        """
+        try:
+            context = active_store.build_fractal_context(
+                project_id=project_id,
+                query=query,
+                token_budget=token_budget,
+                session_id=session_id,
+                agent_id=agent_id,
+                max_items=max_items,
+                mode=mode,
+            )
+        except (StoreError, ValueError) as exc:
+            return _dumps({"error": str(exc)})
+        return _dumps(context)
+
+    @server.tool()
+    def expand_evidence(
+        ids: List[str],
+        agent_id: Optional[str] = None,
+        project_id: Optional[str] = None,
+        token_budget: Optional[int] = None,
+    ) -> str:
+        """Expand context reference ids into exact, full, model-readable evidence."""
+        return _dumps(
+            active_store.expand_evidence(
+                ids, agent_id=agent_id, project_id=project_id, token_budget=token_budget
+            )
+        )
+
+    @server.tool()
+    def aiwg_sync(
+        action: str,
+        project_id: str,
+        aiwg_dir: Optional[str] = None,
+        query: Optional[str] = None,
+        token_budget: int = 1500,
+    ) -> str:
+        """Optional AIWG interoperability: import, status or export.
+
+        import reads .aiwg/ artifacts incrementally; status reports changes;
+        export writes .aiwg/fracktal/working-set.md for AIWG workflows.
+        """
+        from fracktal import aiwg as aiwg_mod
+
+        directory = aiwg_dir or aiwg_mod.discover_aiwg(Path.cwd())
+        if directory is None:
+            return _dumps({"error": "No .aiwg directory found. Pass aiwg_dir."})
+        if action == "import":
+            return _dumps(aiwg_mod.import_aiwg(active_store, project_id, directory))
+        if action == "status":
+            return _dumps(aiwg_mod.status(active_store, project_id, directory))
+        if action == "export":
+            return _dumps(
+                aiwg_mod.export_context(
+                    active_store,
+                    project_id,
+                    directory,
+                    query=query,
+                    token_budget=token_budget,
+                )
+            )
+        return _dumps({"error": f"Unknown action: {action}. Use import, status or export."})
+
+    @server.tool()
+    def compact_memory(
+        project_id: str,
+        use_repair: bool = True,
+        use_templates: bool = True,
+        adaptive: bool = True,
+        level: int = 3,
+    ) -> str:
+        """Compact one project with the adaptive fractal codec.
+
+        Uses content-defined chunks, recursive grammar rules and shared
+        templates. Skips compaction when the archive would not be smaller.
+        """
+        return _dumps(
+            active_store.compact_project(
+                project_id,
+                use_repair=use_repair,
+                use_templates=use_templates,
+                adaptive=adaptive,
+                level=level,
+            )
+        )
 
     @server.tool()
     def verify_store(repair: bool = False) -> str:

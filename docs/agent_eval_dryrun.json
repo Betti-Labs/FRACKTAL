@@ -1,0 +1,203 @@
+{
+  "harness": "benchmarks/agent_eval/run_agent_eval.py",
+  "conditions": {
+    "A": "full_history",
+    "B": "conventional_retrieval",
+    "C": "fracktal_current",
+    "D": "fractal_context",
+    "E": "aiwg_alone",
+    "F": "aiwg_plus_fractal"
+  },
+  "model": null,
+  "provider": null,
+  "token_budget": 1200,
+  "generated_at": "2026-12-28T14:47:53Z",
+  "status": "not_run_no_model",
+  "note": "Dry run only: fixtures, objective acceptance tests and context builders were validated without calling any language model. No agent task-completion results exist yet. Run with a local model (see README.md) to produce real measurements.",
+  "task_validation": [
+    {
+      "task_id": "bug_fix_moving_average",
+      "split": "calibration",
+      "conditions": {
+        "A": {
+          "condition_name": "full_history",
+          "context_tokens": 182,
+          "non_empty": true,
+          "context_chars": 727
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 169,
+          "non_empty": true,
+          "context_chars": 674
+        },
+        "C": {
+          "condition_name": "fracktal_current",
+          "context_tokens": 234,
+          "non_empty": true,
+          "context_chars": 934,
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "fractal_context",
+          "context_tokens": 242,
+          "non_empty": true,
+          "context_chars": 967,
+          "within_budget": true
+        },
+        "E": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 83,
+          "non_empty": true,
+          "context_chars": 329
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal",
+          "context_tokens": 456,
+          "non_empty": true,
+          "context_chars": 1822
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "feature_superseded_decision",
+      "split": "calibration",
+      "conditions": {
+        "A": {
+          "condition_name": "full_history",
+          "context_tokens": 201,
+          "non_empty": true,
+          "context_chars": 801
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 206,
+          "non_empty": true,
+          "context_chars": 823
+        },
+        "C": {
+          "condition_name": "fracktal_current",
+          "context_tokens": 279,
+          "non_empty": true,
+          "context_chars": 1116,
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "fractal_context",
+          "context_tokens": 383,
+          "non_empty": true,
+          "context_chars": 1529,
+          "within_budget": true
+        },
+        "E": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 62,
+          "non_empty": true,
+          "context_chars": 247
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal",
+          "context_tokens": 529,
+          "non_empty": true,
+          "context_chars": 2113
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "failed_approach_bounded_cache",
+      "split": "calibration",
+      "conditions": {
+        "A": {
+          "condition_name": "full_history",
+          "context_tokens": 237,
+          "non_empty": true,
+          "context_chars": 946
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 230,
+          "non_empty": true,
+          "context_chars": 917
+        },
+        "C": {
+          "condition_name": "fracktal_current",
+          "context_tokens": 314,
+          "non_empty": true,
+          "context_chars": 1254,
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "fractal_context",
+          "context_tokens": 295,
+          "non_empty": true,
+          "context_chars": 1180,
+          "within_budget": true
+        },
+        "E": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 90,
+          "non_empty": true,
+          "context_chars": 359
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal",
+          "context_tokens": 522,
+          "non_empty": true,
+          "context_chars": 2085
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    },
+    {
+      "task_id": "interrupted_resume_config",
+      "split": "held_out",
+      "conditions": {
+        "A": {
+          "condition_name": "full_history",
+          "context_tokens": 206,
+          "non_empty": true,
+          "context_chars": 822
+        },
+        "B": {
+          "condition_name": "conventional_retrieval",
+          "context_tokens": 202,
+          "non_empty": true,
+          "context_chars": 806
+        },
+        "C": {
+          "condition_name": "fracktal_current",
+          "context_tokens": 266,
+          "non_empty": true,
+          "context_chars": 1062,
+          "within_budget": true
+        },
+        "D": {
+          "condition_name": "fractal_context",
+          "context_tokens": 291,
+          "non_empty": true,
+          "context_chars": 1161,
+          "within_budget": true
+        },
+        "E": {
+          "condition_name": "aiwg_alone",
+          "context_tokens": 44,
+          "non_empty": true,
+          "context_chars": 174
+        },
+        "F": {
+          "condition_name": "aiwg_plus_fractal",
+          "context_tokens": 398,
+          "non_empty": true,
+          "context_chars": 1590
+        }
+      },
+      "acceptance_fails_before_fix": true,
+      "acceptance_passes_with_reference": true
+    }
+  ]
+}

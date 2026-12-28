@@ -1,0 +1,7 @@
+# Add to ~/.codex/config.toml (or project config) and restart Codex.
+[mcp_servers.fracktal-memory]
+command = "/absolute/path/to/FRACKTAL/.venv/bin/python"
+args = ["-m", "mcp_server.server"]
+
+[mcp_servers.fracktal-memory.env]
+FRACKTAL_DB = "/home/you/.fracktal/memory.db"

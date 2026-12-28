@@ -96,7 +96,38 @@ Verified in this repository:
 - Exporting `.aiwg/fracktal/working-set.md` and not re-importing it.
 - The adapter runs with no AIWG package installed.
 
-Not verified here:
+## Phase 11 real AIWG validation (update)
 
-- Running the real AIWG CLI or its workflows together with FRACKTAL on a live
-  project. AIWG was inspected from its public documentation only.
+The earlier limitation above is superseded by Phase 11 validation:
+
+- The AIWG repository was cloned and its CLI was built (`npm ci` +
+  `npm run build:cli`, version `aiwg 2026.12.6`).
+- `aiwg init --non-interactive --yes` was run in a fresh temporary project; it
+  created `.aiwg/aiwg.config`, `AIWG.md` and `WORKSPACE.md`. This uncovered a
+  real integration gap: the adapter initially ignored the extensionless
+  `.aiwg/aiwg.config` file. `fracktal/aiwg.py` now imports `aiwg.config` and
+  `storage.config` as well as the existing text suffixes.
+- The adapter was run against real AIWG repository fixture trees
+  (`test/fixtures/mcp-test-project/.aiwg` and
+  `test/fixtures/context-memory-firewall/.aiwg`) plus real repo artifacts
+  (`README.md`, `AIWG.md`, `setup.aiwg.yaml`, a JSON schema) in a project path
+  containing spaces and Unicode (`AIWG Prüfung — проект`).
+- Verified: 13 artifacts imported losslessly with matching SHA-256; repeated
+  import skipped all 13; modifying one file + adding one + deleting one gave
+  imported=2, skipped=11, missing=[deleted file]; `status` matched; Unicode
+  paths worked; `export_context` wrote `.aiwg/fracktal/working-set.md` with
+  active decision and checkpoint; the export directory was not re-imported;
+  `verify_integrity` passed on the mixed store; firewall fixture artifacts were
+  stored and returned as reference data only.
+- Still not exercised: AIWG `use`/framework deployment workflows and live
+  multi-agent AIWG orchestration. Fracktal never modifies AIWG-owned files and
+  only writes under `.aiwg/fracktal/`.
+
+Raw results: `docs/aiwg_validation_results.json`. Reproduce with
+`python benchmarks/aiwg_validation.py` when the AIWG repository (with built
+`dist/`) is at `/tmp/aiwg`.
+
+## What remains unverified
+
+- Running AIWG deployment/workflow commands together with FRACKTAL on a live
+  project beyond `aiwg init` + artifact import/export (see above).

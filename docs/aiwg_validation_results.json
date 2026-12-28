@@ -1,0 +1,109 @@
+{
+  "generated_at": "2026-12-28T14:47:49Z",
+  "aiwg_repo": "/tmp/aiwg",
+  "aiwg_repo_present": true,
+  "fixture_sources": {
+    "mcp_test_project": "/tmp/aiwg/test/fixtures/mcp-test-project/.aiwg",
+    "context_memory_firewall": "/tmp/aiwg/test/fixtures/context-memory-firewall/.aiwg"
+  },
+  "real_repo_files_copied": [
+    "/tmp/aiwg/README.md",
+    "/tmp/aiwg/AIWG.md",
+    "/tmp/aiwg/setup.aiwg.yaml",
+    "/tmp/aiwg/schemas/decision/DecisionDefinition.schema.json"
+  ],
+  "checks": {
+    "first_import_count": 13,
+    "first_import_skipped": 0,
+    "import_total_scanned": 13,
+    "all_imported_exist": true,
+    "lossless_sha256_mismatches": [],
+    "second_import_imported": [],
+    "second_import_skipped": 13,
+    "incremental_noop": true,
+    "third_import_imported": [
+      "architecture/ADR-001-database-selection.md",
+      "intake/added-note.md"
+    ],
+    "third_import_count": 2,
+    "third_skipped": 11,
+    "third_missing": [
+      "architecture/software-architecture-doc.md"
+    ],
+    "status": {
+      "aiwg_dir": "/tmp/fracktal_aiwg_10xd5rv8/AIWG Pr\u00fcfung \u2014 \u043f\u0440\u043e\u0435\u043a\u0442/.aiwg",
+      "exists": true,
+      "files": 13,
+      "imported": 14,
+      "unchanged": 13,
+      "changed": [],
+      "new": [],
+      "missing": [
+        "architecture/software-architecture-doc.md"
+      ]
+    },
+    "export": {
+      "path_exists": true,
+      "inside_aiwg_fracktal": true,
+      "used_tokens": 1478,
+      "budget_tokens": 1500,
+      "decisions": 1
+    },
+    "export_contains_active_decision": true,
+    "export_contains_checkpoint": true,
+    "export_dir_not_reimported": true,
+    "export_not_stored_as_artifact": true,
+    "unchanged_files_hash_match": true,
+    "edited_file_hash_changed": true,
+    "unchanged_files_checked": 11,
+    "fractal_context_after_aiwg_import": {
+      "used_tokens": 898,
+      "includes_export_or_artifacts": true,
+      "active_decision_present": true
+    },
+    "verify_integrity": {
+      "ok": true,
+      "checked": null
+    },
+    "integrity_report": {
+      "ok": true,
+      "sqlite_integrity": "ok",
+      "events_checked": 18,
+      "failures": [],
+      "fts_rows": 18,
+      "repaired": false
+    },
+    "real_aiwg_cli_init": {
+      "init_returncode": 0,
+      "init_stdout_tail": "\n  \u25c6 AIWG Baseline Config\n  ------------------------------------------\n\n  OK Created /tmp/fracktal_aiwg_10xd5rv8/CLI Real Project/.aiwg/aiwg.config\n  OK Created /tmp/fracktal_aiwg_10xd5rv8/CLI Real Project/AIWG.md\n  OK Created WORKSPACE.md\n  OK Providers: claude\n  OK Scripts: deploy, doctor, sync\n\n  Next steps:\n    Ask your AIWG agent: \"Help me set up this project for AIWG.\"\n    The agent may use `aiwg setup project --dry-run` to preview policy choices.\n    aiwg use sdlc                 Deploy SDLC framework to configured providers\n    aiwg run                      List all defined scripts\n\n",
+      "init_stderr_tail": "",
+      "created_files": [
+        ".aiwg/aiwg.config",
+        "AIWG.md",
+        "WORKSPACE.md"
+      ],
+      "imported_files": [
+        "aiwg.config"
+      ],
+      "imported_count": 1,
+      "imported_aiwg_config": true,
+      "context_included_ids": 1
+    },
+    "firewall_fixture": {
+      "imported": 4,
+      "poison_artifact_imported": true,
+      "poison_returned_verbatim_as_data": true,
+      "included_ids": 4,
+      "context_bytes": 1624
+    }
+  },
+  "aiwg_cli": {
+    "bin": "/tmp/aiwg/bin/aiwg.mjs",
+    "dist_present": true,
+    "returncode": 0,
+    "stdout": "aiwg  2026.12.6  [dev]\n    launcher: 2026.12.6\n    runtime: 2026.12.6\n    runtime path: /tmp/aiwg\n    path: /tmp/aiwg",
+    "stderr": "",
+    "status": "ok"
+  },
+  "status": "validated_against_real_aiwg_repository_fixtures"
+}

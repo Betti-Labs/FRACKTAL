@@ -26,6 +26,8 @@ from .codec import sha256_text
 from .store import FracktalStore
 
 TRACKED_SUFFIXES = {".md", ".markdown", ".txt", ".json", ".yaml", ".yml", ".rst"}
+# Real `aiwg init` writes extensionless config files such as .aiwg/aiwg.config.
+TRACKED_NAMES = {"aiwg.config", "storage.config"}
 MAX_ARTIFACT_BYTES = 5 * 1024 * 1024
 EXPORT_SUBDIR = "fracktal"
 
@@ -48,7 +50,7 @@ def _iter_artifacts(aiwg_dir: Path) -> Iterable[Path]:
         # Never re-import our own export directory.
         if rel.parts and rel.parts[0] == EXPORT_SUBDIR:
             continue
-        if path.suffix.lower() not in TRACKED_SUFFIXES:
+        if path.suffix.lower() not in TRACKED_SUFFIXES and path.name not in TRACKED_NAMES:
             continue
         if path.stat().st_size > MAX_ARTIFACT_BYTES:
             continue

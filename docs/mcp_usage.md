@@ -162,3 +162,30 @@ The result has `text` (the prompt block), `used_tokens`, `budget_tokens`,
   return before searching; writes are committed before the tool responds.
 - **Concurrent agents** — the store uses SQLite WAL and retries lock waits for
   up to 30 seconds. Keep `project_id` and `agent_id` stable per agent.
+
+## Phase 9–11 tools and client configs (v2.1.0)
+
+New MCP tools:
+
+- `build_fractal_context(project_id, query=None, token_budget=2000, session_id=None,
+  agent_id=None, max_items=12, mode="expanded"|"outline")` — evidence-traceable
+  context pack with checkpoint, active/superseded decisions, constraints and
+  failures, duplicate merging and explicit references. `mode="outline"` returns
+  only the compact working set.
+- `expand_evidence(ids, agent_id=None, project_id=None, token_budget=None)` —
+  expand reference IDs into exact, SHA-256-verified, model-readable content.
+  Missing/private/other-agent IDs are reported in `missing_ids`; budget-deferred
+  IDs in `deferred_ids`.
+- `compact_memory(project_id, use_repair=True, use_templates=True,
+  adaptive=True, level=3)` — offline fractal compaction for one project; skipped
+  if not smaller. `fracktal compact --project-id ... --level 9` is equivalent.
+- `aiwg_sync(action, project_id, aiwg_dir=None, query=None, token_budget=1500)`
+  — optional AIWG `import`, `status`, `export`.
+
+CLI onboarding: `python -m fracktal.cli init --project-id my-project` (creates
+the database and prints next steps). Legacy tools/resources are unchanged.
+
+Client configuration examples: `examples/clients/` (Freebuff, Claude Code,
+Codex, Cursor, Windows). Streamable HTTP remains opt-in and binds
+`127.0.0.1:8765` by default; there is no built-in HTTP authentication, so keep
+it on loopback or front it with an authenticated proxy.

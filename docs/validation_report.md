@@ -160,3 +160,75 @@ re-run.
 - RAM separation between strategies is limited by the shared import baseline.
 - The optional embeddings path was not tested.
 - Results come from one shared Linux VM, not from a 16 GB Windows laptop.
+
+## Phase 6–12 verification update
+
+### Phase 6 — independently re-verified baseline (frozen at `596db42`)
+
+Frozen record: `benchmarks/baselines/phase6_baseline.json` (dataset SHA-256
+`e23f69afd2815c4a5eb3a64f3fb065f3ec3f44757d4ea760ee9623bddc605955`).
+
+| Check | Result |
+|---|---|
+| Existing tests | 47 passed, 1 skipped at Phase 6 freeze (current suite: **81 passed, 1 skipped**, see below) |
+| New SQLite store vs raw JSON | 475,136 B vs 80,091 B raw JSON (5.93× vs JSON); vs legacy codex 19,578,195 B → **41.2× smaller** |
+| Legacy codex vs raw JSON | 19,578,195 B (244.45× expansion) |
+| Content compression | 1.518× (zlib, 47,029 raw / 30,975 stored bytes excluding DB overhead) |
+| Context tokens | full history 17,786 → new context 799 (budget 800) = **−95.5%**; legacy working set 1,007; new working set 634 |
+| Lossless recovery | 174/174 records byte-identical, SHA-256 verified |
+| Concurrency | 120/120 writes, 0 errors, agent isolation ok |
+| Crash recovery | 130 records recovered after simulated crash; integrity ok |
+| Checkpoint restore | restored state matches earlier checkpoint; parent chain preserved |
+| MCP compatibility | MCP SDK 2.4.1 server test passes (tools + resources) |
+
+### Fresh Phase 12 validation run vs frozen baseline
+
+`docs/validation_results.json` was regenerated on the final code. The frozen
+Phase 6 baseline file remains unchanged; the two runs are distinct and
+timing-dependent values differ:
+
+| Metric | Frozen Phase 6 baseline (`596db42`) | Fresh Phase 12 run |
+|---|---:|---:|
+| New SQLite DB bytes | 475,136 | 483,328 |
+| Legacy codex dir bytes | 19,578,195 | 19,570,831 |
+| New vs raw JSON | 5.93× | 6.035× |
+| Legacy vs raw JSON | 244.45× | 244.36× |
+| Legacy ÷ new SQLite | 41.2× | 40.5× |
+| Content zlib compression | 1.518× | 1.518× (raw 47,117 / stored 31,043) |
+| Context at budget 800 | 799 tokens (−95.5%) | 799 tokens (−95.5%) |
+| Concurrency | 120/120, 0 errors | 120/120, 0 errors, 37.9 writes/s |
+| Crash recovery committed records | 130 | 85 (timing-dependent kill point) |
+| Lossless recovery | 174/174 | 174/174 |
+| Search recall@5 / MRR | 1.00 / 1.00 | 1.00 / 1.00 |
+
+### Phases 7–12 verification
+
+| Area | Result | Evidence |
+|---|---|---|
+| Fractal codec correctness/safety | 14 tests pass: roundtrip, determinism, rules, templates, CDC bounds, cycle/forward/out-of-range/depth/bomb/truncation/digest/archive tamper rejection, store compaction/backup/integrity | `tests/test_fractal.py` |
+| Fractal compression vs baselines | 1 MB full matrix complete (9 corpora); 10 MB `agent_memory` complete + quick run for other corpora; beats practical block archive by 36.8% on `agent_memory@1mb`, but is 2.2% larger than whole-archive Brotli | `docs/compression_report.md`, `docs/compression_results*.json` |
+| Ablations | Adaptive selection saves 3–17 KB; Re-Pair/templates help self_similar (−10.2%) and docs (−13.1%) but are neutral/negative on several corpora; pure structural storage loses badly | `docs/compression_report.md` §4 |
+| Fractal context builder | 8 tests pass: structure/budget, duplicate merging, supersession history, exact evidence expansion, agent isolation, critical overflow reporting, invalid input, context after compaction | `tests/test_context.py` |
+| Context builder benchmark | 100-event fixture, budgets 300–3000: at 800+ both builders preserve 5/5 critical semantics; fractal merges 3 near-duplicate failures, exposes 24–42 references, expands exactly; no token advantage over current builder measured | `docs/context_bench_results.json` |
+| Agent evaluation harness | 4 tasks (1 held out), 6 conditions A–F; dry run confirms acceptance tests fail pre-fix and pass with reference solution for all 4 tasks, all condition contexts non-empty, C/D within budget | `docs/agent_eval_dryrun.json` (`status: not_run_no_model`), `benchmarks/agent_eval/` |
+| Real LLM task completion | **Not run** — no local LLM/Ollama in environment | blocked; harness + instructions provided |
+| AIWG real integration | Validated with real AIWG repo fixtures (13 files), real repo docs/schema, and a real `aiwg init` project from built AIWG CLI 2026.12.6; found and fixed missing import of extensionless `.aiwg/aiwg.config`; incremental sync/status/export verified; real hash checks confirm unchanged originals and swapped-file change; firewall artifact returned verbatim as data | `docs/aiwg_validation_results.json` |
+| Platform tests (Linux, cross-platform code) | 5 tests pass: Unicode/space paths, WAL mode + reopen, backup/restore, 3-process concurrent writes, CLI init idempotent | `tests/test_platform.py` |
+| Windows execution | **Pending** — CI matrix added (`.github/workflows/ci.yml`, ubuntu + windows) but no Windows runner was available locally and the workflow has not run yet | pending CI |
+| 100 MB / 1 GB compression | **Not run** — encode time/RAM limits; CLI supports sizes; documented as unverified | `docs/benchmark_methodology.md` |
+| Full test suite | 81 passed, 1 skipped (optional plotly visualization test); includes 7 security/regression tests | `.venv/bin/python -m pytest -q` |
+| Independent final review | Separate auditor pass found 6 defect groups (concurrent compaction loss, untrusted reader limits/Brotli cap, context dependency IDs/stale decision leakage, harness metrics, install scripts, tautological AIWG checks); all fixed with 7 regression tests | `tests/test_security_regressions.py`, `docs/release_notes.md` §8b |
+
+### Remaining verification gaps
+
+- Real LLM agent evaluation (Phase 10) is unmeasured; no claim of improved
+  agent success or token savings in real tasks is made.
+- Windows CI has not run; PowerShell installer not executed on Windows here.
+- AIWG CLI `use`/deployment flows were not exercised beyond the validated
+  `aiwg init` project; Fracktal only reads `.aiwg/` and writes
+  `.aiwg/fracktal/`.
+- Fractal encode is slow (61 s / 10 MB quick mode); not suitable for hot-path
+  writes; compaction is an offline maintenance step.
+- The 20% whole-archive-target is not met against whole-archive Brotli; only the
+  practical random-access/block baselines are beaten by >20% on agent-memory
+  corpora.

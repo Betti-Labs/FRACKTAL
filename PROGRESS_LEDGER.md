@@ -62,7 +62,88 @@ Each entry is evidence-based. Full detail: `docs/modernization_report.md`,
 |------|--------|----------|
 | Install docs (Windows/Linux), config examples | done | `docs/install.md`, `examples/mcp_config*.json` |
 | Documentation | done | README, mcp_usage, aiwg_integration, validation report, final report |
-| Automated tests | done | `python -m pytest`: 47 passed, 1 skipped |
+| Automated tests | done at Phase 5 | `python -m pytest`: 47 passed, 1 skipped (Phase 6 freeze; 81 passed, 1 skipped after Phase 7–12 and audit fixes) |
 | Reproducible benchmarks | done | `python benchmarks/validation.py`; raw JSON results saved |
 | Preserved original implementation | done | legacy store, legacy server, original engine and tests unchanged |
 | Final report | done | `docs/modernization_report.md` |
+
+## Phase 6 — Independent audit and frozen baseline
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| Re-run all tests | done | 47 passed, 1 skipped at freeze; baseline saved |
+| 41x legacy storage reduction | verified | new SQLite 475,136 B vs legacy 19,578,195 B = 41.2x; raw JSON 80,091 B |
+| 1.518x content compression | verified | 47,029 raw / 30,975 zlib stored bytes |
+| 95.5% context token reduction | verified | full history 17,786 -> context 799 at budget 800 |
+| Lossless recovery / concurrency / crash / checkpoint / isolation / latency / MCP | verified | 174/174 records, 120/120 writes 0 errors, 130 records recovered, MCP SDK 2.4.1 tests pass |
+| Frozen baseline | done | `benchmarks/baselines/phase6_baseline.json`, dataset sha256 in file, revision 596db42 |
+| Git checkpoint | done | commit `4d62f0b` on dev branch, frozen baseline committed |
+
+## Phase 7 — Genuine fractal compression
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| Research + implementation | done | `fracktal/fractal.py` FRK3: CDC, SHA-256 dedup, Re-Pair DAG rules, templates, adaptive selection, hybrid blocks, compressed header |
+| Safety safeguards | done | cycles/forward refs/depth/slice bounds/block+stream+expand limits/truncation/digest tamper tests in `tests/test_fractal.py` (14 tests) |
+| Deterministic SHA-256 reconstruction | done | per-record SHA-256 checked on every decode; determinism test; 0 verification failures across all benchmark methods/corpora |
+| Adaptive selector (raw/conv/dedup/delta/fractal/hybrid) | partial/implemented as raw/inline/graph/template + block codec selector; delta encoding not implemented | selector code + ablations; delta encoding listed as not built |
+| Store integration + overhead accounting | done | `compact_project` skips if not smaller; all bytes counted in benchmark; CLI `compact`, MCP `compact_memory` |
+| Structural reuse across levels | measured, modest | 1 MB: 580 chunks, 7 rules depth 2, 11 templates; 10 MB agent_memory: 4,692 chunks, 86 rules depth 3, 199 templates / 3,975 instances |
+
+## Phase 8 — Compression research and benchmarking
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| Corpora + benchmark suite | done | `benchmarks/corpora.py`, `benchmarks/compression_bench.py`; 9 corpora, 15 methods, ablations |
+| 1 MB full matrix | done | all corpora/methods; `docs/compression_results.json` |
+| 10 MB | complete (quick mode) | all 9 corpora; `docs/compression_results_10mb.json` + `agent_memory` file; fractal loses to best whole codec on all 9 (+0.1% to +48.9%), beats block archive on 7/8 (27–49% on json/self_similar/docs; 0.2% larger on source_code) |
+| 100 MB / 1 GB | not run | documented time/RAM limits; CLI supports sizes |
+| 20% target vs strongest practical baseline | met vs practical block/per-record/dictionary baselines (36.8% vs block archive on agent_memory@1mb); NOT met vs whole-archive Brotli (+2.2%) | `docs/compression_report.md` |
+| Ablations | done | adaptive selection saves 3-17 KB; templates drive self_similar/docs gains (+11–15% when disabled); Re-Pair rules within ±62 bytes on most 1 MB corpora; pure structural loses badly |
+| Throughput/RAM/random access | measured; encode slow | 7-10 s/MB level 19, 61 s/10 MB quick; traced peak 4.4-6.4 MB/MB; random access 0.007-0.53 ms |
+
+## Phase 9 — Fractal context intelligence
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| Hierarchical retrieval + recursive expansion | done | `fracktal/context.py`: cards + references + `expand_evidence` exact retrieval |
+| Structural relevance / dependency / supersession | done | card roles, dependency_ids, supersedes chains, superseded history markers |
+| Project/task/session/continuity, shared/private | done | store filters + agent isolation test; checkpoint prioritized |
+| Duplicate elimination | done | normalized skeleton grouping with occurrence lists (3 merged in benchmark) |
+| Token-budget aware, outline/expanded, evidence trace | done | `build_fractal_context` modes, critical overflow reporting, evidence IDs; 8 tests pass |
+| Model-readable content + exact token accounting | done | all included content expanded as text; tokens `ceil(chars/4)`; never opaque bytes |
+| Critical items not silently discarded | done | critical reserve + `represented_by_reference`/`overflow` fields; test at budget 60 |
+| Evaluation | partial | context_bench: no token reduction vs old builder measured; real agent evaluation unrun |
+
+## Phase 10 — Real agentic coding validation
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| Harness conditions A-F | done | `benchmarks/agent_eval/run_agent_eval.py`, 6 conditions |
+| Realistic + held-out tasks, objective tests | done | 4 tasks (bug fix, superseded decision, failed approach, interrupted resume held out); dry run confirms tests fail pre-fix/pass with reference |
+| Metrics | implemented | completion, tokens, tool calls, wall time, repeated failing test signatures, interruption recovery, acceptance test names, cost |
+| Real LLM measurements | **not run** | no LLM/Ollama in environment; `docs/agent_eval_dryrun.json` status `not_run_no_model`; instructions provided |
+
+## Phase 11 — AIWG, Windows and production integration
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| Real AIWG validation | done against repo fixtures + built CLI `aiwg init` (2026.12.6) | 13 artifacts lossless import, incremental sync, status, export not reimported, Unicode path; fixed `.aiwg/aiwg.config` gap; `docs/aiwg_validation_results.json` |
+| Decision/evidence/checkpoint/handoff/export | done | export working-set contains active decision + checkpoint; fractal context after AIWG import |
+| Fracktal usable without AIWG | done | adapter optional; tests run without AIWG package |
+| Client config examples | done | `examples/clients/` (Freebuff, Claude Code, Codex, Cursor, Windows) |
+| Windows compatibility | configured, **pending CI run** | `tests/test_platform.py` (Unicode paths, WAL, backup/restore, concurrent processes), `scripts/install.ps1`, `.github/workflows/ci.yml` ubuntu+windows matrix; not executed on Windows here |
+| Onboarding | done | `fracktal init`, install scripts, README quick start |
+
+## Phase 12 — Production qualification and release preparation
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| Independent final review | done (separate reviewer pass + fixes) | found/fixed concurrent compaction data loss, untrusted header limit escalation/Brotli cap, context dependency IDs/stale decision leakage, harness metrics, install scripts, AIWG tautologies; 7 regression tests in `tests/test_security_regressions.py`; `docs/release_notes.md` §8b |
+| Integrity/isolation/concurrency/malformed/resource safety/recursive refs | done | `tests/test_fractal.py`, `tests/test_store.py`, `tests/test_platform.py`, `tests/test_context.py` |
+| Backup/restore, migration, MCP compat | done | platform tests, migration guide, MCP integration test |
+| Local HTTP secure default | done | default stdio; HTTP binds 127.0.0.1; documented in security.md |
+| Docs updated | done | README, PROGRESS_LEDGER, architecture, security, compression report, benchmark methodology, validation report, Windows/Linux install, AIWG guide, mcp usage, migration guide, release notes |
+| Raw machine-readable results | done | `docs/compression_results*.json`, `context_bench_results.json`, `agent_eval_dryrun.json`, `aiwg_validation_results.json`, `validation_results.json`, `benchmarks/baselines/phase6_baseline.json` |
+| Comparison table + reproduce commands | done | `docs/release_notes.md`, README, compression report |
+| Push to main | **not done (blocked)** | real LLM eval unavailable, Windows CI pending, 100 MB/1 GB unrun; dev branch retained per instructions |

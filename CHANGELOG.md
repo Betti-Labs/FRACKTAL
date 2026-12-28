@@ -5,6 +5,59 @@ All notable changes to FRACKTAL will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-28
+
+### Added
+- Adaptive hybrid fractal archive (`fracktal/fractal.py`, format `FRK3`):
+  content-defined chunks (Gear), SHA-256 dedup, Re-Pair grammar rules with
+  recursive references, parameterized templates, per-record adaptive
+  inline/graph/template selection, and 512 KB best-codec data blocks.
+  Deterministic lossless reconstruction with per-record SHA-256 and strict
+  limits against cycles, forward references, deep recursion, decompression
+  bombs, truncation and tampering.
+- Store integration: per-project `fractal_archives`, new `events.codec` values,
+  `compact_project()`, CLI `fracktal compact`, MCP `compact_memory`; compaction
+  is skipped when an archive is not smaller; backup/restore/integrity/search
+  transparently decode fractal events.
+- Fractal context intelligence (`fracktal/context.py`): `build_fractal_context`
+  (hierarchical cards, checkpoint/decisions/supersession, constraints and
+  failures, dependency links, duplicate-context elimination, critical-item
+  guarantees, outline vs expanded modes) and exact `expand_evidence`; MCP tools
+  added.
+- Store convenience methods `build_fractal_context`, `expand_evidence`; CLI
+  `fracktal init` onboarding command; MCP `aiwg_sync` tool.
+- Compression research suite: deterministic corpora (`benchmarks/corpora.py`),
+  benchmark harness (`benchmarks/compression_bench.py`) with 15 methods and
+  ablations, context-builder benchmark (`benchmarks/context_bench.py`),
+  controlled agent-evaluation harness (`benchmarks/agent_eval/`, conditions
+  A–F, held-out task, dry-run validator), and real-AIWG validation script.
+- Phase 6 frozen baseline (`benchmarks/baselines/phase6_baseline.json`).
+- Platform tests (`tests/test_platform.py`), CI matrix for Ubuntu + Windows
+  (`.github/workflows/ci.yml`), install scripts (`scripts/install.sh`,
+  `scripts/install.ps1`), per-client configs (`examples/clients/`).
+- Documentation: compression research report, benchmark methodology,
+  architecture, security, Windows/Linux install guides, migration guide,
+  release notes, comparison tables; raw machine-readable results in `docs/`.
+- Real AIWG import now supports extensionless config files such as
+  `.aiwg/aiwg.config` written by `aiwg init`.
+
+### Verified / not verified in this release
+- Verified: test suite, lossless recovery, concurrency, crash recovery, MCP
+  compatibility, fractal safety/tamper tests, 1 MB full compression matrix,
+  10 MB `agent_memory` + quick 10 MB corpus run, context-builder benchmark,
+  agent-eval dry run, real AIWG repository/CLI `init` validation.
+- Not verified (documented blockers): real LLM agent task completion (no model
+  available), Windows CI execution (workflow added, run pending), 100 MB / 1 GB
+  fractal benchmarks, `aiwg use` deployment workflows.
+
+### Notes
+- Fractal compaction is CPU-heavy (≈7–10 s per MB at level 19; 61 s for 10 MB
+  in quick mode) and intended as an offline maintenance step.
+- Against whole-archive Brotli/zstd the fractal archive is not 20% smaller; it
+  beats practical random-access/block baselines by 36.8% on
+  `agent_memory@1mb` and beats Brotli on self-similar/document corpora by
+  ~9%. See `docs/compression_report.md`.
+
 ## [2.0.0] - 2026-12-28
 
 ### Added

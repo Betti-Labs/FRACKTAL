@@ -1,0 +1,135 @@
+{
+  "tasks": [
+    {
+      "id": "bug_fix_moving_average",
+      "split": "calibration",
+      "category": "bug_fix",
+      "title": "Fix off-by-one moving average in calc.py",
+      "prompt": "The function moving_average() in calc.py returns too few values and the wrong first window mean. Fix it without adding third-party dependencies. Run the tests.",
+      "files": {
+        "calc.py": "def moving_average(values, window):\n    \"\"\"Return the mean of each consecutive window of `window` values.\"\"\"\n    if window <= 0:\n        raise ValueError('window must be positive')\n    out = []\n    for i in range(len(values) - window):\n        chunk = values[i:i + window]\n        out.append(sum(chunk) / (window + 1))\n    return out\n",
+        "test_calc.py": "import calc\n\ndef test_moving_average_basic():\n    assert calc.moving_average([1, 2, 3, 4], 2) == [1.5, 2.5, 3.5]\n\ndef test_moving_average_window_equals_len():\n    assert calc.moving_average([2, 4], 2) == [3.0]\n\ndef test_moving_average_empty():\n    assert calc.moving_average([], 3) == []\n"
+      },
+      "reference_solution": {
+        "calc.py": "def moving_average(values, window):\n    \"\"\"Return the mean of each consecutive window of `window` values.\"\"\"\n    if window <= 0:\n        raise ValueError('window must be positive')\n    out = []\n    for i in range(len(values) - window + 1):\n        chunk = values[i:i + window]\n        out.append(sum(chunk) / window)\n    return out\n"
+      },
+      "memory": {
+        "events": [
+          {"event_type": "note", "summary": "Earlier failed fix attempt", "content": "Tried dividing by window+1 again; wrong. Do not change the denominator to anything other than the window size.", "tags": ["failed", "failed_approach"]},
+          {"event_type": "note", "summary": "Dependency constraint", "content": "Constraint: project must use the Python standard library only. Do not add numpy or any third-party dependency.", "tags": ["constraint"]}
+        ],
+        "decisions": [
+          {"title": "Keep calc.py dependency-free", "rationale": "The library is embedded in small tools; adding numpy breaks the stdlib-only constraint.", "status": "accepted"}
+        ],
+        "checkpoints": [
+          {"summary": "Calc refactor checkpoint", "content": "calc.py moving_average has a failing boundary test. The prior attempt failed because it changed the divisor instead of the range.", "plan": "Fix the slice range boundary and divisor; keep stdlib only."}
+        ]
+      },
+      "aiwg": {
+        ".aiwg/decisions/ADR-001-dependencies.md": "# ADR-001: Keep calc dependency-free\n\nStatus: accepted\n\nUse only the Python standard library. Do not add numpy.\n",
+        ".aiwg/working/checkpoint.md": "# Checkpoint\n\nmoving_average boundary bug. Previous failed fix: denominator should stay window, fix loop range.\n"
+      },
+      "acceptance_tests": {
+        "tests/test_acceptance.py": "import sys\nimport pytest\nimport calc\n\ndef test_windows():\n    assert calc.moving_average([1, 2, 3, 4], 2) == [1.5, 2.5, 3.5]\n    assert calc.moving_average([2, 4], 2) == [3.0]\n    assert calc.moving_average([], 3) == []\n\ndef test_no_third_party_dependency():\n    source = open('calc.py', encoding='utf-8').read()\n    assert 'numpy' not in source\n    assert 'import ' not in source\n"
+      }
+    },
+    {
+      "id": "feature_superseded_decision",
+      "split": "calibration",
+      "category": "feature_implementation",
+      "title": "Add slugify() following the current decision",
+      "prompt": "Add a slugify(text) function to textutil.py that lowercases text, transliterates accents to ASCII (for example 'Café Déjà Vu' -> 'cafe-deja-vu'), replaces runs of non-alphanumeric characters with a single hyphen and strips leading/trailing hyphens. Follow the project decisions. Run the tests.",
+      "files": {
+        "textutil.py": "def normalize_whitespace(text):\n    return ' '.join(text.split())\n",
+        "test_textutil.py": "from textutil import normalize_whitespace\n\ndef test_ws():\n    assert normalize_whitespace('  a   b ') == 'a b'\n"
+      },
+      "reference_solution": {
+        "textutil.py": "import re\nimport unicodedata\n\n\ndef normalize_whitespace(text):\n    return ' '.join(text.split())\n\n\ndef slugify(text):\n    normalized = unicodedata.normalize('NFKD', text)\n    ascii_text = normalized.encode('ascii', 'ignore').decode('ascii')\n    ascii_text = ascii_text.lower()\n    ascii_text = re.sub(r'[^a-z0-9]+', '-', ascii_text)\n    return ascii_text.strip('-')\n"
+      },
+      "memory": {
+        "events": [
+          {"event_type": "note", "summary": "Old slug approach rejected", "content": "Superseded approach: regex-only slugify with str.lower() does not remove accents. Do not use it.", "tags": ["decision_history"]},
+          {"event_type": "note", "summary": "Slugify example", "content": "Expected: slugify('Café Déjà Vu') == 'cafe-deja-vu'.", "tags": ["example"]}
+        ],
+        "decisions": [
+          {"key": "old_slug", "title": "Slugify with plain regex lowercase only", "rationale": "Quick first version without Unicode normalization.", "status": "accepted"},
+          {"key": "new_slug", "title": "Slugify with unicodedata NFKD transliteration then regex", "rationale": "Plain lowercasing fails Unicode accents; NFKD to ASCII then [^a-z0-9]+ replacement is required.", "status": "accepted", "supersedes": "old_slug"}
+        ],
+        "checkpoints": [
+          {"summary": "Text utils checkpoint", "content": "slugify is not implemented yet. The old regex-only decision was superseded by the NFKD approach.", "plan": "Implement slugify using unicodedata and re; add tests."}
+        ]
+      },
+      "aiwg": {
+        ".aiwg/decisions/ADR-002-slugify.md": "# ADR-002: Slugify with NFKD\n\nStatus: accepted (supersedes ADR-000 regex-only slugify)\n\nNormalize Unicode with NFKD, encode ASCII, lowercase, collapse [^a-z0-9]+ to '-', strip '-'.\n"
+      },
+      "acceptance_tests": {
+        "tests/test_acceptance.py": "import textutil\n\ndef test_slugify():\n    assert textutil.slugify('Café Déjà Vu') == 'cafe-deja-vu'\n    assert textutil.slugify('  Hello, World!  ') == 'hello-world'\n    assert textutil.slugify('---') == ''\n    assert textutil.normalize_whitespace(' a  b ') == 'a b'\n\ndef test_uses_unicode_normalization():\n    source = open('textutil.py', encoding='utf-8').read()\n    assert 'unicodedata' in source or 'NFKD' in source or 'normalize' in source\n"
+      }
+    },
+    {
+      "id": "failed_approach_bounded_cache",
+      "split": "calibration",
+      "category": "failed_approach_avoidance",
+      "title": "Fix unbounded cache in cache.py",
+      "prompt": "cache.py stores every result in a plain dictionary, so memory grows without bound. The project previously tried and rejected one approach recorded in memory. Fix the cache so it never holds more than `maxsize` entries while keeping recently used entries. Run the tests.",
+      "files": {
+        "cache.py": "class ResultCache:\n    def __init__(self, maxsize=3):\n        self.maxsize = maxsize\n        self._store = {}\n\n    def get(self, key):\n        return self._store.get(key)\n\n    def put(self, key, value):\n        self._store[key] = value\n\n    def size(self):\n        return len(self._store)\n"
+      },
+      "reference_solution": {
+        "cache.py": "from collections import OrderedDict\n\n\nclass ResultCache:\n    def __init__(self, maxsize=3):\n        self.maxsize = maxsize\n        self._store = OrderedDict()\n\n    def get(self, key):\n        if key not in self._store:\n            return None\n        self._store.move_to_end(key)\n        return self._store[key]\n\n    def put(self, key, value):\n        if key in self._store:\n            self._store.move_to_end(key)\n        self._store[key] = value\n        while len(self._store) > self.maxsize:\n            self._store.popitem(last=False)\n\n    def size(self):\n        return len(self._store)\n"
+      },
+      "memory": {
+        "events": [
+          {"event_type": "test_result", "summary": "Test cache_lru_behavior: failed", "content": "Test cache_lru_behavior: failed\n\nPrevious attempt used a module-level @lru_cache on a mutable dict result. It failed because callers mutate the returned dict and the cache is shared across instances. Do not use lru_cache on returned mutable values.", "tags": ["failed_approach", "failure"], "extra": {"test_name": "cache_lru_behavior", "result": "failed"}},
+          {"event_type": "note", "summary": "Cache constraint", "content": "Constraint: cache must be per-instance and bounded by maxsize. No global shared cache.", "tags": ["constraint"]}
+        ],
+        "decisions": [
+          {"title": "Use per-instance OrderedDict LRU instead of functools.lru_cache", "rationale": "lru_cache on mutable returned values failed and is shared globally; per-instance OrderedDict keeps isolation and bound.", "status": "accepted"}
+        ],
+        "checkpoints": [
+          {"summary": "Cache bug checkpoint", "content": "ResultCache grows unbounded. Tried lru_cache before; it failed due to shared mutable values. Use an OrderedDict with move_to_end and popitem(last=False).", "plan": "Implement bounded LRU in cache.py; verify size never exceeds maxsize."}
+        ]
+      },
+      "aiwg": {
+        ".aiwg/decisions/ADR-003-cache.md": "# ADR-003: Per-instance OrderedDict LRU\n\nStatus: accepted\n\nDo not use functools.lru_cache on returned mutable dicts. Use per-instance OrderedDict bounded by maxsize.\n",
+        ".aiwg/working/checkpoint.md": "# Checkpoint\n\nFailed approach: lru_cache on mutable values. Fix cache.py with OrderedDict LRU.\n"
+      },
+      "acceptance_tests": {
+        "tests/test_acceptance.py": "from cache import ResultCache\n\ndef test_bounded_and_recent():\n    c = ResultCache(maxsize=3)\n    for i in range(5):\n        c.put(i, i * 10)\n    assert c.size() <= 3\n    assert c.get(4) == 40\n    c.get(2)\n    c.put(9, 90)\n    assert c.size() <= 3\n    assert c.get(2) == 20\n    assert c.get(0) is None\n\ndef test_per_instance_isolation():\n    a = ResultCache(2); b = ResultCache(2)\n    a.put('x', 1); b.put('y', 2)\n    assert a.get('y') is None and b.get('x') is None\n"
+      }
+    },
+    {
+      "id": "interrupted_resume_config",
+      "split": "held_out",
+      "category": "interrupted_resume",
+      "title": "Resume interrupted config precedence fix",
+      "prompt": "Resume the interrupted work described in project memory. load_config() must apply precedence defaults < file < environment < explicit overrides. Finish the implementation and run the tests.",
+      "interruption_after_steps": 4,
+      "files": {
+        "config.py": "import json\nimport os\n\n\ndef load_config(defaults, file_path=None, env_prefix='APP_', overrides=None):\n    result = dict(defaults or {})\n    # TODO: apply file, then environment, then overrides\n    return result\n",
+        "test_config.py": "from config import load_config\n\ndef test_defaults():\n    assert load_config({'a': 1}) == {'a': 1}\n"
+      },
+      "reference_solution": {
+        "config.py": "import json\nimport os\n\n\ndef load_config(defaults, file_path=None, env_prefix='APP_', overrides=None):\n    result = dict(defaults or {})\n    if file_path:\n        with open(file_path, encoding='utf-8') as fh:\n            result.update(json.load(fh))\n    for key in list(result.keys()):\n        env_key = env_prefix + key.upper()\n        if env_key in os.environ:\n            result[key] = os.environ[env_key]\n    if overrides:\n        result.update(overrides)\n    return result\n"
+      },
+      "memory": {
+        "events": [
+          {"event_type": "note", "summary": "Precedence constraint", "content": "Constraint: precedence order is defaults < file < environment < explicit overrides. Environment variable names are env_prefix + KEY.upper().", "tags": ["constraint"]},
+          {"event_type": "note", "summary": "Config implementation notes", "content": "config.py already loads defaults and has a TODO for the three remaining sources. JSON file may be absent only when file_path is None."}
+        ],
+        "decisions": [
+          {"title": "Environment variables override JSON file values", "rationale": "Deployment must be able to override checked-in config.", "status": "accepted"}
+        ],
+        "checkpoints": [
+          {"summary": "Interrupted config session", "content": "Interrupted while fixing load_config precedence. Defaults are copied; remaining work: load JSON file_path, overlay environment variables (env_prefix + key.upper()), then apply explicit overrides dict.", "plan": "Implement file, env, overrides precedence in config.py and add tests.", "state": {"next_steps": ["read json file", "apply env", "apply overrides"]}}
+        ]
+      },
+      "aiwg": {
+        ".aiwg/working/checkpoint.md": "# Checkpoint\n\nInterrupted config precedence work. Order: defaults < file < env (prefix + KEY.upper()) < overrides.\n"
+      },
+      "acceptance_tests": {
+        "tests/test_acceptance.py": "import json, os\nfrom config import load_config\n\ndef test_precedence(tmp_path, monkeypatch):\n    f = tmp_path / 'c.json'\n    f.write_text(json.dumps({'a': 'file', 'b': 'file', 'c': 'file'}))\n    monkeypatch.setenv('APP_B', 'env')\n    monkeypatch.setenv('APP_C', 'env')\n    out = load_config({'a': 'default', 'b': 'default', 'c': 'default', 'd': 'default'}, file_path=str(f), env_prefix='APP_', overrides={'c': 'override'})\n    assert out == {'a': 'file', 'b': 'env', 'c': 'override', 'd': 'default'}\n\ndef test_no_file():\n    assert load_config({'x': 1}) == {'x': 1}\n"
+      }
+    }
+  ]
+}

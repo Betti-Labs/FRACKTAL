@@ -1,0 +1,126 @@
+{
+  "description": "Context-builder comparison on a seeded 100+ record project history. Token counts use estimate_tokens (ceil(chars/4)); these are context-quality/token measurements, not LLM task results.",
+  "dataset_events": 100,
+  "results": [
+    {
+      "budget_tokens": 300,
+      "current_builder": {
+        "used_tokens": 277,
+        "included_items": 6,
+        "critical_ids_represented": 3,
+        "critical_semantics_present": 3,
+        "duplicate_occurrences_reported": 0,
+        "references_expandable": 0,
+        "seconds": 0.0264
+      },
+      "fractal_expanded": {
+        "used_tokens": 298,
+        "included_items": 7,
+        "critical_ids_represented": 5,
+        "critical_semantics_present": 3,
+        "full_items": 3,
+        "partial_items": 4,
+        "duplicates_merged": 3,
+        "references": 42,
+        "references_expandable_first10": 10,
+        "seconds": 0.0474
+      },
+      "fractal_outline": {
+        "used_tokens": 289,
+        "included_items": 10,
+        "references": 45,
+        "seconds": 0.0514
+      }
+    },
+    {
+      "budget_tokens": 800,
+      "current_builder": {
+        "used_tokens": 800,
+        "included_items": 16,
+        "critical_ids_represented": 5,
+        "critical_semantics_present": 5,
+        "duplicate_occurrences_reported": 0,
+        "references_expandable": 0,
+        "seconds": 0.0226
+      },
+      "fractal_expanded": {
+        "used_tokens": 798,
+        "included_items": 13,
+        "critical_ids_represented": 5,
+        "critical_semantics_present": 5,
+        "full_items": 12,
+        "partial_items": 1,
+        "duplicates_merged": 3,
+        "references": 34,
+        "references_expandable_first10": 9,
+        "seconds": 0.0522
+      },
+      "fractal_outline": {
+        "used_tokens": 792,
+        "included_items": 30,
+        "references": 45,
+        "seconds": 0.0774
+      }
+    },
+    {
+      "budget_tokens": 1500,
+      "current_builder": {
+        "used_tokens": 1231,
+        "included_items": 24,
+        "critical_ids_represented": 5,
+        "critical_semantics_present": 5,
+        "duplicate_occurrences_reported": 0,
+        "references_expandable": 0,
+        "seconds": 0.0162
+      },
+      "fractal_expanded": {
+        "used_tokens": 1498,
+        "included_items": 23,
+        "critical_ids_represented": 5,
+        "critical_semantics_present": 5,
+        "full_items": 22,
+        "partial_items": 1,
+        "duplicates_merged": 3,
+        "references": 24,
+        "references_expandable_first10": 9,
+        "seconds": 0.0383
+      },
+      "fractal_outline": {
+        "used_tokens": 1182,
+        "included_items": 45,
+        "references": 45,
+        "seconds": 0.033
+      }
+    },
+    {
+      "budget_tokens": 3000,
+      "current_builder": {
+        "used_tokens": 1231,
+        "included_items": 24,
+        "critical_ids_represented": 5,
+        "critical_semantics_present": 5,
+        "duplicate_occurrences_reported": 0,
+        "references_expandable": 0,
+        "seconds": 0.0177
+      },
+      "fractal_expanded": {
+        "used_tokens": 3000,
+        "included_items": 45,
+        "critical_ids_represented": 5,
+        "critical_semantics_present": 5,
+        "full_items": 45,
+        "partial_items": 0,
+        "duplicates_merged": 3,
+        "references": 1,
+        "references_expandable_first10": 0,
+        "seconds": 0.0344
+      },
+      "fractal_outline": {
+        "used_tokens": 1183,
+        "included_items": 45,
+        "references": 45,
+        "seconds": 0.0466
+      }
+    }
+  ]
+}
