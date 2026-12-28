@@ -25,7 +25,20 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pytest zstandard brotli
       - name: Run tests (Linux and Windows)
-        run: python -m pytest -q
+        shell: bash
+        run: |
+          set +e
+          python -m pytest -q --tb=short > pytest-output.txt 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            grep -E '^(FAILED|ERROR)' pytest-output.txt | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            tail -60 pytest-output.txt
+          else
+            tail -3 pytest-output.txt
+          fi
+          exit $code
       - name: CLI init and doctor smoke test
         run: |
           python -m fracktal.cli init --project-id ci-smoke --db ci_smoke.sqlite
