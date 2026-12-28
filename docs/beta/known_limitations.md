@@ -4,24 +4,32 @@ This list is deliberately direct. Nothing here is hidden from the beta.
 
 ## Not verified in this build environment
 
-- **Real LLM agent evaluation**: no local LLM or API model was available. The
-  24-scenario harness, conditions A–F, overhead accounting and dry-run are
-  implemented and tested, but no task success or real token reduction numbers
-  exist yet. The dry run in `docs/agent_eval_dryrun.json` is harness
-  validation, not agent performance. Run the commands in
-  `benchmarks/agent_eval/README.md` on your machine to get real numbers.
+- **Real LLM agent evaluation**: no supported agent application or local LLM
+  was available in the build VM. The 24-scenario harness (13 calibration, 11
+  held-out), conditions A–F, overhead accounting and dry-run are implemented
+  and tested, but no task success, tool-call or real token-usage numbers exist
+  yet. The dry run in `docs/agent_eval_dryrun.json` is harness validation, not
+  agent performance. Run `scripts/qualify_windows.ps1 -WithRealAgent` on the
+  developer's Windows PC (see `real_agent_qualification.md`).
 - **Agent applications**: Claude Code, Codex, Cursor and Freebuff were not
-  installed here. Their config formats and hook payloads are implemented from
-  current public documentation; a real MCP stdio handshake and hook JSON
-  simulation pass. The in-app end-to-end flow needs confirmation.
-- **Windows interactive testing**: Windows CI runs the full test suite, CLI
-  smoke, product smoke and validation harness on `windows-latest` (see
-  `acceptance_report.md`). No physical Windows desktop was available for
-  clicking through the dashboard or running `install.ps1`.
-- **Standalone executable**: a PyInstaller spec and build script exist, but
-  the executable could not be built here (the build VM's Python lacks the
-  shared `libpython` library that PyInstaller requires). A Windows `.exe` must
-  be built on Windows; no standalone binary has been tested yet.
+  installed here. Their config formats and hook payloads come from current
+  public documentation; a real MCP stdio handshake (35 tools) and hook JSON
+  simulations pass. The in-app end-to-end flow still needs manual
+  confirmation on the Windows PC.
+- **Windows interactive testing**: Windows CI runs the full test suite, smoke
+  tests, validation harness and the standalone exe/installer build and silent
+  install/uninstall test on `windows-latest`. No physical Windows desktop was
+  available to click through the dashboard, run `install.ps1` interactively or
+  test the live agent apps.
+- **Windows executable signing**: the standalone `fracktal.exe` and installer
+  are unsigned because no code-signing certificate is available. SmartScreen
+  can warn on first run. The executable is an x64 beta build.
+- **Linux standalone executable**: not built (the build VM's Python lacks the
+  shared `libpython` that PyInstaller needs). Use the Linux package
+  (`fracktal-0.1.0-beta.1-linux-x86_64.tar.gz`), wheel or source install.
+- **Repository transfer**: the GitHub repository is still under `Betti-Labs`.
+  The destination `laritylabs` organization is verified; the transfer needs
+  admin authorization (see `repository_transfer.md`).
 - **macOS**: not tested.
 
 ## Product features not implemented yet

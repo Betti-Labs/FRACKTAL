@@ -106,13 +106,24 @@ jobs:
       - name: Build Windows installer (Inno Setup)
         shell: pwsh
         run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) {
+          Copy-Item -Force LICENSE packaging\LICENSE.txt
+          $candidates = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe")
+          $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
             choco install innosetup -y --no-progress
-            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
           }
-          & $iscc "packaging\fracktal.iss"
-          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+          if (-not $iscc) {
+            Write-Host "::error::ISCC.exe not found after install attempt"
+            Get-ChildItem "${env:ProgramFiles(x86)}" -Filter "*Inno*" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.FullName }
+            throw "ISCC.exe not found"
+          }
+          Write-Host "Using ISCC: $iscc"
+          & $iscc "packaging\fracktal.iss" 2>&1 | Tee-Object -FilePath iscc.log
+          if ($LASTEXITCODE -ne 0) {
+            Get-Content iscc.log -Tail 40 | ForEach-Object { Write-Host "::error::$_" }
+            throw "ISCC failed"
+          }
           Get-ChildItem packaging\output
       - name: Test silent install and uninstall
         shell: pwsh
@@ -160,4 +171,5 @@ jobs:
             exe-setup.log
             exe-diagnostics.log
             exe-connection.log
+            iscc.log
           if-no-files-found: warn

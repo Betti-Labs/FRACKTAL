@@ -30,6 +30,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=output
 OutputBaseFilename=Fracktal-Setup-{#MyAppVersion}
+LicenseFile=LICENSE.txt
 SetupIconFile=..\branding\fracktal-icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName} (a Larity Labs product)
@@ -38,8 +39,6 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-LicenseFile=..\LICENSE
-InfoBeforeFile=..\docs\beta\quickstart.md
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -61,7 +60,7 @@ Source: "..\docs\beta\agent_compatibility.md"; DestDir: "{app}\docs"; Flags: ign
 Source: "..\docs\beta\branding.md"; DestDir: "{app}\docs"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\{#MyAppName} — Agent setup wizard"; Filename: "{app}\{#MyAppExeName}"; Parameters: "onboard"; Comment: "Set up a project and connect your AI agent with Fracktal"
+Name: "{group}\{#MyAppName} - Agent setup wizard"; Filename: "{app}\{#MyAppExeName}"; Parameters: "onboard"; Comment: "Set up a project and connect your AI agent with Fracktal"
 Name: "{group}\{#MyAppName} Desktop"; Filename: "{app}\{#MyAppExeName}"; Parameters: "desktop"; Comment: "Open Fracktal Desktop"
 Name: "{group}\{#MyAppName} Diagnostics"; Filename: "{app}\{#MyAppExeName}"; Parameters: "diagnostics"; Comment: "Check the Fracktal installation"
 Name: "{group}\{#MyAppName} Quick Start"; Filename: "{app}\docs\quickstart.md"; Comment: "Fracktal quick-start guide"

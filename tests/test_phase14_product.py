@@ -90,6 +90,22 @@ def test_frozen_exe_uses_serve_mcp_and_hook_routing(monkeypatch):
     assert normal["args"] == ["-m", "mcp_server.server"]
 
 
+def test_product_cli_imports_without_pandas_or_numpy():
+    """The standalone exe excludes pandas/numpy; the product CLI must still import."""
+    code = (
+        "import sys; sys.modules['pandas'] = None; sys.modules['numpy'] = None; "
+        "sys.argv = ['fracktal', 'version']; "
+        "import fracktal.cli as cli; import fracktal.product_cli; "
+        "cli.main()"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True,
+        env={**__import__("os").environ, "PYTHONPATH": str(ROOT)}, timeout=60,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.strip() == "0.1.0b1"
+
+
 def test_cli_onboard_non_interactive(tmp_path, monkeypatch):
     home = tmp_path / "home"
     project = tmp_path / "cli-project"
