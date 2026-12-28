@@ -208,8 +208,11 @@ def check_permission(config: Dict[str, Any], project_id: Optional[str], action: 
     """Check agent permissions for an MCP action ('read', 'write', 'delete')."""
     perms = config.get("agent_permissions") or {}
     allowed = perms.get("allowed_projects") or ["*"]
-    if "*" not in allowed and project_id is not None and project_id not in allowed:
-        return False, f"Project '{project_id}' is not in agent_permissions.allowed_projects."
+    if "*" not in allowed:
+        if project_id is None:
+            return False, "project_id is required when agent_permissions.allowed_projects is restricted."
+        if project_id not in allowed:
+            return False, f"Project '{project_id}' is not in agent_permissions.allowed_projects."
     if action == "write" and perms.get("read_only"):
         return False, "Agent permissions are read-only (agent_permissions.read_only=true)."
     if action == "delete" and not perms.get("allow_delete", False):
@@ -218,11 +221,19 @@ def check_permission(config: Dict[str, Any], project_id: Optional[str], action: 
 
 
 def prune_backups(directory: Path, keep: int = 7) -> List[Path]:
-    """Keep the newest ``keep`` backup files, return removed paths."""
+    """Keep the newest ``keep`` Fracktal backup files, return removed paths.
+
+    Only files named by Fracktal (pre-upgrade-*, manual-*, auto-*) are pruned;
+    unrelated files in a user-chosen backup folder are never touched.
+    """
     if not directory.exists():
         return []
+    import re
+
+    name_re = re.compile(r"^(pre-upgrade|manual|auto)-.*\.sqlite$")
     files = sorted(
-        [p for p in directory.iterdir() if p.is_file()], key=lambda p: p.stat().st_mtime, reverse=True
+        [p for p in directory.iterdir() if p.is_file() and name_re.match(p.name)],
+        key=lambda p: p.stat().st_mtime, reverse=True,
     )
     removed = []
     for old in files[keep:]:

@@ -113,9 +113,9 @@ This project uses Fracktal (local-first persistent memory) for continuity.
 - Do not store secrets, tokens or credentials in Fracktal.
 - At milestones and before ending, call `session_end(project_id="{project_id}", agent_id="{agent_id}",
   summary=..., unfinished_tasks=[...], modified_files=[...], verification=..., next_action=...)`
-  so another agent can resume the project.
-- Use `build_fractal_context(project_id="{project_id}", query=...)` for focused questions
-  instead of loading full history.
+  so another agent can resume the project. Pass session_id when you know it.
+- Use `build_fractal_context(project_id="{project_id}", query=..., agent_id="{agent_id}")`
+  for focused questions instead of loading full history.
 """
 
 
@@ -335,6 +335,7 @@ def configure_agent(
         "auto_session_start": bool(spec["auto_session_start"] and hooks),
         "auto_session_end": bool(spec["auto_session_end"] and hooks),
         "limitation": spec.get("limitation", ""),
+        "mcp_server": mcp_server_entry(db_path),
     }
     if dry_run:
         report["planned"] = {
@@ -392,10 +393,6 @@ def configure_agent(
         if backup:
             report["backups"].append(str(backup))
         report["instructions"] = True
-    if agent == "freebuff":
-        # Freebuff reads AGENTS.md; make sure the block is there even if
-        # instructions were disabled above.
-        pass
     return report
 
 

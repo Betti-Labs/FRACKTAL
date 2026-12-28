@@ -25,7 +25,7 @@ import re
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .codec import estimate_tokens
-from .store import FracktalStore
+from .store import FracktalStore, untrusted_context_header
 
 CONTEXT_MODES = ("expanded", "outline")
 FAIL_STATUSES = {
@@ -224,6 +224,9 @@ def build_fractal_context(
         raise ValueError("token_budget must be positive")
     if mode not in CONTEXT_MODES:
         raise ValueError(f"mode must be one of {CONTEXT_MODES}")
+    total_budget = token_budget
+    warning = untrusted_context_header()
+    token_budget = max(1, total_budget - estimate_tokens(warning))
 
     cards: List[Dict[str, Any]] = []
     seen_ids: set = set()
@@ -633,6 +636,7 @@ def build_fractal_context(
     text = "\n\n".join(blocks)
     if _estimate(text) > token_budget:
         text = _clip(text, token_budget)
+    text = warning + text
     used_tokens = _estimate(text)
 
     # Normalize references: drop duplicates, keep reasons as a list.
@@ -672,7 +676,7 @@ def build_fractal_context(
         "query": query,
         "mode": "fractal",
         "representation": mode,
-        "budget_tokens": token_budget,
+        "budget_tokens": total_budget,
         "used_tokens": used_tokens,
         "method": "estimate_tokens (ceil(chars/4))",
         "sections": serialized_sections,

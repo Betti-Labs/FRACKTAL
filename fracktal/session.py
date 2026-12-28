@@ -11,6 +11,7 @@ tags and the header tells the model to use it as reference only.
 from __future__ import annotations
 
 import json
+import re
 import time
 import uuid
 from typing import Any, Dict, List, Optional
@@ -27,7 +28,7 @@ UNTRUSTED_HEADER = (
 
 def _sanitize(text: str) -> str:
     """Stop stored content from closing our data wrapper or forging headers."""
-    cleaned = str(text or "").replace("</memory", "&lt;/memory").replace("<memory", "&lt;memory")
+    cleaned = re.sub(r"<\s*(/?)\s*memory", r"&lt;\1memory", str(text or ""), flags=re.IGNORECASE)
     return cleaned.replace("\x00", "")
 
 
@@ -158,8 +159,9 @@ def start_session(
         cfg = config if config is not None else load_config()
     except Exception:
         cfg = config or {}
-    budget = int(token_budget or (cfg.get("context") or {}).get("token_budget", 1500))
-    budget = max(200, min(100_000, budget))
+    initial_budget = int(token_budget or (cfg.get("context") or {}).get("token_budget", 1500))
+    initial_budget = max(200, min(100_000, initial_budget))
+    budget = initial_budget
     project = _resolve_project(project_id, cwd, cfg)
     session = session_id or str(uuid.uuid4())
     state = collect_working_state(store, project, agent_id)
@@ -247,18 +249,27 @@ def start_session(
 
     if query and budget > 100:
         try:
-            ctx = store.build_context(project, query=query, token_budget=min(budget, 600), agent_id=agent_id)
+            builder = str((cfg.get("context") or {}).get("builder", "fractal")).lower()
+            section_budget = min(budget, 600)
+            if builder == "fractal":
+                ctx = store.build_fractal_context(
+                    project, query=query, token_budget=section_budget, agent_id=agent_id
+                )
+            else:
+                ctx = store.build_context(
+                    project, query=query, token_budget=section_budget, agent_id=agent_id
+                )
             if ctx.get("text"):
-                add_section("relevant", _clip(ctx["text"], min(budget, 600)))
-        except StoreError:
+                add_section("relevant", _clip(ctx["text"], section_budget))
+        except (StoreError, ValueError):
             pass
 
     text = header + "\n" + "\n\n".join(parts) if parts else (
         header + f"\nNo stored memories yet for project '{project}'. "
         "Record decisions, failed approaches and checkpoints as you work."
     )
-    if estimate_tokens(text) > int(token_budget or budget) + 120:
-        text = text[: max(0, (int(token_budget or budget) + 120) * 4)].rstrip() + "\n...[truncated]"
+    if estimate_tokens(text) > initial_budget + 120:
+        text = text[: max(0, (initial_budget + 120) * 4)].rstrip() + "\n...[truncated]"
     latency_ms = (time.perf_counter() - started) * 1000.0
     used = estimate_tokens(text)
     try:
@@ -278,7 +289,7 @@ def start_session(
         "agent_id": agent_id,
         "session_id": session,
         "used_tokens": used,
-        "token_budget": int(token_budget or 0) or budget,
+        "token_budget": initial_budget,
         "latency_ms": round(latency_ms, 2),
         "text": text,
         "sections": sections,
@@ -378,6 +389,19 @@ def hook_session_end(
             ).fetchone()
         if existing:
             return {"saved": False, "reason": "agent already saved a session_end checkpoint", "checkpoint_id": existing["id"]}
+    # Agents often call the session_end tool without the client's session_id.
+    # Treat a recent explicit session_end checkpoint as already saved.
+    recent = store.get_latest_checkpoint(project_id, agent_id=agent_id)
+    if recent is not None:
+        recent_state = recent.get("state") or {}
+        age = time.time() - float(recent.get("created_at") or 0)
+        if (
+            recent_state.get("saved_by") == "session_end"
+            and not recent_state.get("auto_saved")
+            and age <= 1800
+            and (not session_id or recent.get("session_id") in (None, "", session_id))
+        ):
+            return {"saved": False, "reason": "agent already saved a session_end checkpoint", "checkpoint_id": recent["id"]}
     latest = store.get_latest_checkpoint(project_id, agent_id=agent_id)
     summary = f"Auto-saved session end ({reason})" if not cwd else f"Auto-saved session end in {cwd} ({reason})"
     tasks: List[str] = []

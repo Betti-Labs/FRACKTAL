@@ -169,6 +169,48 @@ def start_compaction_job(store, project_id: str, **options: Any) -> Dict[str, An
     return get_job(store, job_id) or {"id": job_id, "status": "queued", "pid": proc.pid}
 
 
+def maybe_auto_compact(store, project_id: str, config: Optional[Dict[str, Any]] = None,
+                       min_records: int = 100, cooldown_seconds: int = 6 * 3600) -> Dict[str, Any]:
+    """Start one background compaction when compression.auto_compact is enabled.
+
+    Called from session hooks. Never blocks the agent: the job only runs when a
+    project has at least ``min_records`` active records, no job is active for
+    the project, and no job was started recently.
+    """
+    if config is None:
+        from .config import load_config
+
+        config = load_config()
+    compression = config.get("compression") or {}
+    if not compression.get("auto_compact"):
+        return {"scheduled": False, "reason": "auto_compact disabled"}
+    with store._read() as conn:
+        count = conn.execute(
+            "SELECT COUNT(*) FROM events WHERE project_id = ? AND status = 'active'",
+            (project_id,),
+        ).fetchone()[0]
+    if count < min_records:
+        return {"scheduled": False, "reason": f"project has {count} active records (< {min_records})"}
+    recover_jobs(store)
+    now = time.time()
+    for job in list_jobs(store, limit=50):
+        if job["project_id"] != project_id:
+            continue
+        if job["status"] in {"queued", "running", "cancel_requested"}:
+            return {"scheduled": False, "reason": "job already active", "job_id": job["id"]}
+        if now - float(job["created_at"] or 0) < cooldown_seconds and job["status"] in {"completed", "failed", "cancelled", "interrupted"}:
+            return {"scheduled": False, "reason": "recent job cooldown", "job_id": job["id"]}
+    job = start_compaction_job(
+        store,
+        project_id,
+        level=int(compression.get("level", 3)),
+        use_repair=bool(compression.get("use_repair", True)),
+        use_templates=bool(compression.get("use_templates", True)),
+        adaptive=bool(compression.get("adaptive", True)),
+    )
+    return {"scheduled": True, "job_id": job.get("id"), "job": job}
+
+
 def cancel_job(store, job_id: str) -> Dict[str, Any]:
     job = get_job(store, job_id)
     if job is None:

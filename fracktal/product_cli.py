@@ -116,14 +116,11 @@ def cmd_onboard_project(args: argparse.Namespace) -> int:
     patterns = tuple(p.strip() for p in args.patterns.split(",") if p.strip()) if args.patterns else (
         "*.md", "*.markdown", "*.txt", "*.rst"
     )
-    if args.max_files:
-        result = __import__("fracktal.importer", fromlist=["import_project_documents"]).import_project_documents(
-            store, project_id, root, patterns=patterns, dry_run=args.dry_run, max_files=args.max_files
-        )
-    else:
-        from .importer import import_project_documents
+    from .importer import import_project_documents
 
-        result = import_project_documents(store, project_id, root, patterns=patterns, dry_run=args.dry_run)
+    result = import_project_documents(
+        store, project_id, root, patterns=patterns, dry_run=args.dry_run, max_files=args.max_files
+    )
     _dump(result)
     return 0
 

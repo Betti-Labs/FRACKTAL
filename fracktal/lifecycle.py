@@ -357,7 +357,8 @@ def find_stale(store, project_id: Optional[str] = None, policy: Optional[Dict[st
                     "reason": "Question is still open and older than the configured threshold.",
                 }
             )
-        if (tags & {"noise", "ci", "log", "logs"}) and last < noise_deadline:
+        protected = row["memory_type"] in set(pol.get("protect_types") or [])
+        if (tags & {"noise", "ci", "log", "logs"}) and last < noise_deadline and not protected:
             findings.append(
                 {
                     "kind": "old_noise",
@@ -368,7 +369,7 @@ def find_stale(store, project_id: Optional[str] = None, policy: Optional[Dict[st
                     "reason": "Noise-tagged record older than the archive threshold.",
                 }
             )
-        elif row["importance"] < min_keep and last < low_deadline and row["memory_type"] not in set(pol.get("protect_types") or []):
+        elif row["importance"] < min_keep and last < low_deadline and not protected:
             findings.append(
                 {
                     "kind": "low_importance_old",
@@ -637,9 +638,12 @@ def export_memories(store, project_id: Optional[str] = None, include_private: bo
         params.append(project_id)
     if not include_private:
         clauses.append("scope = 'shared'")
-    vis_sql, vis_params = store._visibility_sql(agent_id, include_private)
-    clauses.append(vis_sql)
-    params.extend(vis_params)
+    elif agent_id:
+        # Agent-scoped export: shared records plus this agent's private ones.
+        vis_sql, vis_params = store._visibility_sql(agent_id, True)
+        clauses.append(vis_sql)
+        params.extend(vis_params)
+    # Without agent_id, an explicit export includes private records too (owner export).
     where = " AND ".join(clauses)
     records: List[Dict[str, Any]] = []
     with store._read() as conn:

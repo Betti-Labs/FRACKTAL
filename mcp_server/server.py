@@ -131,9 +131,19 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
             return _dumps({"error": str(exc)})
         return _dumps({"id": memory_id})
 
+    def _deny_memory(memory_id: str, action: str) -> Optional[str]:
+        """Resolve the record's project and check permissions."""
+        project = active_store.get_memory_project(memory_id)
+        if project is None:
+            return None  # tool reports "not found" without leaking anything
+        return _permission_check(project, action)
+
     @server.tool()
     def retrieve_memory(memory_id: str, agent_id: Optional[str] = None) -> str:
         """Retrieve a memory by ID. Fails if the content hash does not match."""
+        denied = _deny_memory(memory_id, "read")
+        if denied:
+            return denied
         try:
             result = active_store.retrieve_memory(memory_id, agent_id=agent_id)
         except IntegrityError as exc:
@@ -160,6 +170,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         An empty query returns the most recent scoped records. Use filters to
         keep projects and agents isolated.
         """
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
         results = active_store.search_memories(
             query=query,
             limit=limit,
@@ -202,6 +215,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         exclude_tags: Optional[List[str]] = None,
     ) -> str:
         """List the most recent memories for a session or project."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
         results = active_store.list_recent_memories(
             session_id=session_id,
             project_id=project_id,
@@ -214,11 +230,17 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
     @server.tool()
     def get_memory_stats() -> str:
         """Get storage statistics: counts, compression ratio, database path."""
+        denied = _permission_check(None, "read")
+        if denied:
+            return denied
         return _dumps(active_store.get_stats())
 
     @server.tool()
     def optimize_corpus() -> str:
         """Update query-planner statistics and report storage statistics."""
+        denied = _permission_check(None, "write")
+        if denied:
+            return denied
         return _dumps(active_store.optimize_corpus())
 
     # ------------------------------------------------------------------
@@ -237,6 +259,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         agent_id: Optional[str] = None,
     ) -> str:
         """Persist a tool execution (input, output, status) as an event."""
+        denied = _permission_check(project_id, "write")
+        if denied:
+            return denied
         memory_id = active_store.record_tool_run(
             project_id=project_id,
             tool_name=tool_name,
@@ -259,6 +284,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         agent_id: Optional[str] = None,
     ) -> str:
         """Store a file diff or snapshot for a project."""
+        denied = _permission_check(project_id, "write")
+        if denied:
+            return denied
         memory_id = active_store.record_file_change(
             project_id=project_id,
             file_path=file_path,
@@ -280,6 +308,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         agent_id: Optional[str] = None,
     ) -> str:
         """Store the outcome of a test run."""
+        denied = _permission_check(project_id, "write")
+        if denied:
+            return denied
         memory_id = active_store.record_test_result(
             project_id=project_id,
             test_name=test_name,
@@ -300,6 +331,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         agent_id: Optional[str] = None,
     ) -> str:
         """List structured events, newest first, with optional filters."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
         events = active_store.list_events(
             project_id=project_id,
             event_type=event_type,
@@ -325,6 +359,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         supersedes: Optional[str] = None,
     ) -> str:
         """Record a project decision. Use supersedes to replace an old decision."""
+        denied = _permission_check(project_id, "write")
+        if denied:
+            return denied
         try:
             decision_id = active_store.record_decision(
                 project_id=project_id,
@@ -347,6 +384,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         superseded_by: Optional[str] = None,
     ) -> str:
         """Change a decision status: open, accepted, rejected or superseded."""
+        denied = _permission_check(active_store.get_decision_project(decision_id), "write")
+        if denied:
+            return denied
         try:
             decision = active_store.update_decision_status(
                 decision_id=decision_id, status=status, superseded_by=superseded_by
@@ -363,6 +403,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         limit: int = 50,
     ) -> str:
         """List decisions for a project, newest first."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
         return _dumps(
             active_store.list_decisions(
                 project_id=project_id,
@@ -392,6 +435,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
 
         state can hold open_tasks, next_steps, files, active_decisions, etc.
         """
+        denied = _permission_check(project_id, "write")
+        if denied:
+            return denied
         checkpoint_id = active_store.create_checkpoint(
             project_id=project_id,
             content=content,
@@ -412,6 +458,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         agent_id: Optional[str] = None,
     ) -> str:
         """Return the latest checkpoint for a project, or an error object."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
         checkpoint = active_store.get_latest_checkpoint(
             project_id, session_id=session_id, agent_id=agent_id
         )
@@ -422,6 +471,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
     @server.tool()
     def list_checkpoints(project_id: str, limit: int = 20) -> str:
         """List checkpoints for a project, newest first, with parent links."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
         checkpoints = active_store.list_checkpoints(project_id, limit=limit)
         return _dumps(
             [
@@ -445,6 +497,10 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         agent_id: Optional[str] = None,
     ) -> str:
         """Restore an earlier checkpoint and log the restore in the history."""
+        target = project_id or active_store.get_checkpoint_project(checkpoint_id)
+        denied = _permission_check(target, "write")
+        if denied:
+            return denied
         try:
             result = active_store.restore_checkpoint(
                 checkpoint_id,
@@ -464,6 +520,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         summary: Optional[str] = None,
     ) -> str:
         """Revert the working set by creating a new checkpoint from an old one."""
+        denied = _permission_check(active_store.get_checkpoint_project(checkpoint_id), "write")
+        if denied:
+            return denied
         try:
             result = active_store.rollback_to_checkpoint(
                 checkpoint_id,
@@ -483,6 +542,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         agent_id: Optional[str] = None,
     ) -> str:
         """Return the latest checkpoint, open decisions and recent grouped events."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
         data = active_store.restore_working_set(
             project_id=project_id,
             recent_limit=recent_limit,
@@ -505,6 +567,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         Use this instead of restore_working_set when the history is large or
         the question is specific. token_budget is an estimate (~4 chars/token).
         """
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
         try:
             context = active_store.build_context(
                 project_id=project_id,
@@ -535,6 +600,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         Items that do not fit stay in 'references' and can be expanded
         exactly with expand_evidence(ids).
         """
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
         try:
             context = active_store.build_fractal_context(
                 project_id=project_id,
@@ -557,6 +625,11 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         token_budget: Optional[int] = None,
     ) -> str:
         """Expand context reference ids into exact, full, model-readable evidence."""
+        if project_id is None and ids:
+            project_id = active_store.get_memory_project(ids[0])
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
         return _dumps(
             active_store.expand_evidence(
                 ids, agent_id=agent_id, project_id=project_id, token_budget=token_budget
@@ -576,6 +649,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         import reads .aiwg/ artifacts incrementally; status reports changes;
         export writes .aiwg/fracktal/working-set.md for AIWG workflows.
         """
+        denied = _permission_check(project_id, "read" if action == "status" else "write")
+        if denied:
+            return denied
         from fracktal import aiwg as aiwg_mod
 
         directory = aiwg_dir or aiwg_mod.discover_aiwg(Path.cwd())
@@ -610,6 +686,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         Uses content-defined chunks, recursive grammar rules and shared
         templates. Skips compaction when the archive would not be smaller.
         """
+        denied = _permission_check(project_id, "write")
+        if denied:
+            return denied
         return _dumps(
             active_store.compact_project(
                 project_id,
@@ -623,6 +702,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
     @server.tool()
     def verify_store(repair: bool = False) -> str:
         """Check SHA-256 integrity of every stored record. Optionally repair indexes."""
+        denied = _permission_check(None, "write" if repair else "read")
+        if denied:
+            return denied
         return _dumps(active_store.verify_integrity(repair=repair))
 
     # ------------------------------------------------------------------
@@ -642,6 +724,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         decisions, constraints, failed approaches, unresolved questions and
         recent changes. Call this at the start of every session.
         """
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
         try:
             pack = active_store.session_start(
                 project_id=project_id, agent_id=agent_id, session_id=session_id,
@@ -687,7 +772,7 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         agent_id: Optional[str] = None,
     ) -> str:
         """Edit a memory. The content hash and search index are refreshed."""
-        denied = _permission_check(None, "write")
+        denied = _deny_memory(memory_id, "write")
         if denied:
             return denied
         try:
@@ -702,7 +787,7 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
     @server.tool()
     def archive_memory(memory_id: str, archived: bool = True, agent_id: Optional[str] = None) -> str:
         """Archive or restore one memory. Archiving is reversible and never deletes."""
-        denied = _permission_check(None, "write")
+        denied = _deny_memory(memory_id, "write")
         if denied:
             return denied
         try:
@@ -714,7 +799,7 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
     @server.tool()
     def delete_memory(memory_id: str, confirm: bool = True, agent_id: Optional[str] = None) -> str:
         """Permanently delete one memory. Requires agent_permissions.allow_delete=true."""
-        denied = _permission_check(None, "delete")
+        denied = _deny_memory(memory_id, "delete")
         if denied:
             return denied
         try:
@@ -726,11 +811,17 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
     @server.tool()
     def memory_health(project_id: Optional[str] = None) -> str:
         """Memory health: duplicates, contradiction candidates, stale items, counts."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
         return _dumps(active_store.memory_health(project_id=project_id))
 
     @server.tool()
     def find_duplicates(project_id: Optional[str] = None, near_threshold: float = 0.9) -> str:
         """Find exact and near-duplicate active memories. Report only."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
         return _dumps(active_store.find_duplicates(project_id=project_id, near_threshold=near_threshold))
 
     @server.tool()
@@ -742,6 +833,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
 
         Normal writes continue while it runs. Poll with compaction_status.
         """
+        denied = _permission_check(project_id, "write")
+        if denied:
+            return denied
         options: Dict[str, Any] = {}
         if level is not None:
             options["level"] = int(level)
@@ -753,6 +847,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
     @server.tool()
     def compaction_status(job_id: Optional[str] = None) -> str:
         """Get one background job or list recent jobs."""
+        denied = _permission_check(active_store.get_job_project(job_id) if job_id else None, "read")
+        if denied:
+            return denied
         if job_id:
             return _dumps(active_store.get_job(job_id) or {"error": "job not found"})
         return _dumps(active_store.list_jobs())
@@ -760,6 +857,9 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
     @server.tool()
     def cancel_compaction(job_id: str) -> str:
         """Cancel a queued or running background compaction job."""
+        denied = _permission_check(active_store.get_job_project(job_id), "write")
+        if denied:
+            return denied
         try:
             return _dumps(active_store.cancel_job(job_id))
         except Exception as exc:

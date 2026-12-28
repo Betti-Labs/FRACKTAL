@@ -126,6 +126,12 @@ def main(argv: Optional[list] = None) -> int:
                 reason=str(reason),
                 cwd=cwd,
             )
+            try:
+                from .background import maybe_auto_compact
+
+                result["auto_compaction"] = maybe_auto_compact(store, project_id, cfg)
+            except Exception:
+                pass
             if args.strict:
                 print(json.dumps(result))
             return 0

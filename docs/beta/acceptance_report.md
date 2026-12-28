@@ -11,8 +11,16 @@ GitHub Actions on `ubuntu-latest` and `windows-latest` (Python 3.11 and 3.12).
   "Run tests", "CLI init and doctor smoke test", "Agent evaluation dry run",
   "Product smoke (setup, hooks, onboarding import, MCP handshake)" and
   "Validation harness smoke (Windows + Linux)".
-- Local test suite: **124 passed, 1 skipped** (`pytest -q`, ~112 s; the skip is
-  the original optional plotly notebook test). Previous 81 tests still pass.
+- Local test suite: **135 passed, 1 skipped** (`pytest -q`; the skip is the
+  original optional plotly notebook test). Previous 81 tests still pass.
+- Post-audit hardening (independent review pass): concurrent compaction is now
+  compare-and-swap safe, integrity checks report missing archive records
+  instead of crashing, session packs are no longer truncated under the default
+  budget, schema version 3 forces a pre-upgrade backup for every Phase 6–12
+  database, session-end hook deduplicates explicit saves, retention honors
+  protected types, backup pruning ignores unrelated files, owner exports
+  include private records, and MCP permission checks cover all read/write
+  tools. 12 regression tests in `tests/test_phase13_hardening.py`.
 
 ## Acceptance criteria vs measured outcome
 
@@ -60,19 +68,38 @@ GitHub Actions on `ubuntu-latest` and `windows-latest` (Python 3.11 and 3.12).
   malformed-header/limit/bomb tests (previous 7 security regression tests).
 - Project isolation and private-memory isolation tests.
 - Agent permissions: `allowed_projects`, `read_only`, `allow_delete` enforced
-  in MCP server and desktop delete path (tested).
-- Prompt-injection defence: session pack and fractal context label stored
-  content as untrusted data; `<memory>` wrapper breakout is escaped (tested).
+  across MCP read/write/delete tools (record-addressed tools resolve the
+  project from the target record). A restricted `allowed_projects` list also
+  requires an explicit `project_id` on list/search/status tools. Desktop is the
+  local owner surface: every request is authenticated against the per-run token,
+  while agent permissions gate agent access and the desktop delete path.
+- Prompt-injection defence: session packs wrap all stored content in
+  `<memory>` tags with an untrusted-data header and escape `<memory>` /
+  `</memory>` case-insensitively; both context builders (`build_context`,
+  `build_fractal_context`) prepend an `[UNTRUSTED DATA]` instruction and count
+  it inside the token budget (tested).
 - Desktop: loopback bind only, per-run random token, HttpOnly SameSite cookie,
   `X-Fracktal-Token` CSRF header for state changes, Host/Origin checks, CSP
   `default-src 'self'`, 8 MB body cap, all dynamic UI content via `textContent`.
 - Backup/restore validated before replacing; uninstall removes only Fracktal
-  entries; upgrades back up first.
+  entries; upgrades back up first (schema version 3, so every pre-Phase-13
+  database with version 2 is backed up before migration). Backup pruning only
+  touches Fracktal-generated backup files.
+- Background compaction: two overlapping compactions cannot overwrite each
+  other (archive compare-and-swap); an overlapping run returns
+  `compacted: false` with a retry reason.
+- Automatic compaction: when `compression.auto_compact` is enabled, session-end
+  hooks start one background job for projects with at least 100 active records
+  (6-hour cooldown, never blocks the hook).
 - No mandatory telemetry, cloud account or external data transfer.
 
 ## Not measured / open items
 
 - Real LLM task success and end-to-end token reduction (no model available).
+- Cross-project shared knowledge is not implemented; project isolation is the
+  default and memory types cover tasks/decisions/failures, but there is no
+  separate global shared-memory store.
+- AIWG lifecycle/handoff flows were not exercised end to end.
 - Windows physical desktop: dashboard rendering, `install.ps1`, and real agent
   apps (Claude Code, Codex, Cursor, Freebuff) end-to-end.
 - Standalone executable not built here (missing shared `libpython` in build
