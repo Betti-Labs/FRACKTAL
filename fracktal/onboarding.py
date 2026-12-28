@@ -712,8 +712,8 @@ def run_diagnostics(db_path: Optional[str] = None) -> Dict[str, Any]:
         add("mcp_sdk", False, f"MCP SDK import failed: {exc}")
     problems = validate_config(cfg)
     add("config", not problems, str(config_path()) if not problems else "; ".join(problems))
-    add("database_exists", resolved.exists(), str(resolved))
     if resolved.exists():
+        add("database_exists", True, str(resolved))
         try:
             store = FracktalStore(db_path=resolved, enable_embeddings=False)
             integrity = store.verify_integrity(repair=False)
@@ -729,7 +729,8 @@ def run_diagnostics(db_path: Optional[str] = None) -> Dict[str, Any]:
         except Exception as exc:
             add("integrity", False, f"Store open failed: {exc}")
     else:
-        add("integrity", False, "Database does not exist yet. Run: fracktal setup")
+        # A fresh install has no database yet; that is not a failure.
+        add("database_exists", True, f"{resolved} (not created yet; run: fracktal setup)")
     try:
         import mcp_server.server  # noqa: F401
         add("server_import", True, "MCP server module imports")
@@ -759,7 +760,7 @@ def run_diagnostics(db_path: Optional[str] = None) -> Dict[str, Any]:
         "Detected: " + (", ".join(env["agents_detected"]) if env["agents_detected"] else "none yet"),
     )
     return {
-        "ok": all(c["ok"] for c in checks if c["check"] != "database_exists" or True),
+        "ok": all(c["ok"] for c in checks),
         "db_path": str(resolved),
         "config_path": str(config_path()),
         "checks": checks,

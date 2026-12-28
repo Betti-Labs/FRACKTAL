@@ -3,6 +3,24 @@
 Supported: Linux x64 with Python 3.11 or 3.12. Everything below also works on
 macOS in principle, but macOS was not tested.
 
+## Linux installation package (no Git needed)
+
+`dist/fracktal-0.1.0-beta.1-linux-x86_64.tar.gz` contains the wheel, an
+`install.sh`, the license/NOTICE and the key beta docs. It is pure Python, so
+it runs on x64 and arm64 Linux with Python 3.11/3.12.
+
+```bash
+sha256sum fracktal-0.1.0-beta.1-linux-x86_64.tar.gz   # compare with SHA256SUMS.txt
+tar -xzf fracktal-0.1.0-beta.1-linux-x86_64.tar.gz
+cd fracktal-0.1.0-beta.1-linux-x86_64
+./install.sh ~/src/my-project claude_code
+```
+
+`install.sh` creates `~/.fracktal/venv`, installs the wheel with `zstandard`
+and `brotli`, onboards the project, tests the MCP connection and runs the
+onboarding wizard non-interactively. Remove `~/.fracktal/venv` to uninstall;
+memory in `~/.fracktal` is kept.
+
 ## One-command install (source checkout)
 
 ```bash

@@ -12,7 +12,24 @@ Each project gets its own project id and its own default project scope, so
 memory never leaks between projects. Shared storage is one SQLite database
 unless you choose one database per project with `FRACKTAL_DB` or `--db`.
 
-## Onboard one existing project
+## Onboarding wizard (recommended)
+
+On Windows, run **Fracktal - Agent setup wizard** from the Start menu (or
+`fracktal onboard`). Other platforms: `python -m fracktal.cli onboard`.
+
+The wizard runs seven steps: install, select project, select agent, import
+project knowledge (dry-run first), connect agent, verify connection, begin
+work. Use `--yes` for a non-interactive run:
+
+```bash
+# Fracktal itself first
+python -m fracktal.cli onboard --project-dir . --project-id fracktal-mcp --agent freebuff --yes
+
+# Then each project explicitly (nothing is changed without this command)
+python -m fracktal.cli onboard --project-dir ~/src/LARI --project-id lari --agent claude_code --yes
+```
+
+## Onboard one existing project (manual steps)
 
 Run these commands from the Fracktal checkout (replace paths and ids):
 
