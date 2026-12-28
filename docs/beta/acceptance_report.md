@@ -20,7 +20,7 @@ GitHub Actions on `ubuntu-latest` and `windows-latest` (Python 3.11 and 3.12).
   database, session-end hook deduplicates explicit saves, retention honors
   protected types, backup pruning ignores unrelated files, owner exports
   include private records, and MCP permission checks cover all read/write
-  tools. 12 regression tests in `tests/test_phase13_hardening.py`.
+  tools. 11 regression tests in `tests/test_phase13_hardening.py`.
 
 ## Acceptance criteria vs measured outcome
 
