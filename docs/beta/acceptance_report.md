@@ -4,13 +4,16 @@ Measured on the cloud build environment (Linux x64, Python 3.12.3) and by
 GitHub Actions on `ubuntu-latest` and `windows-latest` (Python 3.11 and 3.12).
 
 - Code commits covered: `9ca2dd6` (product core), `b0081b5` (CI smoke +
-  packaging spec).
-- CI run: https://github.com/Betti-Labs/FRACKTAL/actions/runs/52335785617
-  — **all 4 jobs passed** (ubuntu 3.11, ubuntu 3.12, windows 3.11, windows 3.12).
-  Confirmed via the GitHub Actions API: every step succeeded, including
-  "Run tests", "CLI init and doctor smoke test", "Agent evaluation dry run",
-  "Product smoke (setup, hooks, onboarding import, MCP handshake)" and
-  "Validation harness smoke (Windows + Linux)".
+  packaging spec), `9562786` (beta docs and release artifacts), `97c544c`
+  (post-audit hardening), `7296d49` (tested HEAD; CI annotations added).
+- CI run: https://github.com/Betti-Labs/FRACKTAL/actions/runs/52343183813
+  on `7296d49` — **all 4 jobs passed** (ubuntu 3.11, ubuntu 3.12, windows 3.11,
+  windows 3.12). Every step succeeded, including "Run tests", "CLI init and
+  doctor smoke test", "Agent evaluation dry run", "Product smoke (setup, hooks,
+  onboarding import, MCP handshake)" and "Validation harness smoke (Windows +
+  Linux)". Run 52340649454 on `97c544c` had 2 of 4 jobs fail on flaky test runs;
+  the same test suite then passed repeatedly on Python 3.11 and 3.12 locally
+  (135 passed, 1 skipped) and all 4 jobs passed on `7296d49`.
 - Local test suite: **135 passed, 1 skipped** (`pytest -q`; the skip is the
   original optional plotly notebook test). Previous 81 tests still pass.
 - Post-audit hardening (independent review pass): concurrent compaction is now
