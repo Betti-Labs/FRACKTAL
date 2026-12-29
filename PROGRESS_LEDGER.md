@@ -249,6 +249,26 @@ Branch `freebuff/fracktal-mcp-production-revival-plan`; `main` untouched. Packag
 | CI for Phase 17 | passed | Run `52536394592` on `d50a041`: ubuntu 3.11/3.12 and windows 3.11/3.12 each 203 passed, 1 skipped; Windows standalone job success (exe smoke, Inno Setup installer, silent install `[0.1.0b3]`, diagnostics 0, uninstaller 0, portable ZIP, SHA-256) |
 | Push to main | not done | Beta branch only; gates remain open |
 
+## Phase 18 — Development Convergence Engine
+
+Branch `freebuff/fracktal-mcp-production-revival-plan`; `main` untouched. Package `0.1.0b3`. Phase 17 head: `99a1a94`; feature commit `663343f`.
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| AIWG integration | done, reversible | `fracktal integrate aiwg` (dry-run/export/status/disable); discovery handles Windows `aiwg.cmd` + npm-global; writes only `.aiwg/fracktal/`; real AIWG 2026.11.0 `aiwg init` onboarding + import + working set + config unchanged + clean removal in `docs/beta/phase18_results.json` |
+| Schema v7 and convergence engine | done | `fracktal/convergence.py`, `project_missions`, `capabilities`, append-only `evidence`, `project_snapshots`, `snapshot_history`, `failed_approaches`, `loop_interventions`; states, mission, scope, completion; `fracktal convergence` CLI (17 actions), 8 MCP tools |
+| Evidence invalidation + incremental plan | done, measured | File/dependency/config/environment/removed-file/explicit invalidation + conservative revalidation for missing inputs and unknown files; fixture 13/13 checks (accuracy 1.0); 6-test fixture, 2 files changed: 2 affected tests recommended, 4 avoided (66.7%), affected-test recall 1.0; release/security and unknown files force full campaign |
+| Failed approach and loop detection | done, advisory | `record_failed_approach`/`find_failed_approaches`; deterministic loop rules; labeled fixture precision 1.0 recall 1.0, 4 TP / 0 FP / 0 FN, 5 negative scenarios + 6 template notes 0 flags; fixed template-note false positive found during UI seeding; overrides recorded |
+| Task-aware context compiler | done, controlled comparison | Mission/constraints/verified work/failed approaches/changes/unresolved/loop warnings/next action + provenance; fixture 181 estimated tokens, 74.8 ms median, 5/5 critical items vs standard 581 tokens/14.4 ms/0 and fractal 149/27.3/0 (fixture-specific; slower than existing builders) |
+| Context efficiency metrics | partial | No estimated savings displayed as measured; token fields unavailable without telemetry; real-agent task completion/tokens/time not run (no supported agent CLI/model key) |
+| Desktop Convergence Center | done, reviewed | Existing app extended with 7 tabs and `/api/convergence` + `/api/convergence/override`; 25 screenshots in `docs/screenshots/phase18/`, 0 console/page errors; Mission Control and Loop Inspector visually reviewed |
+| Security/correctness | internal review, done | `docs/beta/security_phase18.md`; evidence cannot be self-declared; conservative invalidation; AIWG config untouched; human overrides/scope authority; project isolation; no external calls |
+| Self-use | partial | Real development-session usage record in `docs/beta/phase18_self_use.json`; engine used on its own development; Freebuff was not connected to a running MCP server here because local Python lacks `mcp` |
+| Physical KAMRUI / CyberGeek qualification | not done | KAMRUI unreachable; no physical result JSON; not claimed |
+| Tests | done | `tests/test_phase18_convergence.py`: 14 passed locally; CI run `52598586518` on `663343f`: all 5 jobs success, Ubuntu/Windows 3.11/3.12 each 217 passed, 1 skipped; Windows standalone smoke/install/uninstall/checksums success |
+| Report and results | done | `docs/beta/phase18_acceptance_report.md`, `docs/beta/phase18_results.json`, `docs/beta/security_phase18.md`, `docs/aiwg_integration.md`, known limitations updated |
+| Push to main / Phase 19 | not done / not proposed | Gates: real-agent experiments and physical qualification remain; no unnecessary next phase proposed |
+
 ---
 
 *Fracktal is a Larity Labs product. Infinite projects. Finite context.*
