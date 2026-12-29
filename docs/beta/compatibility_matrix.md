@@ -1,11 +1,11 @@
-# Compatibility Matrix — Fracktal 0.1.0-beta.1
+# Compatibility Matrix — Fracktal 0.1.0-beta.2
 
 ## Platforms and install types
 
 | Platform | Install type | Status | Notes |
 | --- | --- | --- | --- |
 | Windows 10/11 x64 | Standalone executable (portable zip) | Built and smoke-tested in Windows CI | No Python required. Unsigned: SmartScreen warning expected. |
-| Windows 10/11 x64 | Inno Setup installer (`Fracktal-Setup-0.1.0-beta.1.exe`) | Built and silent install/uninstall tested in Windows CI | Per-user install, Start menu shortcuts, optional PATH entry. Keep memory data across upgrades and uninstall. |
+| Windows 10/11 x64 | Inno Setup installer (`Fracktal-Setup-0.1.0-beta.2.exe`) | Built and silent install/uninstall tested in Windows CI | Per-user install, Start menu shortcuts, optional PATH entry. Keep memory data across upgrades and uninstall. |
 | Windows 10/11 x64 | Python 3.11/3.12 wheel or source | Full test suite + smoke in Windows CI | Needs Python installed. |
 | Linux x64 | Python 3.11/3.12 wheel, source, `scripts/install.sh` | Full test suite + smoke locally and in Ubuntu CI | No Linux standalone binary in the beta. |
 | Linux x64 | Portable Linux package (bundle zip / wheel + install script) | Available: `dist/` artifacts inside beta bundle | Requires Python 3.11/3.12. |

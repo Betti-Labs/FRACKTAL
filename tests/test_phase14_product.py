@@ -103,7 +103,7 @@ def test_product_cli_imports_without_pandas_or_numpy():
         env={**__import__("os").environ, "PYTHONPATH": str(ROOT)}, timeout=60,
     )
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.strip() == "0.1.0b1"
+    assert proc.stdout.strip() == "0.1.0b2"
 
 
 def test_cli_onboard_non_interactive(tmp_path, monkeypatch):

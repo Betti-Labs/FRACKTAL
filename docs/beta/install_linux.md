@@ -5,14 +5,14 @@ macOS in principle, but macOS was not tested.
 
 ## Linux installation package (no Git needed)
 
-`dist/fracktal-0.1.0-beta.1-linux-x86_64.tar.gz` contains the wheel, an
+`dist/fracktal-0.1.0-beta.2-linux-x86_64.tar.gz` contains the wheel, an
 `install.sh`, the license/NOTICE and the key beta docs. It is pure Python, so
 it runs on x64 and arm64 Linux with Python 3.11/3.12.
 
 ```bash
-sha256sum fracktal-0.1.0-beta.1-linux-x86_64.tar.gz   # compare with SHA256SUMS.txt
-tar -xzf fracktal-0.1.0-beta.1-linux-x86_64.tar.gz
-cd fracktal-0.1.0-beta.1-linux-x86_64
+sha256sum fracktal-0.1.0-beta.2-linux-x86_64.tar.gz   # compare with SHA256SUMS.txt
+tar -xzf fracktal-0.1.0-beta.2-linux-x86_64.tar.gz
+cd fracktal-0.1.0-beta.2-linux-x86_64
 ./install.sh ~/src/my-project claude_code
 ```
 
@@ -37,11 +37,11 @@ test. Set `PYTHON=python3.12`, `VENV_DIR`, or `FRACKTAL_DB` to override.
 ## Wheel install
 
 ```bash
-sha256sum fracktal_mcp-0.1.0b1-py3-none-any.whl   # compare with SHA256SUMS.txt
+sha256sum fracktal_mcp-0.1.0b2-py3-none-any.whl   # compare with SHA256SUMS.txt
 python3 -m venv ~/.fracktal/venv
 PY=~/.fracktal/venv/bin/python
 $PY -m pip install --upgrade pip
-$PY -m pip install ./fracktal_mcp-0.1.0b1-py3-none-any.whl zstandard brotli
+$PY -m pip install ./fracktal_mcp-0.1.0b2-py3-none-any.whl zstandard brotli
 $PY -m fracktal.cli setup --project-dir ~/src/my-project --project-id my-project --agent claude_code
 $PY -m fracktal.cli test-connection
 ```

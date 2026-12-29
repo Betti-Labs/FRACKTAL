@@ -1539,6 +1539,7 @@ class FracktalStore:
         agent_id: Optional[str] = None,
         include_private: bool = True,
         max_items: int = 8,
+        record_stat: bool = True,
     ) -> Dict[str, Any]:
         """Build a token-bounded context pack instead of loading full history.
 
@@ -1728,11 +1729,12 @@ class FracktalStore:
             truncated = True
         text = warning + text
         used_tokens = codec_estimate(text)
-        self.record_context_stat(
-            project_id=project_id, agent_id=agent_id, session_id=session_id,
-            builder="build_context", tokens=used_tokens,
-            latency_ms=(time.perf_counter() - _started) * 1000.0,
-        )
+        if record_stat:
+            self.record_context_stat(
+                project_id=project_id, agent_id=agent_id, session_id=session_id,
+                builder="build_context", tokens=used_tokens,
+                latency_ms=(time.perf_counter() - _started) * 1000.0,
+            )
         return {
             "project_id": project_id,
             "query": query,
@@ -1760,6 +1762,7 @@ class FracktalStore:
         include_private: bool = True,
         max_items: int = 12,
         mode: str = "expanded",
+        record_stat: bool = True,
     ) -> Dict[str, Any]:
         """Build a hierarchical, evidence-traceable context pack."""
         from .context import build_fractal_context as _build
@@ -1776,15 +1779,16 @@ class FracktalStore:
             max_items=max_items,
             mode=mode,
         )
-        try:
-            self.record_context_stat(
-                project_id=project_id, agent_id=agent_id, session_id=session_id,
-                builder=f"build_fractal_context:{mode}",
-                tokens=int(result.get("used_tokens", 0)),
-                latency_ms=(time.perf_counter() - _started) * 1000.0,
-            )
-        except Exception:
-            pass
+        if record_stat:
+            try:
+                self.record_context_stat(
+                    project_id=project_id, agent_id=agent_id, session_id=session_id,
+                    builder=f"build_fractal_context:{mode}",
+                    tokens=int(result.get("used_tokens", 0)),
+                    latency_ms=(time.perf_counter() - _started) * 1000.0,
+                )
+            except Exception:
+                pass
         return result
 
     def expand_evidence(

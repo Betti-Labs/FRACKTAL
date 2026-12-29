@@ -189,6 +189,31 @@ Branch `freebuff/f9c4d2fb99edf1fb7950a9fe`; `main` untouched.
 | Tests | done | Full suite + new regression tests; see acceptance report for the final count. |
 | Push to main / public release | **not done** | real-agent qualification, physical Windows check and code signing remain; beta branch only. |
 
+## Phase 15 — Intelligence Command Center, physical qualification, daily-driver beta
+
+Branch `freebuff/f9c4d2fb99edf1fb7950a9fe`; `main` untouched. Package `0.1.0b2`.
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| Command Center redesign | done | New offline UI (`index.html`, `style.css`, `core.js`, `views-intel.js`, `views-ops.js`, `app.js`); black/charcoal + cool blue, recursive motif, responsive, reduced motion; all 14 views inspected in headless Chromium at 1440×980 and 430×900 with 0 console/page errors. |
+| Memory Atlas | done | `fracktal/intelligence.py`; only stored records and explicit relationships; filters/search/zoom/pan/inspector/evidence links; bounded node budget (441 nodes, truncated at 1k/10k/100k). Fixed label collisions and removed nonexistent project node. |
+| Context Inspector | done | Budget/mode/agent controls, selected items with reasons/relevance/evidence, excluded/deferred, overflow warning, duplicate elimination, latency, fractal vs conventional comparison; estimates explicitly separated from measured agent token savings; previews record no stats. |
+| Fractal Explorer | done | Real FRK3 header, structure counts, templates, chunks, archive health, per-record reconstruction with SHA-256 verification; fixed inline verification comparing offset instead of digest. |
+| Project Intelligence Briefing | done | Deterministic, no LLM; 11 evidence-linked sections; facts vs inferred next actions; missing evidence and stale review candidates; Markdown export. |
+| Session Replay + Memory Time Machine | done | Reported activity only; checkpoint preview/compare/restore/rollback; backup before restore/rollback; append-only history; fixed preview to use latest overall checkpoint and exclude its own content event. |
+| Agent Command Center | done | Configured vs verified vs active status, assigned projects, session activity, recent operations, checkpoints, context requests, private/shared counts, errors, diagnostics, backup-preserving one-click configuration; real MCP stdio handshake verified (35 tools). |
+| Cross-machine continuity | done (simulated two-node demo) | `fracktal/transfer.py` + `fracktal transfer` CLI + Continuity view; PBKDF2/HMAC-SHA256 encrypt-then-MAC or manifest-only; versioned records; duplicate/fast-forward/conflict (`skip`/`keep-both`/`fail`); 9/9 demo steps passed in `docs/beta/cross_machine_demo.json`; physical machines blocked and not claimed. |
+| Physical CyberGeek / KAMRUI qualification | **blocked** | No SSH keys/hosts/env in VM. Executable `scripts/qualify_cybergeek.ps1` and `scripts/qualify_kamrui.sh`; blocker and required results in `docs/beta/physical_qualification.md`. CI is not physical evidence. |
+| Real-agent qualification | **blocked** | No Freebuff/Codex/Claude Code/Cursor/Ollama/model keys in VM. 24-scenario suite (11 held-out) ready; no task success or measured token savings claimed. |
+| Daily-driver integration | done | `scripts/demo_daily_driver.py` → `docs/beta/daily_driver_demo.json`: actual Phase 15 decisions/progress/failures/benchmarks/tests/checkpoint recorded; fresh separate process recovered them (`recovery_ok: true`). Onboarding notes in `docs/beta/onboarding_other_projects.md`; other projects untouched. |
+| Performance and scalability | done (optimized) | 1k/10k/100k benchmark in `docs/beta/performance_scalability.json`; 100k search median 61.6 ms / p95 92.2 ms, session restore 104.8 ms, Atlas 15.5 ms bounded; `memory_health` bottleneck fixed (about 17 s → 0.51 s at 1k) via token-set Jaccard; full-history export memory caveat documented. |
+| Repository migration | **blocked** | 2026-12-29 API check: `laritylabs/FRACKTAL` 404 (no duplicate), `Betti-Labs/FRACKTAL` 200, no admin auth. Steps in `docs/beta/repository_transfer.md`; URLs unchanged. |
+| Demo recording | not produced | No screen recorder in VM; actual screenshots provided; limitation stated. |
+| Beta.2 packages | done (local) | `dist/`: wheel, sdist, docs bundle, Linux package, `release_manifest.json`, `SHA256SUMS.txt` verified; Windows exe/installer/portable zip from CI `windows-standalone`. |
+| Tests | done | **155 passed, 1 skipped**; 10 new Phase 15 tests in `tests/test_phase15_intelligence.py`; desktop assets syntax-checked. |
+| Final report | done | Highlights-first `docs/beta/phase15_acceptance_report.md` with actual screenshots, results, blockers. |
+| Push to main / public release | **not done** | Physical hardware and real-agent qualification remain; beta branch only. |
+
 ---
 
 *Fracktal is a Larity Labs product. Infinite projects. Finite context.*

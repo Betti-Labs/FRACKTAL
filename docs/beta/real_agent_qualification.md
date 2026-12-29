@@ -1,9 +1,22 @@
 # Real-Agent Qualification
 
-**Status: not run in this build environment.** No supported agent application
-(Freebuff, Claude Code, Codex, Cursor) and no language model (Ollama or
-OpenAI-compatible endpoint) were installed in the Linux cloud VM. Dry-run output
-is not agent performance and is never reported as such.
+**Status (Phase 15, 2026-12-29): STILL NOT RUN — blocked.** Checked in the Linux
+qualification VM: `which codex claude cursor freebuff ollama` returned nothing,
+and no provider API-key environment variables are present. No supported agent
+application (Freebuff, Claude Code, Codex, Cursor) and no language model
+(Ollama or OpenAI-compatible endpoint) are available here. The 24-scenario suite
+(13 calibration, 11 held-out) is unchanged and ready; actual task success,
+tool calls and input/output token telemetry are unknown. Dry-run output and
+context-size estimates are never reported as agent performance or measured
+token savings.
+
+Phase 15 priority order remains Freebuff first, then Codex, Claude Code and
+Cursor where available and authorized. Install the Freebuff skill through the
+supported mechanism in `agent_packs/freebuff/`; do not invent hooks. On a
+machine with a real agent/model run the 24-scenario A–F suite with
+`benchmarks/agent_eval/run_agent_eval.py` (or
+`scripts/qualify_windows.ps1 -WithRealAgent` for Ollama) and record actual
+provider token usage. If provider usage is unavailable, state that limitation.
 
 This document gives the exact qualification data we can report today and the
 automated runner for the developer's Windows PC.

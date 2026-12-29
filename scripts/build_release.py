@@ -32,7 +32,7 @@ from fracktal import __version__  # noqa: E402
 
 
 def display_version(pkg_version: str) -> str:
-    """0.1.0b1 -> 0.1.0-beta.1"""
+    """0.1.0b2 -> 0.1.0-beta.2"""
     if "b" in pkg_version:
         base, beta = pkg_version.split("b", 1)
         return f"{base}-beta.{beta}"
@@ -110,6 +110,8 @@ def build_linux_package(dist: Path, version: str) -> Path:
     for name in (
         "quickstart.md", "install_linux.md", "known_limitations.md", "backup_recovery.md",
         "compatibility_matrix.md", "branding.md", "real_agent_qualification.md",
+        "physical_qualification.md", "cross_machine_continuity.md", "performance_scalability.md",
+        "onboarding_other_projects.md", "troubleshooting.md",
     ):
         path = ROOT / "docs" / "beta" / name
         if path.exists():

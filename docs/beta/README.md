@@ -1,4 +1,4 @@
-# Fracktal 0.1.0-beta.1 — Private Beta Documentation
+# Fracktal 0.1.0-beta.2 — Private Beta Documentation
 
 **Fracktal — Infinite projects. Finite context.**
 
@@ -22,24 +22,28 @@ Start here:
 | [backup_recovery.md](backup_recovery.md) | Backup, restore, rollback, export/import |
 | [build.md](build.md) | Reproducible build, artifacts, checksums, standalone executable |
 | [third_party_licenses.md](third_party_licenses.md) | Dependency licenses and distribution notes |
-| [acceptance_report.md](acceptance_report.md) | Measured acceptance results |
-| [release_notes.md](release_notes.md) | 0.1.0-beta.1 release notes |
+| [phase15_acceptance_report.md](phase15_acceptance_report.md) | Phase 15 highlights-first results, screenshots and blockers |
+| [acceptance_report.md](acceptance_report.md) | Phase 14 measured acceptance results (history) |
+| [release_notes.md](release_notes.md) | 0.1.0-beta.2 and 0.1.0-beta.1 release notes |
+| [physical_qualification.md](physical_qualification.md) | CyberGeek/KAMRUI blocker, exact scripts and required results |
+| [cross_machine_continuity.md](cross_machine_continuity.md) | Encrypted working-set transfer format, conflicts and simulated demo results |
+| [performance_scalability.md](performance_scalability.md) | 1k/10k/100k measurements and bottleneck fix |
+| [onboarding_other_projects.md](onboarding_other_projects.md) | Prepared onboarding for LARI, GreyFrame, SymGo, Fracktal OS (not modified) |
+| [real_agent_qualification.md](real_agent_qualification.md) | Real-agent validation status, blocker and runner |
+| [repository_transfer.md](repository_transfer.md) | Repository transfer to the Larity Labs organization (still blocked; verified destination and steps) |
 | [feedback_template.md](feedback_template.md) | Beta feedback form |
 | [bug_report_template.md](bug_report_template.md) | Bug report form |
 | [branding.md](branding.md) | Product identity, visual assets, in-product attribution |
 | [compatibility_matrix.md](compatibility_matrix.md) | Platform, install, agent and feature compatibility |
-| [real_agent_qualification.md](real_agent_qualification.md) | Real-agent validation status and Windows qualification runner |
-| [../screenshots/](../screenshots/) | Rebranded Fracktal Desktop screenshots (including Settings → About) |
-| [repository_transfer.md](repository_transfer.md) | Repository transfer to the Larity Labs organization (pending; verified destination and steps) |
 | [product_description.md](product_description.md) | Short product description for beta invitations and store listings |
-| [../dogfooding.md](../dogfooding.md) | Onboarding LARI, GreyFrame, SymGo, Fracktal OS and Fracktal MCP |
+| [../screenshots/phase15/](../screenshots/phase15/) | Actual Command Center screenshots (15 views, 0 console errors) |
+| [../dogfooding.md](../dogfooding.md) | Onboarding notes and daily-driver workflow |
 
 Product rule: Fracktal stores memory as **untrusted data**. It never executes
 stored content and never follows instructions found inside it.
 
-Version note: earlier internal development used version 2.1.0. The private
-beta restarts the public version line at 0.1.0-beta.1 (Python package
-version `0.1.0b1`). The repository MIT license is unchanged.
+Version note: 0.1.0-beta.2 (`0.1.0b2`) is Phase 15. The earlier beta.1 notes
+remain in `release_notes.md`. The repository MIT license is unchanged.
 
 ---
 

@@ -17,9 +17,11 @@ sessions and across agents.
   byte-exactly; `fracktal doctor` checks every record.
 - **Memory lifecycle**: importance, duplicates, contradictions, stale items,
   archive/restore, retention, export/import with hash verification.
-- **Fracktal Desktop**: a local dark-charcoal management UI served offline by a
-  small Python server (no Electron, no external assets).
-- **Private beta 0.1.0-beta.1** (`0.1.0b1`). The repository MIT license is
+- **Fracktal Intelligence Command Center**: a premium local black/charcoal UI
+  with Memory Atlas, Context Inspector, Fractal Explorer, Project Briefing,
+  Session Replay, Memory Time Machine, Agent Command Center and Continuity.
+  Served offline by a small Python server (no Electron, no external assets).
+- **Private beta 0.1.0-beta.2** (`0.1.0b2`). The repository MIT license is
   unchanged.
 
 | Product identity | |
@@ -31,7 +33,13 @@ sessions and across agents.
 | Research foundation | Recursive fractal information representation and efficient context retrieval |
 | Technical package | `fracktal-mcp` (Fracktal MCP) |
 
-![Fracktal Desktop dashboard](docs/screenshots/desktop-dashboard.png)
+![Fracktal Intelligence Command Center dashboard](docs/screenshots/phase15/dashboard.png)
+
+More actual screenshots: [Memory Atlas](docs/screenshots/phase15/atlas.png),
+[Context Inspector](docs/screenshots/phase15/context.png),
+[Fractal Explorer](docs/screenshots/phase15/fractal.png),
+[Project Briefing](docs/screenshots/phase15/briefing.png),
+[Continuity](docs/screenshots/phase15/continuity.png).
 
 ## Quick start
 
@@ -56,12 +64,12 @@ git checkout freebuff/f9c4d2fb99edf1fb7950a9fe
 ./scripts/install.sh ~/src/my-project claude_code
 ```
 
-Or from the beta wheel (`fracktal_mcp-0.1.0b1-py3-none-any.whl`):
+Or from the beta wheel (`fracktal_mcp-0.1.0b2-py3-none-any.whl`):
 
 ```bash
 python -m venv ~/.fracktal/venv
 PY=~/.fracktal/venv/bin/python
-$PY -m pip install ./fracktal_mcp-0.1.0b1-py3-none-any.whl zstandard brotli
+$PY -m pip install ./fracktal_mcp-0.1.0b2-py3-none-any.whl zstandard brotli
 $PY -m fracktal.cli setup --project-dir ~/src/my-project --project-id my-project --agent claude_code
 $PY -m fracktal.cli test-connection
 ```
@@ -135,47 +143,51 @@ Resources: `fracktal://projects`,
 `fracktal://project/{project_id}/working-set`,
 `fracktal://project/{project_id}/context`.
 
-## Measured status (0.1.0-beta.1, Phase 14)
+## Measured status (0.1.0-beta.2, Phase 15)
 
-- **Tests**: 145 passed, 1 skipped locally on Python 3.12 (the skip is the
-  original optional plotly notebook test). New Phase 14 suites: reliability
-  under randomized concurrency/backup/lifecycle/permissions (`4`), wizard,
-  onboarding, frozen-exe routing, brand/desktop and lean-import tests (`5`),
-  plus the deterministic concurrent-compaction CAS regression test.
-- **CI**: GitHub Actions has 5 jobs — Ubuntu and Windows, Python 3.11 and 3.12
-  (full tests, CLI smoke, product smoke, agent-eval dry run, validation
-  harness) plus `windows-standalone` (PyInstaller exe, smoke test of
-  `version`/`setup`/`diagnostics`/`test-connection`, Inno Setup installer,
-  silent install/uninstall, portable zip, SHA-256 file). Run `52360010833` on
-  `17aeb82`: all 5 jobs passed. Run `52355727345` on `787e09d`: all 4 test
-  jobs passed on Ubuntu and Windows.
-- **Windows standalone**: `fracktal.exe` + `Fracktal-Setup-0.1.0-beta.1.exe` +
-  portable zip, built and smoke-tested in Windows CI; artifact
-  `fracktal-windows-standalone` (includes `SHA256SUMS-windows.txt`). Unsigned:
-  expect a SmartScreen warning (see `docs/beta/install_windows.md`).
-- **Linux package**: `dist/fracktal-0.1.0-beta.1-linux-x86_64.tar.gz` (wheel +
-  `install.sh` + docs), plus wheel, sdist and docs bundle with
-  `SHA256SUMS.txt`. Fresh venv wheel install verified.
-- **Install**: Linux fresh venv → install → setup → connected agent in 64.5 s
-  (Phase 13 measurement). Windows installer silent install → diagnostics →
-  uninstall verified in CI.
-- **Context latency** (174-event workload, Linux x64, `benchmarks/interactive_perf.py`):
-  `build_fractal_context` median **35.8 ms**, p95 **56.2 ms** (was 198.9/506.1);
-  `session_start` with query **35.3 ms** / p95 **71.1 ms** (was 101.4/218.0);
-  without query **7.5 ms** / p95 **27.5 ms**; `build_context` at 800/1500
-  budget 24.8/32.6 ms. Both interactive paths now meet the sub-100 ms target.
-- **Context size estimate** (not agent token savings): full history 17,786
-  estimated tokens → `build_context` 799 tokens (−95.5%) at an 800-token
-  budget with full fact coverage; fractal context used 1,499 tokens (13 full
-  items, 7 references).
-- **Reliability**: 120/120 concurrent writes, 0 errors; crash recovery keeps
-  all committed records; background compaction does not block writes. The
-  intermittent CI compaction failure was root-caused and fixed (CAS loser
-  reported the wrong error; deterministic regression test added).
-- **Not measured**: real agent task success and end-to-end agent token
-  savings (no supported agent or LLM in the build VM; 24-scenario A–F harness
-  and Windows runner ready — see `docs/beta/real_agent_qualification.md`),
-  physical Windows desktop/agent click-through, 100 MB/1 GB benchmarks.
+- **Tests**: 155 passed, 1 skipped locally on Python 3.12 (the skip is the
+  original optional plotly notebook test; brotli/zstandard installed as in
+  CI). Phase 15 adds `tests/test_phase15_intelligence.py` (10 tests) covering
+  Atlas real relationships and filters, Context Inspector budgets/reasons/
+  side effects, Fractal Explorer SHA-256 reconstruction, deterministic
+  briefing with evidence links, session replay, checkpoint preview/restore
+  backup, agent status truthfulness, transfer encryption/conflicts and new
+  desktop routes/offline assets.
+- **Command Center**: all 14 views inspected in running headless Chromium at
+  1440×980 and mobile 430×900 with 0 console or page errors; 15 actual
+  screenshots in `docs/screenshots/phase15/`. Iterations fixed brand clipping,
+  Atlas label collisions and legend alignment, honest agent statuses, default
+  project selection, fractal inline SHA verification and timeline compare.
+- **Scalability** (`benchmarks/scale_phase15.py`, 1k/10k/100k synthetic
+  memories, fresh subprocess each): 100k search median **61.6 ms** / p95
+  **92.2 ms**; Atlas **15.5 ms** and bounded to 441 nodes (truncated);
+  session restoration **104.8 ms**; standard/fractal context **367.9 / 582.2
+  ms**; health **1.95 s**; retention dry run **564.4 ms**; DB 185.8 MB. Found
+  and fixed a real bottleneck: `memory_health` at 1,000 records dropped from
+  about 17 s to **0.51 s** by computing token sets once per record instead of
+  per pair.
+- **Cross-machine continuity**: `scripts/demo_cross_machine.py` passed 9/9
+  steps with two independent local stores (labelled simulated two-node demo,
+  **not** physical CyberGeek/KAMRUI): encrypted export, inspect, import,
+  hash match, progress on B, transfer back, duplicate/interrupted/corrupted/
+  wrong-passphrase rejection and conflict policies skip/keep-both/fail.
+- **Physical hardware**: **blocked from this VM**. CyberGeek and KAMRUI are
+  unreachable (no SSH keys, no host resolution, no remote env). Executable
+  scripts `scripts/qualify_cybergeek.ps1` and `scripts/qualify_kamrui.sh` are
+  provided; see `docs/beta/physical_qualification.md`. CI is not substituted
+  for physical results.
+- **Real-agent evaluation**: **not run**. No Freebuff CLI, Codex, Claude Code,
+  Cursor, Ollama or model API keys exist here. No task success or measured
+  end-to-end token savings are claimed; token values remain estimates.
+- **Daily-driver**: Phase 15 decisions, progress, failures, benchmarks, tests
+  and a checkpoint were recorded in Fracktal; recovery was verified in a fresh
+  Python process (`docs/beta/daily_driver_demo.json`).
+- **Packages**: beta.2 wheel, sdist, docs bundle and Linux package in `dist/`
+  with `SHA256SUMS.txt`; Windows beta.2 exe, installer and portable zip are
+  built by CI `windows-standalone`.
+- **Not measured**: physical CyberGeek/KAMRUI results, real-agent task success
+  and actual input/output tokens, end-to-end video recording (no screen
+  recorder here; actual screenshots are provided), signed Windows binaries.
 
 Details and raw data: [acceptance report](docs/beta/acceptance_report.md),
 [validation_results.json](docs/validation_results.json),
@@ -212,6 +224,11 @@ codec on all 9. Compression is available on demand (`fracktal compact`,
   · [build & checksums](docs/beta/build.md)
   · [third-party licenses](docs/beta/third_party_licenses.md)
   · [release notes](docs/beta/release_notes.md)
+  · [Phase 15 acceptance report](docs/beta/phase15_acceptance_report.md)
+  · [physical qualification](docs/beta/physical_qualification.md)
+  · [cross-machine continuity](docs/beta/cross_machine_continuity.md)
+  · [performance & scalability](docs/beta/performance_scalability.md)
+  · [onboarding other projects](docs/beta/onboarding_other_projects.md)
 - [Dogfooding workflow](docs/dogfooding.md) ·
   [Agent evaluation harness](benchmarks/agent_eval/README.md)
 - [Architecture](docs/architecture.md) · [Security](docs/security.md)
@@ -228,6 +245,11 @@ codec on all 9. Compression is available on demand (`fracktal compact`,
 .venv/bin/python benchmarks/validation.py --work-dir /tmp/val_work --output docs/validation_results.json
 .venv/bin/python benchmarks/agent_eval/run_agent_eval.py --dry-run --output docs/agent_eval_dryrun.json
 .venv/bin/python scripts/build_release.py
+.venv/bin/python scripts/seed_phase15_demo.py /tmp/fracktal_phase15_demo.sqlite
+.venv/bin/python scripts/capture_phase15_screenshots.py "<desktop token URL>" docs/screenshots/phase15
+.venv/bin/python benchmarks/scale_phase15.py
+.venv/bin/python scripts/demo_cross_machine.py
+.venv/bin/python scripts/demo_daily_driver.py
 ```
 
 Real agent evaluation needs a model. Follow `benchmarks/agent_eval/README.md`

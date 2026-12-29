@@ -1,0 +1,210 @@
+{
+  "demo_kind": "simulated two-node local demo (two independent SQLite stores on the qualification Linux VM)",
+  "physical_machines_used": false,
+  "note": "This demonstrates the real transfer, integrity and conflict workflow with two independent databases. It is NOT physical CyberGeek or KAMRUI execution. Physical results must come from scripts/qualify_cybergeek.ps1 and scripts/qualify_kamrui.sh on those machines.",
+  "started_at": 1798521102.2643578,
+  "finished_at": 1798521103.4115388,
+  "project_id": "fracktal-demo",
+  "stores": {
+    "store_a": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/docs/beta/cross_machine_demo_artifacts/machine_a.sqlite",
+    "store_b": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/docs/beta/cross_machine_demo_artifacts/machine_b.sqlite"
+  },
+  "transfer_format": {
+    "format": "fracktal-transfer",
+    "version": 1,
+    "encryption": "PBKDF2-HMAC-SHA256 + HMAC-SHA256 stream, encrypt-then-MAC",
+    "passphrase_used": "demo passphrase (not a secret)"
+  },
+  "artifacts": {
+    "a_to_b": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/docs/beta/cross_machine_demo_artifacts/a_to_b.transfer.json",
+    "b_to_a": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/docs/beta/cross_machine_demo_artifacts/b_to_a.transfer.json",
+    "b_to_a_conflict": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/docs/beta/cross_machine_demo_artifacts/b_to_a_conflict.transfer.json",
+    "interrupted": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/docs/beta/cross_machine_demo_artifacts/interrupted.transfer.json",
+    "corrupted": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/docs/beta/cross_machine_demo_artifacts/corrupted.transfer.json"
+  },
+  "steps": [
+    {
+      "step": "1-2_create_memory_tasks_decisions_failures_checkpoint_on_A",
+      "ok": true,
+      "detail": {
+        "summary": "6 records (4 memories plus decision/checkpoint evidence events), 1 decision, 1 checkpoint created on store A",
+        "project_id": "fracktal-demo",
+        "records": 6,
+        "record_hashes": {
+          "af40970c-6eb8-4142-8f8c-4157941774c6": "0af293c6e87645c73a9cfed6e6279aea6e368bb7782ed1ec9d695d50166e9550",
+          "37f1cfc4-c5ec-4291-ae75-8e26d321c5ef": "3640e389b7424970c8b4348423b93cdaf8c96dab66d6d90071851327e6f7226d",
+          "f506e692-7b5d-471f-8937-54a3d68af67a": "6ffd1f639e85f0feae393d291d8045cc7a3f566fd30f98d2edf738409dfe9548",
+          "a49bf253-9996-4e26-b9ab-557d6ede38dd": "0a4dc3796915658982995266bf16078d364a9431befd27d24660fe22773c8466",
+          "516671c3-1423-4973-90c4-644d8c73b32d": "9fe967bc84b072094a8260eb75ef19732e09fe4d90580f73450b4552feee4cb2",
+          "1b9e5a1c-79bd-427a-9bde-81b30eab5307": "345d28ee7cf1707f57db20814739fad0aa86a2fd5ba301b9b1fdf470d092f886"
+        },
+        "checkpoint_id": "234dca52-9aa7-42e6-b0fa-173436405021",
+        "source": "simulated machine A (CyberGeek role)"
+      }
+    },
+    {
+      "step": "3-4_export_A_and_inspect_archive",
+      "ok": true,
+      "detail": {
+        "summary": "Encrypted transfer archive exported and inspected; manifest verified",
+        "archive": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/docs/beta/cross_machine_demo_artifacts/a_to_b.transfer.json",
+        "bytes": 9370,
+        "encrypted": true,
+        "integrity": {
+          "ciphertext_sha256": "78c03ac7a450fe9f8efc5b830a60a06b0abbaf8748b6e769feb351e3d14c7e81",
+          "plaintext_sha256": "822e4d74448f5d69d4bc130796bfddf2a26eee14c13a214b9721f5f7b8980b47"
+        },
+        "counts": {
+          "records": 6,
+          "decisions": 1,
+          "checkpoints": 1
+        },
+        "valid": true
+      }
+    },
+    {
+      "step": "5-6_import_on_B_restore_preview",
+      "ok": true,
+      "detail": {
+        "summary": "Working set imported independently on store B; checkpoint preview available",
+        "before_records": 0,
+        "imported": 6,
+        "decisions_imported": 1,
+        "checkpoints_imported": 1,
+        "duplicates_skipped": 0,
+        "integrity_verified": true,
+        "preview": {
+          "checkpoint": "Working set prepared on machine A",
+          "is_latest": true,
+          "records_after_count": 0
+        }
+      }
+    },
+    {
+      "step": "7_verify_evidence_hashes_and_continuity",
+      "ok": true,
+      "detail": {
+        "summary": "6/6 evidence hashes match after transfer",
+        "a_record_count": 6,
+        "b_record_count": 6,
+        "matched_hashes": 6,
+        "record_hashes_b": {
+          "af40970c-6eb8-4142-8f8c-4157941774c6": "0af293c6e87645c73a9cfed6e6279aea6e368bb7782ed1ec9d695d50166e9550",
+          "37f1cfc4-c5ec-4291-ae75-8e26d321c5ef": "3640e389b7424970c8b4348423b93cdaf8c96dab66d6d90071851327e6f7226d",
+          "f506e692-7b5d-471f-8937-54a3d68af67a": "6ffd1f639e85f0feae393d291d8045cc7a3f566fd30f98d2edf738409dfe9548",
+          "a49bf253-9996-4e26-b9ab-557d6ede38dd": "0a4dc3796915658982995266bf16078d364a9431befd27d24660fe22773c8466",
+          "516671c3-1423-4973-90c4-644d8c73b32d": "9fe967bc84b072094a8260eb75ef19732e09fe4d90580f73450b4552feee4cb2",
+          "1b9e5a1c-79bd-427a-9bde-81b30eab5307": "345d28ee7cf1707f57db20814739fad0aa86a2fd5ba301b9b1fdf470d092f886"
+        }
+      }
+    },
+    {
+      "step": "7b_reject_duplicate_interrupted_corrupted_wrong_passphrase",
+      "ok": true,
+      "detail": {
+        "summary": "Duplicate import skipped; interrupted, corrupted and wrong-passphrase archives rejected",
+        "checks": {
+          "duplicate_import": {
+            "raised": false,
+            "result": {
+              "project_id": "fracktal-demo",
+              "source_project_id": "fracktal-demo",
+              "source_machine": "simulated-cybergeek-A",
+              "bundle_created_at": 1798521102.310103,
+              "on_conflict": "skip",
+              "imported": 0,
+              "fast_forwarded": 0,
+              "duplicates_skipped": 6,
+              "conflicts": [],
+              "conflict_count": 0,
+              "conflicts_resolved_keep_both": 0,
+              "decisions_imported": 0,
+              "decisions_duplicates_skipped": 1,
+              "decisions_keep_both": 0,
+              "checkpoints_imported": 0,
+              "checkpoints_duplicates_skipped": 1,
+              "checkpoints_keep_both": 0,
+              "rejected": [],
+              "rejected_count": 0,
+              "integrity_verified": true,
+              "note": "Conflicts are reported and never overwritten silently. Skipped conflicts keep the local record unchanged. keep-both stores the incoming record with a new local id."
+            }
+          },
+          "interrupted_transfer": {
+            "raised": true,
+            "error": "Transfer archive is not valid JSON (interrupted or corrupted file): Unterminated string starting at: line 22 column 17 (char 645)"
+          },
+          "corrupted_archive": {
+            "raised": true,
+            "error": "Transfer archive authentication failed: wrong passphrase or corrupted file."
+          },
+          "wrong_passphrase": {
+            "raised": true,
+            "error": "Transfer archive authentication failed: wrong passphrase or corrupted file."
+          }
+        }
+      }
+    },
+    {
+      "step": "8_record_new_progress_on_B",
+      "ok": true,
+      "detail": {
+        "summary": "New verified progress, decision and checkpoint recorded on store B",
+        "records_after_B": 9,
+        "new_checkpoint_id": "90393943-6a8f-4ba1-9ef1-ae4cc3358454",
+        "decisions_on_B": 2,
+        "checkpoints_on_B": 2
+      }
+    },
+    {
+      "step": "9-10_transfer_back_to_A_and_verify_continuity",
+      "ok": true,
+      "detail": {
+        "summary": "Updated working set imported back to A; 9/9 hashes now match",
+        "imported": 3,
+        "fast_forwarded": 0,
+        "duplicates_skipped": 6,
+        "conflict_count": 0,
+        "decisions_imported": 1,
+        "checkpoints_imported": 1,
+        "matched_hashes_after_return": 9,
+        "a_records": 9,
+        "b_records": 9
+      }
+    },
+    {
+      "step": "10_conflict_detection_skip_keep_both_fail",
+      "ok": true,
+      "detail": {
+        "summary": "Conflicting edits detected; skip keeps local A record, keep-both adds a new record, fail aborts before writes",
+        "conflict_skip": {
+          "conflicts": 1,
+          "imported": 0,
+          "local_record_kept": true
+        },
+        "keep_both": {
+          "imported": 1,
+          "records_before": 9,
+          "records_after": 10
+        },
+        "fail_policy": {
+          "raised": true,
+          "error": "Transfer import stopped: 1 conflict(s) found. No changes were written. Resolve them or use on_conflict='skip' or 'keep-both'.",
+          "records_unchanged": true
+        }
+      }
+    },
+    {
+      "step": "both_machines_continue_independently",
+      "ok": true,
+      "detail": {
+        "summary": "Both independent stores remain usable with their own checkpoints and histories",
+        "store_a_records": 10,
+        "store_b_records": 9,
+        "store_a_checkpoints": 2,
+        "store_b_checkpoints": 2
+      }
+    }
+  ],
+  "all_ok": true
+}

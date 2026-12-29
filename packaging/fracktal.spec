@@ -43,6 +43,8 @@ a = Analysis(
         "fracktal.background",
         "fracktal.maintenance",
         "fracktal.product_cli",
+        "fracktal.intelligence",
+        "fracktal.transfer",
     ],
     hookspath=[],
     hooksconfig={},

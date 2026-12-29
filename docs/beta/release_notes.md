@@ -1,13 +1,45 @@
-# Release Notes — Fracktal 0.1.0-beta.1 (Private Beta)
+# Release Notes — Fracktal 0.1.0-beta.2 (Private Beta)
 
 **Fracktal — Infinite projects. Finite context.**
 **A Larity Labs product.**
 
-Release date: 2026-12-28. Python package version: `0.1.0b1`.
+Release date: 2026-12-29. Python package version: `0.1.0b2`.
 Branch: `freebuff/f9c4d2fb99edf1fb7950a9fe` (not merged to `main`).
 Repository license: MIT (unchanged).
 
-## Phase 14 — Larity Labs rebrand and beta qualification
+## Phase 15 — Intelligence Command Center and beta.2
+
+- **Command Center**: complete visual redesign (premium black/charcoal, cool
+  blue accents, recursive geometric identity, smooth purposeful animations,
+  responsive, offline). Every view is populated from real local data.
+- **New views**: Memory Atlas, Context Inspector, Fractal Explorer, Project
+  Intelligence Briefing (deterministic, evidence-linked, Markdown export),
+  Session Replay, Memory Time Machine (preview/compare/restore/rollback with a
+  backup before destructive actions), Agent Command Center and Continuity.
+- **Agent status honesty**: configured, connection verified and recently
+  active are shown separately; nothing is invented.
+- **Cross-machine continuity**: explicit encrypted working-set transfer via
+  `fracktal transfer` and the Continuity view with versioned records, hash
+  verification and `skip`/`keep-both`/`fail` conflict policies. No network
+  memory server, no automatic sync. A simulated two-node local demo passed 9/9
+  steps; physical CyberGeek/KAMRUI execution remains blocked.
+- **Performance**: Atlas bounded at 441 nodes across 1k/10k/100k synthetic
+  memories; 100k search median 61.6 ms; session restoration 104.8 ms; memory
+  health bottleneck fixed (about 17 s → 0.51 s at 1,000 records). Full table
+  in `performance_scalability.md`.
+- **Physical qualification**: blockers inspected and documented. Exact runnable
+  scripts `scripts/qualify_cybergeek.ps1` and `scripts/qualify_kamrui.sh` are
+  provided; **no physical results are claimed**.
+- **Real-agent evaluation**: still not run (no Freebuff/Codex/Claude Code/
+  Cursor/Ollama or model API keys available). No measured token savings or task
+  success numbers are claimed.
+- **Packages**: beta.2 wheel, sdist, docs bundle and Linux package built
+  locally with `SHA256SUMS.txt`; Windows standalone exe, installer and
+  portable zip are built by CI `windows-standalone`.
+- **Tests**: 10 new Phase 15 tests; full suite 155 passed, 1 skipped.
+- **Highlights-first report**: `phase15_acceptance_report.md`.
+
+## Phase 14 — Larity Labs rebrand and beta qualification (history)
 
 - **Official product identity**: Fracktal is now a Larity Labs product
   (developer and publisher), with tagline "Infinite projects. Finite context.",

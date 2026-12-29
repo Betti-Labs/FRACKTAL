@@ -1,10 +1,10 @@
 ; Inno Setup script for the Fracktal Windows beta installer.
 ; Build after PyInstaller created ..\dist\fracktal.exe:
 ;   ISCC.exe packaging\fracktal.iss
-; Output: packaging\output\Fracktal-Setup-0.1.0-beta.1.exe
+; Output: packaging\output\Fracktal-Setup-0.1.0-beta.2.exe
 
 #define MyAppName "Fracktal"
-#define MyAppVersion "0.1.0-beta.1"
+#define MyAppVersion "0.1.0-beta.2"
 #define MyAppPublisher "Larity Labs"
 #define MyAppURL "https://github.com/Betti-Labs/FRACKTAL"
 #define MyAppExeName "fracktal.exe"
@@ -19,11 +19,11 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}/issues
 AppUpdatesURL={#MyAppURL}
-VersionInfoVersion=0.1.0.1
+VersionInfoVersion=0.1.0.2
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} - {#MyAppTagline}
 VersionInfoProductName={#MyAppName}
-VersionInfoProductVersion=0.1.0.1
+VersionInfoProductVersion=0.1.0.2
 DefaultDirName={localappdata}\Programs\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes

@@ -13,9 +13,9 @@ This produces under `dist/`:
 
 | Artifact | Contents |
 | --- | --- |
-| `fracktal_mcp-0.1.0b1-py3-none-any.whl` | installable package (includes desktop assets) |
-| `fracktal_mcp-0.1.0b1.tar.gz` | source distribution |
-| `fracktal-mcp-0.1.0-beta.1-bundle.zip` | docs (beta guides, screenshots), scripts, examples, packaging spec, README, LICENSE, CHANGELOG |
+| `fracktal_mcp-0.1.0b2-py3-none-any.whl` | installable package (includes desktop assets) |
+| `fracktal_mcp-0.1.0b2.tar.gz` | source distribution |
+| `fracktal-mcp-0.1.0-beta.2-bundle.zip` | docs (beta guides, screenshots), scripts, examples, packaging spec, README, LICENSE, CHANGELOG |
 | `SHA256SUMS.txt` | SHA-256 for every artifact in `dist/` |
 | `release_manifest.json` | sizes, hashes, build platform, Python version |
 
@@ -27,7 +27,7 @@ Verify on the receiving machine:
 
 ```powershell
 # Windows PowerShell
-Get-FileHash .\fracktal_mcp-0.1.0b1-py3-none-any.whl -Algorithm SHA256
+Get-FileHash .\fracktal_mcp-0.1.0b2-py3-none-any.whl -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
@@ -51,7 +51,7 @@ uninstall check (artifact `fracktal-windows-standalone`):
    `test-connection` (a real MCP stdio handshake started by the exe itself via
    the `serve-mcp` route).
 3. `ISCC.exe packaging\\fracktal.iss` builds
-   `Fracktal-Setup-0.1.0-beta.1.exe` (Inno Setup; per-user install under
+   `Fracktal-Setup-0.1.0-beta.2.exe` (Inno Setup; per-user install under
    `%LOCALAPPDATA%\\Programs\\Fracktal`, Start menu shortcuts, optional PATH
    entry, docs in `%LOCALAPPDATA%\\Programs\\Fracktal\\docs`).
 4. A silent install test checks the installed exe version and docs, runs
@@ -59,8 +59,8 @@ uninstall check (artifact `fracktal-windows-standalone`):
    removed. Memory data in `%USERPROFILE%\\.fracktal` is never touched by the
    installer or uninstaller.
 5. Artifacts uploaded as `fracktal-windows-standalone`:
-   `fracktal.exe`, `Fracktal-Setup-0.1.0-beta.1.exe`,
-   `Fracktal-0.1.0-beta.1-windows-x64-portable.zip` (exe, docs, license,
+   `fracktal.exe`, `Fracktal-Setup-0.1.0-beta.2.exe`,
+   `Fracktal-0.1.0-beta.2-windows-x64-portable.zip` (exe, docs, license,
    `install_portable.ps1`) and `SHA256SUMS-windows.txt`.
 
 Reproduce locally on Windows 10/11 with Python 3.12 and Inno Setup 6:
@@ -71,7 +71,7 @@ py -3.12 -m venv .venv
 .venv\Scripts\python.exe scripts\build_release.py --with-exe
 Copy-Item -Force LICENSE packaging\LICENSE.txt   # Inno Setup needs a .txt license
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging\fracktal.iss
-Get-FileHash dist\fracktal.exe, packaging\output\Fracktal-Setup-0.1.0-beta.1.exe -Algorithm SHA256
+Get-FileHash dist\fracktal.exe, packaging\output\Fracktal-Setup-0.1.0-beta.2.exe -Algorithm SHA256
 ```
 
 ### Signing and SmartScreen
@@ -99,7 +99,7 @@ later by adding a certificate to the CI secret store and signing with
 
 A Linux standalone single-file binary is not part of the beta (the build VM's
 Python lacks the shared `libpython` that PyInstaller needs). Use the Linux
-installation package `dist/fracktal-0.1.0-beta.1-linux-x86_64.tar.gz` (wheel,
+installation package `dist/fracktal-0.1.0-beta.2-linux-x86_64.tar.gz` (wheel,
 `install.sh`, docs), or the wheel + virtual
 environment, or `scripts/install.sh`.
 

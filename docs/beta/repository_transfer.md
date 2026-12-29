@@ -5,6 +5,16 @@ Fracktal is now a Larity Labs product. The source repository is still
 organization has **not** been performed yet because this build environment has
 no GitHub admin credentials or authorization for either account.
 
+## Phase 15 status check (2026-12-29)
+
+Re-checked from this VM: `GET https://api.github.com/repos/laritylabs/FRACKTAL`
+returned **404** (no duplicate repository exists) and
+`GET https://api.github.com/repos/Betti-Labs/FRACKTAL` returned **200**.
+`git remote -v` still points at `Betti-Labs/FRACKTAL.git`. The `gh` CLI is not
+installed and no GitHub token/admin authorization is available here, so the
+transfer is still **blocked**. Repository URLs and CI references stay on
+`Betti-Labs/FRACKTAL` until an admin completes the transfer and updates them.
+
 ## Verified destination
 
 Checked on 2026-12-28 from the public GitHub pages:

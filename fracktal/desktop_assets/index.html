@@ -4,49 +4,82 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Fracktal Desktop — A Larity Labs product</title>
+  <title>Fracktal — Intelligence Command Center · A Larity Labs product</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/assets/favicon.ico" sizes="any">
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
   <div id="app">
-    <aside class="sidebar">
-      <div class="brand">
-        <img src="/assets/logo.svg" alt="" class="brand-logo">
-        <div>
-          <div class="brand-name">FRACKTAL</div>
-          <div class="brand-tag">Infinite projects. Finite context.</div>
-          <div class="brand-org">A Larity Labs product</div>
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#/dashboard" aria-label="Fracktal Command Center">
+        <span class="brand-mark"><img src="/assets/logo.svg" alt="" class="brand-logo"></span>
+        <span class="brand-copy">
+          <span class="brand-name">FRACKTAL</span>
+          <span class="brand-tag">Infinite projects. Finite context.</span>
+          <span class="brand-org">A Larity Labs product</span>
+        </span>
+      </a>
+      <nav class="nav" id="nav" aria-label="Primary">
+        <div class="nav-group">
+          <div class="nav-label">Overview</div>
+          <a href="#/dashboard" data-view="dashboard"><span class="nav-glyph g-dash"></span>Command Center</a>
         </div>
-      </div>
-      <nav class="nav" id="nav">
-        <a href="#/dashboard" data-view="dashboard"><span class="nav-dot"></span>Dashboard</a>
-        <a href="#/projects" data-view="projects"><span class="nav-dot"></span>Projects</a>
-        <a href="#/memories" data-view="memories"><span class="nav-dot"></span>Memories</a>
-        <a href="#/agents" data-view="agents"><span class="nav-dot"></span>Agent connections</a>
-        <a href="#/analytics" data-view="analytics"><span class="nav-dot"></span>Analytics</a>
-        <a href="#/settings" data-view="settings"><span class="nav-dot"></span>Settings</a>
+        <div class="nav-group">
+          <div class="nav-label">Intelligence</div>
+          <a href="#/atlas" data-view="atlas"><span class="nav-glyph g-atlas"></span>Memory Atlas</a>
+          <a href="#/context" data-view="context"><span class="nav-glyph g-context"></span>Context Inspector</a>
+          <a href="#/fractal" data-view="fractal"><span class="nav-glyph g-fractal"></span>Fractal Explorer</a>
+          <a href="#/briefing" data-view="briefing"><span class="nav-glyph g-brief"></span>Project Briefing</a>
+          <a href="#/replay" data-view="replay"><span class="nav-glyph g-replay"></span>Session Replay</a>
+        </div>
+        <div class="nav-group">
+          <div class="nav-label">History</div>
+          <a href="#/timeline" data-view="timeline"><span class="nav-glyph g-time"></span>Time Machine</a>
+          <a href="#/continuity" data-view="continuity"><span class="nav-glyph g-bridge"></span>Continuity</a>
+        </div>
+        <div class="nav-group">
+          <div class="nav-label">Operations</div>
+          <a href="#/agents" data-view="agents"><span class="nav-glyph g-agents"></span>Agent Center</a>
+          <a href="#/projects" data-view="projects"><span class="nav-glyph g-projects"></span>Projects</a>
+          <a href="#/memories" data-view="memories"><span class="nav-glyph g-memory"></span>Memories</a>
+          <a href="#/analytics" data-view="analytics"><span class="nav-glyph g-chart"></span>Analytics</a>
+          <a href="#/settings" data-view="settings"><span class="nav-glyph g-settings"></span>Settings</a>
+        </div>
       </nav>
       <div class="sidebar-foot">
-        <div class="local-badge">LOCAL ONLY</div>
-        <div class="muted small" id="version-label">Fracktal Desktop</div>
-        <div class="muted small">A Larity Labs product</div>
+        <div class="local-badge"><span class="pulse-dot"></span>LOCAL ONLY · NO TELEMETRY</div>
+        <div class="small sidebar-meta" id="version-label">Fracktal Desktop</div>
+        <div class="small sidebar-meta">A Larity Labs product</div>
       </div>
     </aside>
     <main class="main">
       <header class="topbar">
-        <h1 id="page-title">Dashboard</h1>
+        <div class="topbar-title">
+          <div class="crumb" id="page-crumb">FRACKTAL / OVERVIEW</div>
+          <h1 id="page-title">Command Center</h1>
+          <div class="page-sub" id="page-subtitle">Local-first persistent memory infrastructure for AI agents.</div>
+        </div>
         <div class="topbar-right">
-          <span class="pill" id="db-pill">Local database</span>
+          <span class="pill" id="db-pill" title="Local database path">Local database</span>
           <button class="btn ghost small" id="refresh-btn" type="button">Refresh</button>
         </div>
       </header>
       <div id="view" class="view" aria-live="polite"></div>
+      <footer class="main-foot">
+        <span>Fracktal <span id="foot-version"></span></span>
+        <span class="dot-sep">·</span>
+        <span>A Larity Labs product</span>
+        <span class="dot-sep">·</span>
+        <span>All data stays on this machine</span>
+      </footer>
     </main>
   </div>
   <div id="modal-root"></div>
   <div id="toast-root" class="toast-root"></div>
+  <script src="/assets/core.js"></script>
+  <script src="/assets/views-ops.js"></script>
+  <script src="/assets/views-intel.js"></script>
   <script src="/assets/app.js"></script>
 </body>
 </html>

@@ -5,6 +5,55 @@ All notable changes to FRACKTAL will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0-beta.2] - 2026-12-29
+
+### Phase 15 — Intelligence Command Center, continuity and beta.2
+- **Command Center redesign**: premium black/charcoal design system with cool
+  blue accents, recursive geometric identity, responsive layout, reduced-motion
+  support and offline assets. Split frontend into `core.js`, `views-ops.js`,
+  `views-intel.js` and `app.js`; added `fracktal/intelligence.py`.
+- **Memory Atlas**: canvas graph built only from stored records and explicit
+  relationships (session, agent, project, decision evidence, supersession,
+  checkpoint parent/content/evidence). Pan, zoom, search, filters, bounded node
+  budget, status legend, node inspector and link to original evidence.
+- **Context Inspector**: budget/mode/agent controls, selected items with
+  selection reasons and relevance, excluded/deferred items, critical
+  overflow, duplicate elimination, retrieval latency, fractal vs conventional
+  comparison, and explicit separation of estimated context size from measured
+  end-to-end agent token savings. Previews do not record usage stats.
+- **Fractal Explorer**: real FRK3 archive header inspection, chunks, grammar
+  rules, templates, records, archive health and per-record reconstruction with
+  SHA-256 verification (fixed inline verification bug).
+- **Project Intelligence Briefing**: deterministic, no external LLM; 11
+  sections with evidence links; recorded facts separated from inferred next
+  actions; missing evidence and stale review candidates; Markdown export.
+- **Session Replay and Memory Time Machine**: chronological reported activity
+  replay with filters/search; checkpoint preview, compare, restore and
+  rollback; restore/rollback always creates a database backup and keeps
+  history append-only; preview no longer counts a checkpoint's own event.
+- **Agent Command Center**: configured vs verified vs active statuses, assigned
+  projects, session activity, recent memory operations, checkpoints, context
+  requests, private vs shared memory, connection errors, diagnostics and
+  backup-preserving one-click configuration.
+- **Cross-machine continuity**: new `fracktal transfer` CLI and Continuity view;
+  `fracktal/transfer.py` format v1 with PBKDF2/HMAC-SHA256 encryption and
+  authentication (optional passphrase), SHA-256 manifest without passphrase,
+  versioned records, duplicate/fast-forward/conflict handling (`skip`,
+  `keep-both`, `fail`) and user-controlled files only. No network memory server
+  and no automatic DB sync. Demo and tests included (simulated two-node local
+  demo, not physical hardware).
+- **Performance**: bounded Atlas rendering; paginated Memories; optimized near
+  duplicate health check from repeated tokenization + difflib to precomputed
+  token-set Jaccard: at 1,000 records `memory_health` ~17 s → 0.51 s. Scale
+  benchmark covers 1k/10k/100k memories.
+- **Qualification scripts and evidence**: `scripts/qualify_cybergeek.ps1`,
+  `scripts/qualify_kamrui.sh`, `benchmarks/scale_phase15.py`,
+  `scripts/demo_cross_machine.py`, `scripts/demo_daily_driver.py`, browser
+  screenshots and onboarding notes for other Larity Labs projects. Physical
+  hardware, real-agent evaluation and repository transfer remain blocked and
+  are reported as such.
+- **Tests**: 10 new Phase 15 regression tests; full suite 155 passed, 1 skipped.
+
 ## [0.1.0-beta.1] - 2026-12-28
 
 ### Phase 14 — Larity Labs rebranding and private beta qualification

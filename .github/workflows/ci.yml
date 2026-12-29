@@ -96,7 +96,7 @@ jobs:
           $env:FRACKTAL_HOME = Join-Path $env:RUNNER_TEMP "fracktal-app-home"
           & $exe version 2>&1 | ForEach-Object { Write-Host $_ }
           $version = (& $exe version 2>&1 | Select-Object -Last 1).ToString().Trim()
-          if ($LASTEXITCODE -ne 0 -or $version -ne "0.1.0b1") { Write-Host "::error::Unexpected exe version: $version"; throw "Unexpected exe version: $version" }
+          if ($LASTEXITCODE -ne 0 -or $version -ne "0.1.0b2") { Write-Host "::error::Unexpected exe version: $version"; throw "Unexpected exe version: $version" }
           & $exe setup --project-dir . --project-id ci-standalone --agent freebuff --db ci_standalone.sqlite 2>&1 | Tee-Object -FilePath exe-setup.log | Select-Object -Last 5 | ForEach-Object { Write-Host $_ }
           if ($LASTEXITCODE -ne 0) { Get-Content exe-setup.log -Tail 30 | ForEach-Object { Write-Host "::error::$_" }; throw "exe setup failed" }
           & $exe diagnostics --db ci_standalone.sqlite 2>&1 | Tee-Object -FilePath exe-diagnostics.log | Select-Object -Last 3 | ForEach-Object { Write-Host $_ }
@@ -155,7 +155,7 @@ jobs:
             Write-Host "Installed files:"; Get-ChildItem $installDir | ForEach-Object { Write-Host $_.Name }
             $versionOut = (& $installedExe version 2>&1 | Out-String).Trim()
             Write-Host "Installed version output: [$versionOut]"
-            if ($versionOut -ne "0.1.0b1") { throw "Installed exe version mismatch: $versionOut" }
+            if ($versionOut -ne "0.1.0b2") { throw "Installed exe version mismatch: $versionOut" }
             if (-not (Test-Path (Join-Path $installDir "docs\quickstart.md"))) { throw "Docs missing from install" }
             $env:FRACKTAL_HOME = Join-Path $env:RUNNER_TEMP "fracktal-installed-home"
             & $installedExe diagnostics --db "$env:FRACKTAL_HOME\memory.db" 2>&1 | Out-Host
@@ -178,15 +178,15 @@ jobs:
       - name: Stage portable bundle and checksums
         shell: pwsh
         run: |
-          $portableDir = "dist\portable\Fracktal-0.1.0-beta.1-windows-x64"
+          $portableDir = "dist\portable\Fracktal-0.1.0-beta.2-windows-x64"
           New-Item -ItemType Directory -Force -Path "$portableDir\docs" | Out-Null
           Copy-Item dist\fracktal.exe $portableDir
           Copy-Item LICENSE, NOTICE $portableDir
           Copy-Item docs\beta\quickstart.md, docs\beta\install_windows.md, docs\beta\troubleshooting.md, docs\beta\known_limitations.md, docs\beta\backup_recovery.md, docs\beta\branding.md $portableDir\docs
           Copy-Item scripts\windows\install_portable.ps1 $portableDir
           Copy-Item packaging\output\Fracktal-Setup-*.exe dist
-          Compress-Archive -Path $portableDir -DestinationPath dist\Fracktal-0.1.0-beta.1-windows-x64-portable.zip -Force
-          Get-FileHash dist\fracktal.exe, dist\Fracktal-Setup-*.exe, dist\Fracktal-0.1.0-beta.1-windows-x64-portable.zip -Algorithm SHA256 |
+          Compress-Archive -Path $portableDir -DestinationPath dist\Fracktal-0.1.0-beta.2-windows-x64-portable.zip -Force
+          Get-FileHash dist\fracktal.exe, dist\Fracktal-Setup-*.exe, dist\Fracktal-0.1.0-beta.2-windows-x64-portable.zip -Algorithm SHA256 |
             ForEach-Object { "$($_.Hash.ToLower())  $($_.Path | Split-Path -Leaf)" } | Set-Content dist\SHA256SUMS-windows.txt
           Get-Content dist\SHA256SUMS-windows.txt
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### Windows standalone SHA-256"
@@ -199,7 +199,7 @@ jobs:
           path: |
             dist/fracktal.exe
             dist/Fracktal-Setup-*.exe
-            dist/Fracktal-0.1.0-beta.1-windows-x64-portable.zip
+            dist/Fracktal-0.1.0-beta.2-windows-x64-portable.zip
             dist/SHA256SUMS-windows.txt
             dist/release_manifest.json
             packaging/output/*

@@ -41,6 +41,8 @@ from .config import (
 )
 from .onboarding import AGENTS, configure_agent, detect_environment, run_diagnostics, test_agent_connection
 from .store import FracktalStore, StoreError
+from . import intelligence
+from . import transfer as transfer_mod
 
 ASSET_DIR = Path(__file__).resolve().parent / "desktop_assets"
 COOKIE_NAME = "fracktal_desktop"
@@ -48,6 +50,9 @@ MAX_BODY_BYTES = 8 * 1024 * 1024
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 STATIC_FILES = {
     "app.js": "application/javascript; charset=utf-8",
+    "core.js": "application/javascript; charset=utf-8",
+    "views-ops.js": "application/javascript; charset=utf-8",
+    "views-intel.js": "application/javascript; charset=utf-8",
     "style.css": "text/css; charset=utf-8",
     "logo.svg": "image/svg+xml",
     "favicon.svg": "image/svg+xml",
@@ -576,11 +581,25 @@ class DesktopApp:
                     detected_projects.append({"project_dir": path, "project_id": project})
             item["configured_projects"] = detected_projects
             agents.append(item)
+        connected = self._connected_agents(cfg)
+        center = intelligence.agent_center(self.store(), cfg, AGENTS, env, connected)
+        reports = {report["id"]: report for report in center["reports"]}
+        for item in agents:
+            report = reports.get(item["id"], {})
+            for key in (
+                "detected", "status", "assigned_projects", "session_activity",
+                "recent_memory_operations", "last_checkpoint", "context_requests",
+                "agent_specific_memory", "shared_project_knowledge", "connection_errors",
+                "last_connection_test",
+            ):
+                item[key] = report.get(key)
         return {
             "agents": agents,
             "detected": env.get("agents_detected", []),
             "projects": [{"project_dir": path, "project_id": pid} for path, pid in projects.items()],
-            "connected": self._connected_agents(cfg),
+            "connected": connected,
+            "connection_tests": center.get("connection_tests", []),
+            "last_connection_test": center.get("last_connection_test"),
             "troubleshooting": [
                 "Restart your agent after changing MCP configuration.",
                 "Verify the Python path in the config is the same environment that has fracktal installed.",
@@ -665,6 +684,144 @@ class DesktopApp:
 
     def activity(self, limit: int = 50) -> List[Dict[str, Any]]:
         return self.store().list_audit_log(limit=min(200, max(1, limit)))
+
+    # -- API: Phase 15 intelligence ------------------------------------
+    def atlas(self, query: Dict[str, List[str]]) -> Dict[str, Any]:
+        def one(key: str, default: Optional[str] = None) -> Optional[str]:
+            values = query.get(key)
+            return values[0] if values else default
+
+        def to_int(key: str, default: int) -> int:
+            try:
+                return int(one(key, str(default)) or default)
+            except ValueError:
+                return default
+
+        kinds = [k.strip() for k in (one("kinds", "") or "").split(",") if k.strip()] or None
+        return intelligence.build_atlas(
+            self.store(),
+            project_id=one("project_id") or None,
+            kinds=kinds,
+            state=one("state") or None,
+            memory_type=one("memory_type") or None,
+            agent_id=one("agent_id") or None,
+            session_id=one("session_id") or None,
+            query=one("query") or None,
+            max_nodes=to_int("max_nodes", 600),
+            max_events=to_int("max_events", 400),
+        )
+
+    def timeline(self, project_id: str, limit: int = 200) -> Dict[str, Any]:
+        if not project_id:
+            raise ValueError("project_id is required")
+        return intelligence.build_timeline(self.store(), project_id, limit=limit)
+
+    def checkpoint_preview(self, checkpoint_id: str) -> Dict[str, Any]:
+        return intelligence.preview_restore(self.store(), checkpoint_id)
+
+    def checkpoint_compare(self, a_id: str, b_id: str) -> Dict[str, Any]:
+        if not a_id or not b_id:
+            raise ValueError("a and b checkpoint ids are required")
+        return intelligence.compare_checkpoints(self.store(), a_id, b_id)
+
+    def context_inspect(self, body: Dict[str, Any]) -> Dict[str, Any]:
+        project_id = str(body.get("project_id") or "").strip()
+        if not project_id:
+            raise ValueError("project_id is required")
+        try:
+            budget = int(body.get("token_budget", 1500))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("token_budget must be an integer") from exc
+        return intelligence.inspect_context(
+            self.store(),
+            project_id,
+            query=body.get("query"),
+            token_budget=budget,
+            mode=str(body.get("mode") or "expanded"),
+            agent_id=body.get("agent_id") or None,
+            include_private=bool(body.get("include_private", True)),
+            include_conventional=bool(body.get("include_conventional", True)),
+        )
+
+    def fractal(self, query: Dict[str, List[str]]) -> Dict[str, Any]:
+        def one(key: str, default: Optional[str] = None) -> Optional[str]:
+            values = query.get(key)
+            return values[0] if values else default
+
+        def to_int(key: str, default: int) -> int:
+            try:
+                return int(one(key, str(default)) or default)
+            except ValueError:
+                return default
+
+        return intelligence.fractal_overview(
+            self.store(),
+            project_id=one("project_id") or None,
+            record_limit=max(1, min(500, to_int("record_limit", 120))),
+            rule_limit=max(1, min(200, to_int("rule_limit", 40))),
+            chunk_limit=max(1, min(200, to_int("chunk_limit", 24))),
+            template_limit=max(1, min(200, to_int("template_limit", 24))),
+        )
+
+    def fractal_record(self, project_id: str, record_id: str) -> Dict[str, Any]:
+        if not project_id or not record_id:
+            raise ValueError("project_id and record_id are required")
+        return intelligence.fractal_record_detail(self.store(), project_id, record_id)
+
+    def briefing(self, project_id: str) -> Dict[str, Any]:
+        if not project_id:
+            raise ValueError("project_id is required")
+        return intelligence.build_briefing(self.store(), project_id)
+
+    def briefing_markdown(self, project_id: str) -> str:
+        return intelligence.briefing_markdown(self.briefing(project_id))
+
+    def sessions(self, project_id: Optional[str], limit: int = 100) -> Dict[str, Any]:
+        return {"project_id": project_id, "sessions": intelligence.list_sessions(self.store(), project_id=project_id, limit=limit)}
+
+    def session_replay(self, project_id: str, session_id: str, query: Dict[str, List[str]]) -> Optional[Dict[str, Any]]:
+        if not project_id or not session_id:
+            raise ValueError("project_id and session_id are required")
+        kinds = [k.strip() for k in ((query.get("kinds") or [""])[0]).split(",") if k.strip()] or None
+        query_text = (query.get("query") or [""])[0]
+        agent_id = (query.get("agent_id") or [None])[0] or None
+        return intelligence.build_replay(
+            self.store(), project_id, session_id, query=query_text, kinds=kinds, agent_id=agent_id
+        )
+
+    def continuity_export(self, body: Dict[str, Any]) -> Dict[str, Any]:
+        project_id = str(body.get("project_id") or "").strip()
+        if not project_id:
+            raise ValueError("project_id is required")
+        passphrase = body.get("passphrase") or None
+        if passphrase is not None and not isinstance(passphrase, str):
+            raise ValueError("passphrase must be a string")
+        return transfer_mod.seal_working_set(
+            self.store(), project_id, passphrase=passphrase, machine=body.get("machine") or None
+        )
+
+    def continuity_inspect(self, body: Dict[str, Any]) -> Dict[str, Any]:
+        envelope = body.get("envelope")
+        if not isinstance(envelope, dict):
+            raise ValueError("envelope is required")
+        try:
+            return transfer_mod.inspect_transfer(envelope, passphrase=body.get("passphrase") or None)
+        except transfer_mod.TransferError as exc:
+            raise ValueError(str(exc)) from exc
+
+    def continuity_import(self, body: Dict[str, Any]) -> Dict[str, Any]:
+        envelope = body.get("envelope")
+        if not isinstance(envelope, dict):
+            raise ValueError("envelope is required")
+        try:
+            payload = transfer_mod.open_envelope(envelope, passphrase=body.get("passphrase") or None)
+            return transfer_mod.import_working_set(
+                self.store(), payload,
+                project_id=body.get("project_id") or None,
+                on_conflict=str(body.get("on_conflict") or "skip"),
+            )
+        except transfer_mod.TransferError as exc:
+            raise ValueError(str(exc)) from exc
 
 
 class DesktopHandler(BaseHTTPRequestHandler):
@@ -935,12 +1092,108 @@ class DesktopHandler(BaseHTTPRequestHandler):
         if method == "POST" and len(rest) == 3 and rest[0] == "checkpoints" and rest[2] == "restore":
             body = self._body_json()
             mode = body.get("mode", "restore")
+            if mode not in {"restore", "rollback"}:
+                raise ValueError("mode must be 'restore' or 'rollback'")
+            # Always make a backup before a restore or rollback.
+            backup = app.create_backup()
             store = app.store()
             if mode == "rollback":
                 result = store.rollback_to_checkpoint(rest[1], summary=body.get("summary"))
             else:
                 result = store.restore_checkpoint(rest[1])
+            result["backup"] = backup
             self._json(200, result)
+            return
+        if method == "GET" and rest == ["checkpoints", "compare"]:
+            a_id = (query.get("a") or [""])[0]
+            b_id = (query.get("b") or [""])[0]
+            try:
+                self._json(200, app.checkpoint_compare(a_id, b_id))
+            except ValueError as exc:
+                self._error(404 if "not found" in str(exc).lower() else 400, str(exc))
+            return
+        if method == "GET" and len(rest) == 3 and rest[0] == "checkpoints" and rest[2] == "preview":
+            try:
+                self._json(200, app.checkpoint_preview(rest[1]))
+            except ValueError as exc:
+                self._error(404 if "not found" in str(exc).lower() else 400, str(exc))
+            return
+        if method == "GET" and rest == ["atlas"]:
+            self._json(200, app.atlas(query))
+            return
+        if method == "GET" and rest == ["timeline"]:
+            project_id = (query.get("project_id") or [""])[0]
+            try:
+                limit = int((query.get("limit") or ["200"])[0])
+            except ValueError:
+                limit = 200
+            self._json(200, app.timeline(project_id, limit=max(1, min(500, limit))))
+            return
+        if method == "POST" and rest == ["context", "inspect"]:
+            try:
+                self._json(200, app.context_inspect(self._body_json()))
+            except ValueError as exc:
+                self._error(400, str(exc))
+            return
+        if method == "GET" and rest == ["fractal"]:
+            self._json(200, app.fractal(query))
+            return
+        if method == "GET" and rest == ["fractal", "record"]:
+            project_id = (query.get("project_id") or [""])[0]
+            record_id = (query.get("record_id") or [""])[0]
+            try:
+                self._json(200, app.fractal_record(project_id, record_id))
+            except ValueError as exc:
+                self._error(404 if "not found" in str(exc).lower() else 400, str(exc))
+            return
+        if method == "GET" and rest == ["briefing"]:
+            project_id = (query.get("project_id") or [""])[0]
+            try:
+                if (query.get("format") or ["json"])[0] == "md":
+                    text = app.briefing_markdown(project_id)
+                    filename = f"fracktal-briefing-{project_id}.md".replace(" ", "_")
+                    self._send(
+                        200, text.encode("utf-8"), content_type="text/markdown; charset=utf-8",
+                        extra_headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+                    )
+                else:
+                    self._json(200, app.briefing(project_id))
+            except ValueError as exc:
+                self._error(400, str(exc))
+            return
+        if method == "GET" and rest == ["sessions"]:
+            project_id = (query.get("project_id") or [None])[0] or None
+            try:
+                limit = int((query.get("limit") or ["100"])[0])
+            except ValueError:
+                limit = 100
+            self._json(200, app.sessions(project_id, limit=max(1, min(500, limit))))
+            return
+        if method == "GET" and len(rest) == 3 and rest[0] == "sessions" and rest[2] == "replay":
+            project_id = (query.get("project_id") or [""])[0]
+            replay = app.session_replay(project_id, rest[1], query)
+            if replay is None:
+                self._error(404, "Session not found for this project")
+            else:
+                self._json(200, replay)
+            return
+        if method == "POST" and rest == ["continuity", "export"]:
+            try:
+                self._json(200, app.continuity_export(self._body_json()))
+            except ValueError as exc:
+                self._error(400, str(exc))
+            return
+        if method == "POST" and rest == ["continuity", "inspect"]:
+            try:
+                self._json(200, app.continuity_inspect(self._body_json()))
+            except ValueError as exc:
+                self._error(400, str(exc))
+            return
+        if method == "POST" and rest == ["continuity", "import"]:
+            try:
+                self._json(200, app.continuity_import(self._body_json()))
+            except ValueError as exc:
+                self._error(400, str(exc))
             return
         if method == "GET" and rest == ["health"]:
             project_id = (query.get("project_id") or [None])[0] or None
@@ -982,6 +1235,21 @@ class DesktopHandler(BaseHTTPRequestHandler):
             body = self._body_json()
             db_path = body.get("db_path") or str(app.db_path())
             result = app._run_with_timeout(lambda: test_agent_connection(str(db_path)), timeout=40.0)
+            result["tested_at"] = time.time()
+            try:
+                app.store().audit(
+                    "agent_connection_test",
+                    agent_id=str(body.get("agent") or "mcp"),
+                    detail={
+                        "connected": bool(result.get("connected")),
+                        "tool_count": result.get("tool_count"),
+                        "latency_ms": result.get("latency_ms"),
+                        "error": result.get("error"),
+                        "agent_id": str(body.get("agent") or "mcp"),
+                    },
+                )
+            except Exception:
+                pass
             self._json(200, result)
             return
         if method == "GET" and rest == ["settings"]:

@@ -1,8 +1,36 @@
-# Known Limitations (0.1.0-beta.1)
+# Known Limitations (0.1.0-beta.2)
 
 This list is deliberately direct. Nothing here is hidden from the beta.
 
-## Not verified in this build environment
+## Phase 15 blockers (not verified in this environment)
+
+- **Physical CyberGeek and KAMRUI qualification**: not run. The qualification
+  VM has no SSH keys/configuration, no `cybergeek` or `kamrui` host resolution
+  and no remote environment variables. Scripts `scripts/qualify_cybergeek.ps1`
+  and `scripts/qualify_kamrui.sh` are provided; see
+  `physical_qualification.md`. CI results are not physical hardware evidence.
+- **Real-agent evaluation (24 scenarios, 11 held-out)**: not run. No Freebuff
+  CLI, Codex, Claude Code, Cursor, Ollama or model API keys exist here. Actual
+  task success, tool calls and input/output token savings are unknown; token
+  values in the UI are estimates, not measured end-to-end savings.
+- **Repository transfer**: still under `Betti-Labs/FRACKTAL`.
+  `laritylabs/FRACKTAL` returned HTTP 404 and no GitHub admin authorization is
+  available here. Exact remaining steps are in `repository_transfer.md`.
+- **Demonstration video**: no screen-recording tool was available for a
+  narrated end-to-end recording. Actual browser screenshots of every major
+  interface are in `docs/screenshots/phase15/`; they are not mockups.
+- **Physical Windows GUI click-through and SmartScreen**: installer silent
+  install/uninstall runs in CI and the qualification script covers shortcuts
+  and the UI API, but a human click-through on CyberGeek is still required.
+- **Transfer cryptography**: the standard-library PBKDF2/HMAC encryption
+  envelope is not externally audited. Use strong passphrases and trusted
+  channels; never expose a memory server to a network.
+- **Full-history export memory**: the legacy JSON export is an explicit user
+  action and loads the project into memory (about 391 MB peak at 100k
+  synthetic records). Interactive views use pagination and bounded Atlas
+  rendering instead.
+
+## Not verified in the Phase 14 build environment
 
 - **Real LLM agent evaluation**: no supported agent application or local LLM
   was available in the build VM. The 24-scenario harness (13 calibration, 11
@@ -26,7 +54,7 @@ This list is deliberately direct. Nothing here is hidden from the beta.
   can warn on first run. The executable is an x64 beta build.
 - **Linux standalone executable**: not built (the build VM's Python lacks the
   shared `libpython` that PyInstaller needs). Use the Linux package
-  (`fracktal-0.1.0-beta.1-linux-x86_64.tar.gz`), wheel or source install.
+  (`fracktal-0.1.0-beta.2-linux-x86_64.tar.gz`), wheel or source install.
 - **Repository transfer**: the GitHub repository is still under `Betti-Labs`.
   The destination `laritylabs` organization is verified; the transfer needs
   admin authorization (see `repository_transfer.md`).

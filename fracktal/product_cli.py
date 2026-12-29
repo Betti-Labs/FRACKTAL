@@ -329,6 +329,53 @@ def cmd_version(args: argparse.Namespace) -> int:
     return 0
 
 
+def _transfer_passphrase(args: argparse.Namespace) -> Optional[str]:
+    if getattr(args, "passphrase_file", None):
+        return Path(args.passphrase_file).expanduser().read_text(encoding="utf-8").rstrip("\r\n")
+    if getattr(args, "passphrase", None) is not None:
+        return args.passphrase
+    env_value = os.getenv("FRACKTAL_TRANSFER_PASSPHRASE")
+    return env_value if env_value else None
+
+
+def cmd_transfer(args: argparse.Namespace) -> int:
+    """User-controlled project transfer: export, inspect, import a working set."""
+    from .transfer import TransferError, export_to_file, import_from_file, inspect_transfer
+
+    passphrase = _transfer_passphrase(args)
+    try:
+        if args.action == "export":
+            if not args.project_id:
+                raise SystemExit("Pass --project-id")
+            if not args.output:
+                raise SystemExit("Pass --output")
+            store = _open_store(args.db)
+            result = export_to_file(
+                store, args.project_id, args.output, passphrase=passphrase, machine=args.machine,
+            )
+            _dump(result)
+            return 0
+        if args.action == "inspect":
+            if not args.input:
+                raise SystemExit("Pass --input")
+            _dump(inspect_transfer(args.input, passphrase=passphrase))
+            return 0
+        if args.action == "import":
+            if not args.input:
+                raise SystemExit("Pass --input")
+            store = _open_store(args.db)
+            result = import_from_file(
+                store, args.input, passphrase=passphrase,
+                project_id=args.project_id, on_conflict=args.on_conflict,
+            )
+            _dump(result)
+            return 0 if not result.get("rejected_count") else 1
+    except TransferError as exc:
+        print(json.dumps({"error": str(exc)}), file=sys.stderr)
+        return 2
+    return 0
+
+
 def cmd_serve_mcp(args: argparse.Namespace) -> int:
     """Run the MCP server over stdio (used by standalone executables)."""
     from mcp_server.server import main as server_main
@@ -463,5 +510,17 @@ def register(subparsers: Any) -> Dict[str, Callable[[argparse.Namespace], int]]:
 
     p = subparsers.add_parser("serve-mcp", help="Run the Fracktal MCP server over stdio")
     handlers["serve-mcp"] = cmd_serve_mcp
+
+    p = subparsers.add_parser("transfer", help="User-controlled cross-machine project transfer (working set export/import)")
+    p.add_argument("action", choices=["export", "inspect", "import"])
+    p.add_argument("--project-id")
+    p.add_argument("--output", "-o", help="Output transfer archive path (export)")
+    p.add_argument("--input", "-i", help="Input transfer archive path (inspect/import)")
+    p.add_argument("--passphrase", help="Optional passphrase for authentication and encryption (prefer --passphrase-file or env)")
+    p.add_argument("--passphrase-file", help="Read the passphrase from a file")
+    p.add_argument("--machine", help="Label the source machine in the transfer bundle")
+    p.add_argument("--on-conflict", choices=["skip", "keep-both", "fail"], default="skip")
+    p.add_argument("--db")
+    handlers["transfer"] = cmd_transfer
 
     return handlers

@@ -15,14 +15,14 @@ The Windows CI workflow builds and smoke-tests three artifacts in the
 
 | Artifact | Use |
 | --- | --- |
-| `Fracktal-Setup-0.1.0-beta.1.exe` | Simple installer (per-user, Start menu shortcuts, uninstall) |
-| `Fracktal-0.1.0-beta.1-windows-x64-portable.zip` | Portable folder with `fracktal.exe`, docs and `install_portable.ps1` |
+| `Fracktal-Setup-0.1.0-beta.2.exe` | Simple installer (per-user, Start menu shortcuts, uninstall) |
+| `Fracktal-0.1.0-beta.2-windows-x64-portable.zip` | Portable folder with `fracktal.exe`, docs and `install_portable.ps1` |
 | `fracktal.exe` | Single executable (CLI, MCP server, Fracktal Desktop) |
 
 Verify the checksum against `SHA256SUMS-windows.txt` before running:
 
 ```powershell
-Get-FileHash .\Fracktal-Setup-0.1.0-beta.1.exe -Algorithm SHA256
+Get-FileHash .\Fracktal-Setup-0.1.0-beta.2.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS-windows.txt
 ```
 
@@ -30,7 +30,7 @@ Get-Content .\SHA256SUMS-windows.txt
 Windows SmartScreen can show "Windows protected your PC". Choose **More info →
 Run anyway** only after the SHA-256 matches. Do not disable SmartScreen globally.
 
-Run `Fracktal-Setup-0.1.0-beta.1.exe` and follow the wizard, or extract the
+Run `Fracktal-Setup-0.1.0-beta.2.exe` and follow the wizard, or extract the
 portable zip and run `install_portable.ps1`. Then start the setup wizard from
 the Start menu (**Fracktal — Agent setup wizard**) or run:
 
@@ -45,25 +45,25 @@ delete your data.
 
 ### Option A: beta wheel (fastest)
 
-Get the wheel from `dist/` of the beta bundle (`fracktal_mcp-0.1.0b1-py3-none-any.whl`)
+Get the wheel from `dist/` of the beta bundle (`fracktal_mcp-0.1.0b2-py3-none-any.whl`)
 and verify its checksum first:
 
 ```powershell
 # Windows PowerShell
-Get-FileHash .\fracktal_mcp-0.1.0b1-py3-none-any.whl -Algorithm SHA256
+Get-FileHash .\fracktal_mcp-0.1.0b2-py3-none-any.whl -Algorithm SHA256
 # compare with SHA256SUMS.txt
 py -3.12 -m venv $HOME\.fracktal\venv
 $py = "$HOME\.fracktal\venv\Scripts\python.exe"
 & $py -m pip install --upgrade pip
-& $py -m pip install .\fracktal_mcp-0.1.0b1-py3-none-any.whl zstandard brotli
+& $py -m pip install .\fracktal_mcp-0.1.0b2-py3-none-any.whl zstandard brotli
 ```
 
 ```bash
 # Linux
-sha256sum fracktal_mcp-0.1.0b1-py3-none-any.whl   # compare with SHA256SUMS.txt
+sha256sum fracktal_mcp-0.1.0b2-py3-none-any.whl   # compare with SHA256SUMS.txt
 python3 -m venv ~/.fracktal/venv
 ~/.fracktal/venv/bin/python -m pip install --upgrade pip
-~/.fracktal/venv/bin/python -m pip install ./fracktal_mcp-0.1.0b1-py3-none-any.whl zstandard brotli
+~/.fracktal/venv/bin/python -m pip install ./fracktal_mcp-0.1.0b2-py3-none-any.whl zstandard brotli
 ```
 
 ### Option B: source checkout
