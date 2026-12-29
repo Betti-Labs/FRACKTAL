@@ -7,7 +7,7 @@ is required at runtime.
 ## One-command setup (recommended)
 
 ```bash
-git clone https://github.com/Betti-Labs/FRACKTAL.git
+git clone https://github.com/LarityLabs/FRACKTAL.git
 cd FRACKTAL
 chmod +x scripts/install.sh
 ./scripts/install.sh my-project

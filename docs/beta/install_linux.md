@@ -24,9 +24,9 @@ memory in `~/.fracktal` is kept.
 ## One-command install (source checkout)
 
 ```bash
-git clone https://github.com/Betti-Labs/FRACKTAL.git
+git clone https://github.com/LarityLabs/FRACKTAL.git
 cd FRACKTAL
-git checkout freebuff/f9c4d2fb99edf1fb7950a9fe
+git checkout freebuff/fracktal-mcp-production-revival-plan
 ./scripts/install.sh ~/src/my-project claude_code
 ```
 

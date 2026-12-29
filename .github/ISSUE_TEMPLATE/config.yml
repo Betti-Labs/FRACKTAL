@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security vulnerability
-    url: https://github.com/Betti-Labs/FRACKTAL/security/advisories/new
+    url: https://github.com/LarityLabs/FRACKTAL/security/advisories/new
     about: Report security issues privately. Do not open a public issue.
   - name: Fracktal beta documentation
-    url: https://github.com/Betti-Labs/FRACKTAL/tree/freebuff/f9c4d2fb99edf1fb7950a9fe/docs/beta
+    url: https://github.com/LarityLabs/FRACKTAL/tree/freebuff/f9c4d2fb99edf1fb7950a9fe/docs/beta
     about: Quick start, install guides, compatibility matrix, backup and recovery.

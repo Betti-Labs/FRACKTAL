@@ -6,7 +6,7 @@ account, API key or network service is required.
 ## Linux / macOS
 
 ```bash
-git clone https://github.com/Betti-Labs/FRACKTAL.git
+git clone https://github.com/LarityLabs/FRACKTAL.git
 cd FRACKTAL
 python3 -m venv .venv
 source .venv/bin/activate
@@ -23,7 +23,7 @@ python -m pip install -e ".[dev]"
 ## Windows (PowerShell)
 
 ```powershell
-git clone https://github.com/Betti-Labs/FRACKTAL.git
+git clone https://github.com/LarityLabs/FRACKTAL.git
 cd FRACKTAL
 py -3 -m venv .venv
 .venv\Scripts\Activate.ps1

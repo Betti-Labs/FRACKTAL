@@ -70,17 +70,17 @@ python3 -m venv ~/.fracktal/venv
 
 ```powershell
 # Windows PowerShell
-git clone https://github.com/Betti-Labs/FRACKTAL.git
+git clone https://github.com/LarityLabs/FRACKTAL.git
 cd FRACKTAL
-git checkout freebuff/f9c4d2fb99edf1fb7950a9fe
+git checkout freebuff/fracktal-mcp-production-revival-plan
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -ProjectDir C:\src\my-project -Agent claude_code
 ```
 
 ```bash
 # Linux
-git clone https://github.com/Betti-Labs/FRACKTAL.git
+git clone https://github.com/LarityLabs/FRACKTAL.git
 cd FRACKTAL
-git checkout freebuff/f9c4d2fb99edf1fb7950a9fe
+git checkout freebuff/fracktal-mcp-production-revival-plan
 ./scripts/install.sh ~/src/my-project claude_code
 ```
 

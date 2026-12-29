@@ -4,7 +4,7 @@
 **A Larity Labs product.**
 
 Release date: 2026-12-29. Python package version: `0.1.0b3`.
-Branch: `freebuff/f9c4d2fb99edf1fb7950a9fe` (not merged to `main`).
+Branch: `freebuff/fracktal-mcp-production-revival-plan` (not merged to `main`).
 Repository license: MIT (unchanged).
 
 ## Phase 16 — Performance, Diagnostics Center, transfer security, Larity Labs identity
@@ -45,7 +45,7 @@ Repository license: MIT (unchanged).
 **A Larity Labs product.**
 
 Release date: 2026-12-29. Python package version: `0.1.0b2`.
-Branch: `freebuff/f9c4d2fb99edf1fb7950a9fe` (not merged to `main`).
+Branch: `freebuff/fracktal-mcp-production-revival-plan` (not merged to `main`).
 Repository license: MIT (unchanged).
 
 ## Phase 15 — Intelligence Command Center and beta.2
@@ -95,7 +95,7 @@ Repository license: MIT (unchanged).
   attribution, contributor credits and Git history are preserved.
 - **Repository transfer**: destination verified as the `laritylabs` GitHub
   organization; transfer is pending admin authorization. Exact steps are in
-  `repository_transfer.md`. Repository URLs stay on `Betti-Labs/FRACKTAL`
+  `repository_transfer.md`. Repository URLs stay on `LarityLabs/FRACKTAL`
   until the transfer is confirmed.
 - **Reliability**: root cause of the intermittent Phase 13 CI test failure
   fixed. `compact_project` computed current inline bytes *after* encoding, so a

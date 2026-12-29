@@ -74,9 +74,9 @@ automated runner for the developer's Windows PC.
 ### Automated qualification runner
 
 ```powershell
-git clone https://github.com/Betti-Labs/FRACKTAL.git
+git clone https://github.com/LarityLabs/FRACKTAL.git
 cd FRACKTAL
-git checkout freebuff/f9c4d2fb99edf1fb7950a9fe
+git checkout freebuff/fracktal-mcp-production-revival-plan
 powershell -ExecutionPolicy Bypass -File .\scripts\qualify_windows.ps1 `
   -ProjectDir C:\src\FRACKTAL -ProjectId fracktal-mcp -Agent freebuff
 ```

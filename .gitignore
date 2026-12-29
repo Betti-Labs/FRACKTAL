@@ -18,3 +18,4 @@ tmp_rebuild_check/
 .validation_work/
 *.db-wal
 *.db-shm
+packaging/version.iss

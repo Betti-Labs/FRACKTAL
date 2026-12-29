@@ -34,7 +34,7 @@ This list is deliberately direct. Nothing here is hidden from the beta.
   CLI, Codex, Claude Code, Cursor, Ollama or model API keys exist here. Actual
   task success, tool calls and input/output token savings are unknown; token
   values in the UI are estimates, not measured end-to-end savings.
-- **Repository transfer**: still under `Betti-Labs/FRACKTAL`.
+- **Repository transfer**: still under `LarityLabs/FRACKTAL`.
   `laritylabs/FRACKTAL` returned HTTP 404 and no GitHub admin authorization is
   available here. Exact remaining steps are in `repository_transfer.md`.
 - **Demonstration video**: no screen-recording tool was available for a

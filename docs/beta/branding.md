@@ -112,4 +112,4 @@ settings. Use after the transfer to the Larity Labs organization:
 - Topics: `fracktal`, `mcp`, `agent-memory`, `local-first`, `sqlite`,
   `context-engineering`, `ai-infrastructure`, `larity-labs`.
 - Social preview: upload `branding/fracktal-social-preview.png`.
-- Website: `https://github.com/laritylabs/FRACKTAL`.
+- Website: `https://github.com/LarityLabs/FRACKTAL`.

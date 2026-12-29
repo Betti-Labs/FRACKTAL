@@ -28,7 +28,7 @@ setup(
     description="Fracktal — local-first persistent memory infrastructure for AI agents (recursive fractal information representation and efficient context retrieval)",
     long_description=read_readme(),
     long_description_content_type="text/markdown",
-    url="https://github.com/Betti-Labs/FRACKTAL",
+    url="https://github.com/LarityLabs/FRACKTAL",
     packages=find_packages(include=["fracktal", "fracktal.*", "mcp_server", "mcp_server.*"]),
     classifiers=[
         "Development Status :: 4 - Beta",
@@ -124,9 +124,9 @@ setup(
         "agent-memory",
     ],
     project_urls={
-        "Bug Reports": "https://github.com/Betti-Labs/FRACKTAL/issues",
-        "Source": "https://github.com/Betti-Labs/FRACKTAL",
-        "Documentation": "https://github.com/Betti-Labs/FRACKTAL/tree/main/docs",
-        "Research Paper": "https://github.com/Betti-Labs/FRACKTAL/blob/main/FRSOE_Paper_BettiLabs.md",
+        "Bug Reports": "https://github.com/LarityLabs/FRACKTAL/issues",
+        "Source": "https://github.com/LarityLabs/FRACKTAL",
+        "Documentation": "https://github.com/LarityLabs/FRACKTAL/tree/main/docs",
+        "Research Paper": "https://github.com/LarityLabs/FRACKTAL/blob/main/FRSOE_Paper_BettiLabs.md",
     },
 )

@@ -1,6 +1,6 @@
 # Fracktal MCP 2.1.0 — release notes and qualification summary
 
-Release date: 2026-12-28. Branch: `freebuff/f9c4d2fb99edf1fb7950a9fe`
+Release date: 2026-12-28. Branch: `freebuff/fracktal-mcp-production-revival-plan`
 (based on `4d62f0b`; frozen Phase 6 baseline at `596db42`).
 
 This release continues the modernization with Phases 6–12: fractal
@@ -218,13 +218,13 @@ limitations; they are not claimed as delivered.
 See `docs/install_linux.md` and `docs/install_windows.md`. Short form:
 
 ```bash
-git clone https://github.com/Betti-Labs/FRACKTAL.git && cd FRACKTAL
+git clone https://github.com/LarityLabs/FRACKTAL.git && cd FRACKTAL
 ./scripts/install.sh my-project
 # then add examples/clients/<client> config and call restore_working_set
 ```
 
 ```powershell
-git clone https://github.com/Betti-Labs/FRACKTAL.git; cd FRACKTAL
+git clone https://github.com/LarityLabs/FRACKTAL.git; cd FRACKTAL
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -ProjectId my-project
 ```
 

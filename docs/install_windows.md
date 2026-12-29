@@ -16,7 +16,7 @@ from the build environment.
 ## PowerShell setup (recommended)
 
 ```powershell
-git clone https://github.com/Betti-Labs/FRACKTAL.git
+git clone https://github.com/LarityLabs/FRACKTAL.git
 cd FRACKTAL
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 -ProjectId my-project
 ```

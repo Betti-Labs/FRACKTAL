@@ -48,9 +48,9 @@ Requirements: Python 3.11 or 3.12 on Windows 10/11 x64 or Linux. No Docker.
 Windows PowerShell (source checkout):
 
 ```powershell
-git clone https://github.com/Betti-Labs/FRACKTAL.git
+git clone https://github.com/LarityLabs/FRACKTAL.git
 cd FRACKTAL
-git checkout freebuff/f9c4d2fb99edf1fb7950a9fe
+git checkout freebuff/fracktal-mcp-production-revival-plan
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 `
   -ProjectDir C:\src\my-project -ProjectId my-project -Agent claude_code
 ```
@@ -58,9 +58,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 `
 Linux:
 
 ```bash
-git clone https://github.com/Betti-Labs/FRACKTAL.git
+git clone https://github.com/LarityLabs/FRACKTAL.git
 cd FRACKTAL
-git checkout freebuff/f9c4d2fb99edf1fb7950a9fe
+git checkout freebuff/fracktal-mcp-production-revival-plan
 ./scripts/install.sh ~/src/my-project claude_code
 ```
 
@@ -79,9 +79,9 @@ Then open the project in your agent and work. Connect more agents with
 `fracktal desktop`.
 
 > Repository note: the GitHub repository is still at
-> `github.com/Betti-Labs/FRACKTAL` while the transfer to the Larity Labs
+> `github.com/LarityLabs/FRACKTAL` while the transfer to the Larity Labs
 > organization is pending. Clone URLs will change to
-> `github.com/laritylabs/FRACKTAL` after the transfer is confirmed (see
+> `github.com/LarityLabs/FRACKTAL` after the transfer is confirmed (see
 > [repository transfer](docs/beta/repository_transfer.md)).
 
 Install, upgrade, uninstall and troubleshooting: **[beta docs](docs/beta/README.md)**
@@ -174,7 +174,7 @@ Resources: `fracktal://projects`,
   physical CyberGeek/KAMRUI results and no measured real-agent task success or
   token counts are claimed. `scripts/run_real_agent_eval.py` wrote
   `docs/beta/real_agent_eval_phase16.json` with `status: blocked`.
-- **Repository transfer**: still under `Betti-Labs/FRACKTAL`;
+- **Repository transfer**: still under `LarityLabs/FRACKTAL`;
   `laritylabs/FRACKTAL` returns 404 and no admin authorization is available.
 - **Packages**: beta.3 wheel, sdist, docs bundle, Linux package and
   qualification bundle in `dist/` with `SHA256SUMS.txt`; Windows beta.3
