@@ -201,9 +201,11 @@ def test_schema_version_bump_backs_up_old_database(tmp_path, isolated_home):
     backup = result.get("pre_upgrade_backup")
     assert backup is not None and Path(backup).exists()
     reopened = FracktalStore(db_path=db, enable_embeddings=False)
+    from fracktal.store import SCHEMA_VERSION
+
     with reopened._read() as conn:
         version = conn.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()[0]
-    assert str(version) == "3"
+    assert str(version) == str(SCHEMA_VERSION)
 
 
 def test_hook_session_end_does_not_duplicate_explicit_save(store):
