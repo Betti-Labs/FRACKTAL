@@ -54,6 +54,7 @@ STATIC_FILES = {
     "views-ops.js": "application/javascript; charset=utf-8",
     "views-intel.js": "application/javascript; charset=utf-8",
     "views-diag.js": "application/javascript; charset=utf-8",
+    "views-convergence.js": "application/javascript; charset=utf-8",
     "diag.css": "text/css; charset=utf-8",
     "style.css": "text/css; charset=utf-8",
     "logo.svg": "image/svg+xml",
@@ -778,6 +779,40 @@ class DesktopApp:
     def briefing_markdown(self, project_id: str) -> str:
         return intelligence.briefing_markdown(self.briefing(project_id))
 
+    def convergence(self, project_id: str) -> Dict[str, Any]:
+        """Development Convergence Center data for one project."""
+        if not project_id:
+            raise ValueError("project_id is required")
+        from . import convergence as cg
+        from . import aiwg as aiwg_mod
+
+        store = self.store()
+        summary = cg.project_convergence_summary(store, project_id)
+        try:
+            cfg = self.config()
+            project_dir = None
+            for path, pid in (cfg.get("projects") or {}).items():
+                if pid == project_id:
+                    project_dir = path
+                    break
+            summary["aiwg"] = aiwg_mod.integration_status(
+                store, project_id, project_dir or os.getcwd()
+            )
+        except Exception as exc:  # pragma: no cover - defensive
+            summary["aiwg"] = {"error": str(exc)}
+        return summary
+
+    def convergence_override(self, body: Dict[str, Any]) -> Dict[str, Any]:
+        intervention_id = str(body.get("intervention_id") or "").strip()
+        if not intervention_id:
+            raise ValueError("intervention_id is required")
+        from . import convergence as cg
+
+        return cg.override_intervention(
+            self.store(), intervention_id,
+            note=str(body.get("note") or ""), accepted=bool(body.get("accepted")),
+        )
+
     def sessions(self, project_id: Optional[str], limit: int = 100) -> Dict[str, Any]:
         return {"project_id": project_id, "sessions": intelligence.list_sessions(self.store(), project_id=project_id, limit=limit)}
 
@@ -1178,6 +1213,19 @@ class DesktopHandler(BaseHTTPRequestHandler):
                 self._json(200, app.fractal_record(project_id, record_id))
             except ValueError as exc:
                 self._error(404 if "not found" in str(exc).lower() else 400, str(exc))
+            return
+        if method == "GET" and rest == ["convergence"]:
+            project_id = (query.get("project_id") or [""])[0]
+            try:
+                self._json(200, app.convergence(project_id))
+            except ValueError as exc:
+                self._error(400, str(exc))
+            return
+        if method == "POST" and rest == ["convergence", "override"]:
+            try:
+                self._json(200, app.convergence_override(self._body_json()))
+            except ValueError as exc:
+                self._error(400, str(exc))
             return
         if method == "GET" and rest == ["briefing"]:
             project_id = (query.get("project_id") or [""])[0]

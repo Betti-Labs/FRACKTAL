@@ -674,6 +674,169 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         return _dumps({"error": f"Unknown action: {action}. Use import, status or export."})
 
     @server.tool()
+    def convergence_mission(
+        project_id: str,
+        action: str = "show",
+        objective: Optional[str] = None,
+        milestone: Optional[str] = None,
+        acceptance_criteria: Optional[List[Any]] = None,
+        blockers: Optional[List[Any]] = None,
+        deferred: Optional[List[Any]] = None,
+        scope_changes: Optional[List[Any]] = None,
+        acceptance_policy: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        """Show or set the persistent project mission and acceptance criteria."""
+        denied = _permission_check(project_id, "read" if action == "show" else "write")
+        if denied:
+            return denied
+        from fracktal import convergence as cg
+
+        if action == "show":
+            return _dumps(cg.get_mission(active_store, project_id))
+        if action == "set":
+            return _dumps(cg.set_mission(
+                active_store, project_id, objective=objective, milestone=milestone,
+                acceptance_criteria=acceptance_criteria, blockers=blockers, deferred=deferred,
+                scope_changes=scope_changes, acceptance_policy=acceptance_policy,
+            ))
+        return _dumps({"error": f"Unknown action: {action}. Use show or set."})
+
+    @server.tool()
+    def convergence_capability(
+        project_id: str,
+        action: str = "list",
+        name: Optional[str] = None,
+        description: str = "",
+        state: Optional[str] = None,
+        limitations: Optional[List[str]] = None,
+        dependencies: Optional[List[str]] = None,
+    ) -> str:
+        """Verified Capability Registry: list, get or register capabilities."""
+        denied = _permission_check(project_id, "read" if action in {"list", "get"} else "write")
+        if denied:
+            return denied
+        from fracktal import convergence as cg
+
+        if action == "list":
+            return _dumps(cg.list_capabilities(active_store, project_id))
+        if not name:
+            return _dumps({"error": "name is required"})
+        if action == "get":
+            return _dumps(cg.find_capability(active_store, project_id, name) or {"error": "not found"})
+        if action == "register":
+            return _dumps(cg.register_capability(
+                active_store, project_id, name, description=description,
+                state=state or "proposed", limitations=limitations, dependencies=dependencies,
+            ))
+        return _dumps({"error": f"Unknown action: {action}. Use list, get or register."})
+
+    @server.tool()
+    def convergence_verify(
+        project_id: str,
+        capability: str,
+        result: str = "passed",
+        summary: str = "",
+        test_name: Optional[str] = None,
+        files: Optional[Dict[str, str]] = None,
+        dependencies: Optional[Dict[str, Any]] = None,
+        config: Optional[Dict[str, Any]] = None,
+        environment: Optional[Dict[str, Any]] = None,
+        acceptance_criteria: Optional[List[str]] = None,
+        source_revision: Optional[str] = None,
+        provenance: str = "",
+    ) -> str:
+        """Record immutable verification evidence for a capability."""
+        denied = _permission_check(project_id, "write")
+        if denied:
+            return denied
+        from fracktal import convergence as cg
+
+        return _dumps(cg.record_verification(
+            active_store, project_id, capability, result=result, summary=summary,
+            test_name=test_name, files=files, dependencies=dependencies, config=config,
+            environment=environment, acceptance_criteria=acceptance_criteria,
+            source_revision=source_revision, provenance=provenance,
+        ))
+
+    @server.tool()
+    def convergence_impact(project_id: str, action: str = "plan") -> str:
+        """Change impact, incremental verification plan and completion readiness."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
+        from fracktal import convergence as cg
+
+        if action == "impact":
+            return _dumps(cg.change_impact(active_store, project_id, apply=False))
+        if action == "plan":
+            return _dumps(cg.incremental_verification_plan(active_store, project_id))
+        if action == "completion":
+            return _dumps(cg.assess_completion(active_store, project_id))
+        return _dumps({"error": f"Unknown action: {action}. Use impact, plan or completion."})
+
+    @server.tool()
+    def convergence_failed_approach(
+        project_id: str,
+        action: str = "find",
+        objective: str = "",
+        approach: str = "",
+        implementation: str = "",
+        observed_failure: str = "",
+        evidence: Optional[List[str]] = None,
+        root_cause: str = "",
+        conditions: Optional[Dict[str, Any]] = None,
+        viable_if: str = "",
+        proposal: Optional[str] = None,
+    ) -> str:
+        """Record or retrieve Failed Approach Intelligence. Advisory only."""
+        denied = _permission_check(project_id, "read" if action == "find" else "write")
+        if denied:
+            return denied
+        from fracktal import convergence as cg
+
+        if action == "find":
+            return _dumps(cg.find_failed_approaches(active_store, project_id, proposal or approach))
+        if action == "record":
+            return _dumps(cg.record_failed_approach(
+                active_store, project_id, objective, approach, implementation=implementation,
+                observed_failure=observed_failure, evidence=evidence, root_cause=root_cause,
+                conditions=conditions, viable_if=viable_if,
+            ))
+        return _dumps({"error": f"Unknown action: {action}. Use find or record."})
+
+    @server.tool()
+    def convergence_context(project_id: str, task: str, token_budget: int = 1200) -> str:
+        """Compile task-aware context: objective, constraints, verified work, failures, changes, next action."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
+        from fracktal import convergence as cg
+
+        return _dumps(cg.compile_context(active_store, project_id, task, token_budget=token_budget))
+
+    @server.tool()
+    def convergence_loops(project_id: str) -> str:
+        """Detect repeated development work. Advisory; never blocks work."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
+        from fracktal import convergence as cg
+
+        detected = cg.detect_loops(active_store, project_id, persist=False)
+        detected["open_interventions"] = cg.list_interventions(active_store, project_id)
+        return _dumps(detected)
+
+    @server.tool()
+    def convergence_scope(project_id: str, proposal: str) -> str:
+        """Classify a proposed addition against mission criteria; never makes it mandatory."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
+        from fracktal import convergence as cg
+
+        return _dumps(cg.evaluate_scope_change(active_store, project_id, proposal))
+
+    @server.tool()
     def compact_memory(
         project_id: str,
         use_repair: bool = True,

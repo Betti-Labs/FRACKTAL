@@ -1,0 +1,286 @@
+{
+  "aiwg_integration": {
+    "aiwg_config_unchanged": true,
+    "connected_after_setup": true,
+    "imported_artifacts": [
+      "aiwg.config"
+    ],
+    "installed_aiwg": {
+      "compatibility": "validated",
+      "compatible": true,
+      "executable": "C:\\Users\\goryg\\.npm-global\\aiwg.cmd",
+      "installed": true,
+      "package_path": "C:\\Users\\goryg\\.npm-global\\node_modules\\aiwg",
+      "source": "package.json",
+      "troubleshooting": null,
+      "version": "2026.11.0"
+    },
+    "integration_enabled": true,
+    "latest_stable_checked": false,
+    "latest_stable_note": "Latest registry lookup was unavailable offline; installed version validated is 2026.11.0.",
+    "onboarding_init": {
+      "created": [
+        ".aiwg\\aiwg.config",
+        "AIWG.md",
+        "WORKSPACE.md"
+      ],
+      "exit_code": 0,
+      "note": "Ran actual installed AIWG CLI in a temporary project.",
+      "ran": true,
+      "stderr_tail": ""
+    },
+    "removal_clean": true,
+    "working_set_written": true
+  },
+  "context_comparison": {
+    "compilers": {
+      "aiwg_only_fixture": {
+        "coverage_count": 0,
+        "critical_fact_coverage": {
+          "blocker": false,
+          "failed_approach": false,
+          "next_action_or_change": false,
+          "objective": false,
+          "verified_capability": false
+        },
+        "estimated_tokens": 45,
+        "median_latency_ms": null
+      },
+      "convergence_context_compiler": {
+        "coverage_count": 5,
+        "critical_fact_coverage": {
+          "blocker": true,
+          "failed_approach": true,
+          "next_action_or_change": true,
+          "objective": true,
+          "verified_capability": true
+        },
+        "estimated_tokens": 181,
+        "median_latency_ms": 74.814,
+        "records_sources": 12
+      },
+      "existing_fractal_context": {
+        "coverage_count": 0,
+        "critical_fact_coverage": {
+          "blocker": false,
+          "failed_approach": false,
+          "next_action_or_change": false,
+          "objective": false,
+          "verified_capability": false
+        },
+        "estimated_tokens": 149,
+        "median_latency_ms": 27.257
+      },
+      "existing_standard_context": {
+        "coverage_count": 0,
+        "critical_fact_coverage": {
+          "blocker": false,
+          "failed_approach": false,
+          "next_action_or_change": false,
+          "objective": false,
+          "verified_capability": false
+        },
+        "estimated_tokens": 581,
+        "median_latency_ms": 14.395
+      },
+      "recent_history_only": {
+        "coverage_count": 0,
+        "critical_fact_coverage": {
+          "blocker": false,
+          "failed_approach": false,
+          "next_action_or_change": false,
+          "objective": false,
+          "verified_capability": false
+        },
+        "estimated_tokens": 66,
+        "median_latency_ms": 2.995
+      }
+    },
+    "note": "No downstream task-outcome or token-savings claim is made from synthetic context. Real-agent results are unavailable.",
+    "task": "Use zip self-extractor for the installer after rename",
+    "token_budget": 600,
+    "token_estimate_method": "fracktal.codec.estimate_tokens (not provider billing tokens)"
+  },
+  "duration_seconds": 10.209,
+  "generated_at": "2026-12-29T19:27:29Z",
+  "host": {
+    "platform": "win32",
+    "python": "3.13.2"
+  },
+  "incremental_verification": {
+    "affected_test_recall": 1.0,
+    "avoided_fraction": 0.6667,
+    "baseline": {
+      "avoided_test_names": [
+        "test_module_0",
+        "test_module_1",
+        "test_module_2",
+        "test_module_3",
+        "test_module_4",
+        "test_module_5"
+      ],
+      "known_tests": 6,
+      "note": "Avoided means not recommended by this plan. Security, regression and acceptance gates are never skipped by file hashes alone.",
+      "recommended_tests": 0,
+      "tests_not_recommended": 6
+    },
+    "changed_files": 2,
+    "defect_detection_on_controlled_change": "all affected tests recommended",
+    "expected_tests": [
+      "test_module_1",
+      "test_module_4"
+    ],
+    "full_campaign_reasons": [],
+    "full_campaign_release_sensitive": false,
+    "known_tests": 6,
+    "note": "Avoided means tests not recommended for this controlled change. Security/release gates still demand a full campaign.",
+    "recommended_tests": [
+      "test_module_1",
+      "test_module_4"
+    ],
+    "tests_avoided": 4,
+    "unknown_file_forces_full_campaign": true
+  },
+  "invalidation_correctness": {
+    "accuracy": 1.0,
+    "checks": [
+      {
+        "actual": "valid",
+        "detail": "",
+        "expected": "valid",
+        "pass": true,
+        "scenario": "unchanged_inputs"
+      },
+      {
+        "actual": "invalidated",
+        "detail": "",
+        "expected": "invalidated",
+        "pass": true,
+        "scenario": "file_changed"
+      },
+      {
+        "actual": "True",
+        "detail": "",
+        "expected": "True",
+        "pass": true,
+        "scenario": "affected_test_recommended"
+      },
+      {
+        "actual": "valid",
+        "detail": "",
+        "expected": "valid",
+        "pass": true,
+        "scenario": "fresh_evidence_valid"
+      },
+      {
+        "actual": "valid",
+        "detail": "",
+        "expected": "valid",
+        "pass": true,
+        "scenario": "dependency_verified"
+      },
+      {
+        "actual": "invalidated",
+        "detail": "",
+        "expected": "invalidated",
+        "pass": true,
+        "scenario": "dependency_changed"
+      },
+      {
+        "actual": "valid",
+        "detail": "",
+        "expected": "valid",
+        "pass": true,
+        "scenario": "config_verified"
+      },
+      {
+        "actual": "invalidated",
+        "detail": "",
+        "expected": "invalidated",
+        "pass": true,
+        "scenario": "config_changed"
+      },
+      {
+        "actual": "invalidated",
+        "detail": "",
+        "expected": "invalidated",
+        "pass": true,
+        "scenario": "environment_changed"
+      },
+      {
+        "actual": "requires_revalidation",
+        "detail": "",
+        "expected": "requires_revalidation",
+        "pass": true,
+        "scenario": "missing_dependency_state"
+      },
+      {
+        "actual": "invalidated",
+        "detail": "",
+        "expected": "invalidated",
+        "pass": true,
+        "scenario": "file_removed"
+      },
+      {
+        "actual": "True",
+        "detail": "",
+        "expected": "True",
+        "pass": true,
+        "scenario": "unknown_changed_file_campaign"
+      },
+      {
+        "actual": "invalidated",
+        "detail": "",
+        "expected": "invalidated",
+        "pass": true,
+        "scenario": "explicit_human_invalidation"
+      }
+    ],
+    "checks_passed": 13,
+    "checks_total": 13,
+    "false_negative_risk": "Unknown inputs never become valid; they require revalidation."
+  },
+  "loop_detection": {
+    "edits_without_progress_detected": true,
+    "false_negatives": 0,
+    "false_positive_scenarios": 0,
+    "false_positives": 0,
+    "negative_scenario_kinds_detected": [],
+    "negative_scenarios": 5,
+    "note": "Labeled deterministic fixture, not real agent conversations. All interventions are advisory.",
+    "positive_detected_kinds": [
+      "reopened_decision",
+      "repeated_audit_unchanged",
+      "repeated_failed_approach",
+      "repeated_task"
+    ],
+    "positive_expected_kinds": [
+      "reopened_decision",
+      "repeated_audit_unchanged",
+      "repeated_failed_approach",
+      "repeated_task"
+    ],
+    "precision": 1.0,
+    "recall": 1.0,
+    "true_positives": 4
+  },
+  "phase": 18,
+  "phase17_baseline": {
+    "reason": "Existing Phase 17 machine-readable results remain in docs/beta; no architecture was changed in Phase 18.",
+    "reproduced_full_1m": false,
+    "source_files": [
+      "docs/beta/stress_phase17.json",
+      "docs/beta/phase17_million_measure.json"
+    ]
+  },
+  "real_agent_experiments": {
+    "input_tokens": null,
+    "note": "No agent token or task-success claims are made.",
+    "output_tokens": null,
+    "reason": "No supported agent CLI (Claude Code, Codex, Cursor agent) or model API key is available in this environment.",
+    "redundant_work_reduction": null,
+    "run": false,
+    "task_completion_rate": null,
+    "time_to_completion": null
+  }
+}

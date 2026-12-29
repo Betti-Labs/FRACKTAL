@@ -384,6 +384,132 @@ def cmd_serve_mcp(args: argparse.Namespace) -> int:
     return 0
 
 
+def _parse_map(value: Optional[str]) -> Dict[str, Any]:
+    if not value:
+        return {}
+    text = value.strip()
+    if text.startswith("{"):
+        data = json.loads(text)
+        if not isinstance(data, dict):
+            raise ValueError("Expected a JSON object")
+        return data
+    result: Dict[str, Any] = {}
+    for part in text.split(","):
+        if not part.strip():
+            continue
+        if "=" not in part:
+            raise ValueError(f"Expected key=value in: {part}")
+        key, val = part.split("=", 1)
+        result[key.strip()] = val.strip()
+    return result
+
+
+def cmd_integrate(args: argparse.Namespace) -> int:
+    from . import aiwg
+    from .config import default_project_id, project_for_path
+
+    cfg = load_config()
+    root = Path(args.project_dir or os.getcwd()).expanduser().resolve()
+    project_id = args.project_id or project_for_path(root, cfg) or default_project_id(root)
+    if args.disable:
+        _dump(aiwg.remove_integration(root, aiwg_dir=args.aiwg_dir))
+        return 0
+    store = None if args.status else _open_store(args.db)
+    if args.status:
+        _dump(aiwg.integration_status(store, project_id, root, aiwg_dir=args.aiwg_dir))
+        return 0
+    result = aiwg.integrate(
+        store, project_id, root, aiwg_dir=args.aiwg_dir,
+        dry_run=bool(args.dry_run), import_artifacts=not args.no_import,
+        export_working_set=bool(args.export), query=args.query,
+        token_budget=args.token_budget,
+    )
+    if not result.get("ok"):
+        _dump(result)
+        return 1
+    _dump(result)
+    return 0
+
+
+def cmd_convergence(args: argparse.Namespace) -> int:
+    from . import convergence as cg
+    from .config import default_project_id
+
+    project_id = args.project_id or default_project_id()
+    store = _open_store(args.db)
+    action = args.action
+    if action == "mission-set":
+        criteria = json.loads(args.criteria) if args.criteria else None
+        deferred = json.loads(args.deferred) if args.deferred else None
+        blockers = json.loads(args.blockers) if args.blockers else None
+        policy = json.loads(args.policy) if args.policy else None
+        result = cg.set_mission(
+            store, project_id, objective=args.objective, milestone=args.milestone,
+            acceptance_criteria=criteria, deferred=deferred, blockers=blockers,
+            acceptance_policy=policy,
+        )
+    elif action == "mission-show":
+        result = cg.get_mission(store, project_id)
+    elif action == "capability-add":
+        result = cg.register_capability(
+            store, project_id, args.name, description=args.description or "",
+            state=args.state or "proposed",
+        )
+    elif action == "capability-list":
+        result = cg.list_capabilities(store, project_id)
+    elif action == "verify":
+        if not args.name:
+            raise ValueError("--name is required (capability name or id)")
+        result = cg.record_verification(
+            store, project_id, args.name, result=args.result or "passed",
+            summary=args.summary or "", test_name=args.test,
+            files=_parse_map(args.files), dependencies=_parse_map(args.deps),
+            config=_parse_map(args.config), environment=_parse_map(args.env),
+            source_revision=args.source_revision, provenance=args.provenance or "",
+        )
+    elif action == "snapshot":
+        result = cg.record_snapshot(
+            store, project_id, files=_parse_map(args.files),
+            dependencies=_parse_map(args.deps), config=_parse_map(args.config),
+            environment=_parse_map(args.env), source_revision=args.source_revision,
+        )
+    elif action == "impact":
+        result = cg.change_impact(store, project_id, apply=False)
+    elif action == "plan":
+        result = cg.incremental_verification_plan(store, project_id)
+    elif action == "failed-add":
+        evidence = json.loads(args.evidence) if args.evidence else []
+        result = cg.record_failed_approach(
+            store, project_id, args.objective or "", args.approach or "",
+            implementation=args.implementation or "", observed_failure=args.failure or "",
+            evidence=evidence, root_cause=args.root_cause or "",
+            conditions=_parse_map(args.condition), viable_if=args.viable_if or "",
+            confidence=args.confidence if args.confidence is not None else 0.5,
+        )
+    elif action == "failed-find":
+        result = cg.find_failed_approaches(store, project_id, args.proposal or "")
+    elif action == "loops":
+        result = cg.detect_loops(store, project_id, persist=False)
+    elif action == "override":
+        if not args.intervention_id:
+            raise ValueError("--intervention-id is required")
+        result = cg.override_intervention(store, args.intervention_id, note=args.note or "", accepted=bool(args.accept))
+    elif action == "scope":
+        result = cg.evaluate_scope_change(store, project_id, args.proposal or "")
+    elif action == "completion":
+        result = cg.assess_completion(store, project_id)
+    elif action == "context":
+        result = cg.compile_context(store, project_id, args.task or "", token_budget=args.token_budget)
+    elif action == "efficiency":
+        result = cg.efficiency_report(store, project_id)
+    elif action == "summary":
+        result = cg.project_convergence_summary(store, project_id)
+    else:
+        raise ValueError(f"Unknown action: {action}")
+    _dump(result)
+    return 0
+
+
 def register(subparsers: Any) -> Dict[str, Callable[[argparse.Namespace], int]]:
     """Register product commands; returns handlers keyed by command name."""
     handlers: Dict[str, Callable[[argparse.Namespace], int]] = {}
@@ -510,6 +636,63 @@ def register(subparsers: Any) -> Dict[str, Callable[[argparse.Namespace], int]]:
 
     p = subparsers.add_parser("serve-mcp", help="Run the Fracktal MCP server over stdio")
     handlers["serve-mcp"] = cmd_serve_mcp
+
+    p = subparsers.add_parser("integrate", help="Enable optional integration with an external workflow tool (AIWG)")
+    p.add_argument("target", nargs="?", default="aiwg", choices=["aiwg"])
+    p.add_argument("--project-dir", help="AIWG project directory (default: current directory)")
+    p.add_argument("--project-id")
+    p.add_argument("--aiwg-dir")
+    p.add_argument("--db")
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--status", action="store_true")
+    p.add_argument("--disable", action="store_true", help="Remove only Fracktal-owned files under .aiwg/fracktal/")
+    p.add_argument("--no-import", action="store_true", help="Do not import AIWG artifacts during setup")
+    p.add_argument("--export", action="store_true", help="Write .aiwg/fracktal/working-set.md")
+    p.add_argument("--query")
+    p.add_argument("--token-budget", type=int, default=1500)
+    handlers["integrate"] = cmd_integrate
+
+    p = subparsers.add_parser("convergence", help="Development Convergence Engine: evidence, invalidation, loops, completion, context")
+    p.add_argument("action", choices=[
+        "mission-set", "mission-show", "capability-add", "capability-list", "verify",
+        "snapshot", "impact", "plan", "failed-add", "failed-find", "loops", "override",
+        "scope", "completion", "context", "efficiency", "summary",
+    ])
+    p.add_argument("--project-id")
+    p.add_argument("--db")
+    p.add_argument("--objective")
+    p.add_argument("--milestone")
+    p.add_argument("--criteria", help="JSON list of acceptance criteria")
+    p.add_argument("--deferred", help="JSON list")
+    p.add_argument("--blockers", help="JSON list")
+    p.add_argument("--policy", help="JSON object")
+    p.add_argument("--name", help="Capability name or id")
+    p.add_argument("--description")
+    p.add_argument("--state")
+    p.add_argument("--result")
+    p.add_argument("--summary")
+    p.add_argument("--test")
+    p.add_argument("--files", help="JSON object or path=sha pairs")
+    p.add_argument("--deps", help="JSON object or key=value pairs")
+    p.add_argument("--config", help="JSON object or key=value pairs")
+    p.add_argument("--env", help="JSON object or key=value pairs")
+    p.add_argument("--source-revision")
+    p.add_argument("--provenance")
+    p.add_argument("--proposal")
+    p.add_argument("--approach")
+    p.add_argument("--implementation")
+    p.add_argument("--failure")
+    p.add_argument("--evidence", help="JSON list of evidence ids")
+    p.add_argument("--root-cause")
+    p.add_argument("--condition", help="JSON object or key=value pairs")
+    p.add_argument("--viable-if")
+    p.add_argument("--confidence", type=float)
+    p.add_argument("--intervention-id")
+    p.add_argument("--note")
+    p.add_argument("--accept", action="store_true")
+    p.add_argument("--task")
+    p.add_argument("--token-budget", type=int, default=1200)
+    handlers["convergence"] = cmd_convergence
 
     p = subparsers.add_parser("transfer", help="User-controlled cross-machine project transfer (working set export/import)")
     p.add_argument("action", choices=["export", "inspect", "import"])

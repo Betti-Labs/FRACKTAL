@@ -1,6 +1,35 @@
-# Known Limitations (0.1.0-beta.3, Phase 17)
+# Known Limitations (0.1.0-beta.3, Phase 18)
 
 This list is deliberately direct. Nothing here is hidden from the beta.
+
+## Phase 18 status
+
+- **Real-agent convergence experiments**: not run. No supported agent CLI
+  (Claude Code, Codex, Cursor agent) or model API key is available. The
+  Phase 18 results cover controlled deterministic fixtures only; no token
+  savings or task-completion improvements are claimed.
+- **Physical hardware**: KAMRUI is still not reachable; CyberGeek work ran on
+  the local Windows host. No physical qualification result JSON exists.
+- **AIWG**: integration validated with installed `2026.11.0` and earlier
+  `2026.12.6`; latest online release was not checked (offline). Root files
+  `AIWG.md` and `WORKSPACE.md` created by `aiwg init` are not imported; only
+  artifacts inside `.aiwg/` are imported.
+- **Context compiler latency**: on the Phase 18 fixture the task-aware compiler
+  took about 75 ms median vs 14 ms for existing standard context. It provides
+  mission/evidence/loop sections that existing builders do not, but it is not a
+  speed improvement. No downstream task outcome is measured.
+- **Loop detection**: deterministic text/count rules with advisory overrides.
+  A repeated note false positive found during UI seeding was fixed by limiting
+  repeated-task detection to explicit plan/task records. Real-world agent
+  conversations were not available to measure field precision.
+- **Completion assessment**: a recommendation only. It is bounded by the
+  recorded mission criteria and current evidence. It never publishes or
+  releases software.
+- **MCP server in local tests**: this host's Python lacks the `mcp` package, so
+  local MCP tests fail here; CI installs the requirements. Phase 18 MCP tools
+  were syntax-checked but not handshake-tested locally.
+- **Schema v7**: adds convergence tables. Existing databases migrate on open;
+  backup/upgrade tests cover the schema path.
 
 ## Phase 17 status
 

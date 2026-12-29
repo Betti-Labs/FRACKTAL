@@ -127,6 +127,36 @@ Raw results: `docs/aiwg_validation_results.json`. Reproduce with
 `python benchmarks/aiwg_validation.py` when the AIWG repository (with built
 `dist/`) is at `/tmp/aiwg`.
 
+## Phase 18: `fracktal integrate aiwg`
+
+AIWG stays the workflow owner. Fracktal reads `.aiwg/` artifacts and writes only
+inside `.aiwg/fracktal/`. It never edits `.aiwg/aiwg.config`.
+
+```bash
+fracktal integrate aiwg                 # detect AIWG, import .aiwg artifacts, write manifest
+fracktal integrate aiwg --dry-run       # show what would be written
+fracktal integrate aiwg --export        # also write .aiwg/fracktal/working-set.md
+fracktal integrate aiwg --status        # installation, version, connection and sync health
+fracktal integrate aiwg --disable       # remove only Fracktal-owned files under .aiwg/fracktal/
+```
+
+- Discovery checks `aiwg`, `aiwg.cmd` and common npm global locations (fixes
+  Windows Python where the extensionless launcher is not resolved by
+  `shutil.which`). Version and package path come from `node_modules/aiwg/package.json`.
+- Validated on this machine with AIWG `2026.11.0`: real `aiwg init` created
+  `.aiwg/aiwg.config`, `AIWG.md` and `WORKSPACE.md`; integration imported
+  `.aiwg/aiwg.config`, wrote `.aiwg/fracktal/integration.json` and
+  `working-set.md`, left `aiwg.config` byte-identical, reported connected, and
+  `--disable` removed only Fracktal-owned files.
+- Limit: `aiwg init` writes `AIWG.md` and `WORKSPACE.md` at project root. The
+  adapter currently imports files inside `.aiwg/` only. After `aiwg use sdlc`,
+  framework artifacts under `.aiwg/` are imported incrementally.
+- Latest stable release was not checked online in this offline session. The
+  installed version and the earlier validated `2026.12.6` CLI are the tested
+  versions; other versions are reported as unknown, not rejected.
+- Optional desktop view **Convergence → AIWG Integration** shows installation,
+  version, connection, manifest and artifact sync health.
+
 ## What remains unverified
 
 - Running AIWG deployment/workflow commands together with FRACKTAL on a live

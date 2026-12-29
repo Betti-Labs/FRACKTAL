@@ -22,6 +22,11 @@ Start here:
 | [backup_recovery.md](backup_recovery.md) | Backup, restore, rollback, export/import |
 | [build.md](build.md) | Reproducible build, artifacts, checksums, standalone executable |
 | [third_party_licenses.md](third_party_licenses.md) | Dependency licenses and distribution notes |
+| [phase18_acceptance_report.md](phase18_acceptance_report.md) | Phase 18 Development Convergence Engine results, limits and evidence |
+| [phase18_results.json](phase18_results.json) | Phase 18 machine-readable experiment results |
+| [security_phase18.md](security_phase18.md) | Phase 18 security and correctness review |
+| [../screenshots/phase18/](../screenshots/phase18/) | Phase 18 Convergence Center screenshots from the running desktop |
+| [phase17_acceptance_report.md](phase17_acceptance_report.md) | Phase 17 results, CI, packages and blockers |
 | [phase16_acceptance_report.md](phase16_acceptance_report.md) | Phase 16 results, evidence and blockers |
 | [stress_phase17.md](stress_phase17.md) | Phase 17 concurrency and million-record qualification |
 | [phase15_acceptance_report.md](phase15_acceptance_report.md) | Phase 15 highlights-first results, screenshots and blockers |

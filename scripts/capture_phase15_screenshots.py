@@ -34,6 +34,7 @@ ROUTES = [
     ("memories", "#/memories", 900),
     ("analytics", "#/analytics", 1200),
     ("diagnostics", "#/diag", 1600),
+    ("convergence", "#/convergence", 1800),
     ("settings", "#/settings", 1000),
 ]
 

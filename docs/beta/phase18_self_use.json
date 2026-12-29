@@ -1,0 +1,33 @@
+{
+  "project_id": "fracktal-phase18",
+  "note": "Recorded development-session usage of the Phase 18 engine on its own development. Real events from this session; not autonomous agent telemetry.",
+  "mission": {
+    "objective": "Help AI agents finish software projects instead of repeating work",
+    "milestone": "Phase 18 development convergence engine"
+  },
+  "verified_capabilities": [
+    {"name": "Verified Capability Registry", "evidence": "tests/test_phase18_convergence.py::test_verified_state_requires_current_passed_evidence passed"},
+    {"name": "Evidence Invalidation", "evidence": "tests/test_phase18_convergence.py::test_dependency_aware_invalidation_and_incremental_plan passed"},
+    {"name": "Loop Detection", "evidence": "tests/test_phase18_convergence.py::test_loop_detection_precision_negative_controls_and_override passed"},
+    {"name": "AIWG Integration", "evidence": "tests/test_phase18_convergence.py::test_aiwg_integration_discovery_safe_setup_and_removal and real AIWG 2026.11.0 onboarding passed"},
+    {"name": "Convergence Desktop", "evidence": "docs/screenshots/phase18/convergence.png captured from running desktop, 0 errors"}
+  ],
+  "failed_approach": {
+    "objective": "Detect AIWG on Windows",
+    "approach": "Use shutil.which(\"aiwg\") only",
+    "observed_failure": "AIWG was reported missing although aiwg was on the shell PATH",
+    "root_cause": "Windows Python did not resolve the extensionless launcher; aiwg.cmd exists beside it",
+    "viable_if": "Discovery also checks aiwg.cmd and npm-global locations",
+    "evidence": ["benchmarks/phase18/run_phase18.py"],
+    "reused": "Discovery fix applied directly; same failed approach was not repeated."
+  },
+  "engine_use_observations": [
+    "The engine's incremental plan showed that docs/report edits do not require re-running the million-record benchmark or unchanged capability tests.",
+    "The repeated-audit rule correctly required evidence inputs to be compared; identical audit inputs were detected while changed-input reruns were not flagged.",
+    "Scope classification kept optional polish and new requirements out of mandatory acceptance criteria."
+  ],
+  "limitations": [
+    "Freebuff was not connected to a running Fracktal MCP server during this session because the local Python lacks the mcp package.",
+    "The record is a usage log from development commands, not an automatic agent instrumentation trace."
+  ]
+}
