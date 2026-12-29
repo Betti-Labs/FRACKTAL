@@ -238,6 +238,12 @@ Pushed branch: `freebuff/fracktal-mcp-production-revival-plan` on
     standalone exe`. The exe printed `0.1.0b3`; the remote Phase 15 workflow
     checks for `0.1.0b2`. The wheel, bundle and exe build steps passed, so
     `cryptography` bundled correctly.
+- Second CI run `52517335875` (commit `f4857b8`, with the Windows bash test
+  fix): `ubuntu-latest / Python 3.11` **pass**, `windows-latest / Python
+  3.11` **pass**, `ubuntu-latest / Python 3.12` **pass**, `windows-latest /
+  Python 3.12` **pass**. `Windows standalone build (exe + installer)` still
+  **fails** at `Smoke test standalone exe` for the same reason: the remote
+  workflow checks for `0.1.0b2`. All four test jobs are green.
 - To finish: run `gh auth refresh -s workflow`, then push the local
   `.github/workflows/ci.yml` change (or let the PR branch include it) and
   re-run CI. The Windows installer and portable zip artifacts are produced by
