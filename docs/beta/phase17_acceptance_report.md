@@ -46,14 +46,37 @@ version changes, and the Phase 17 changes in this report.
 
 ## 2. CI results
 
-- Last remote CI run (Phase 16, run `52517335875` on `f4857b8`): all four
-  Linux and Windows Python 3.11/3.12 test jobs passed. The Windows standalone
-  job failed because the workflow checked for `0.1.0b2` against the `0.1.0b3`
-  executable.
-- The workflow fix is in local commits `f909325` and `ad3750d`. It was not
-  pushed. No Phase 17 CI result exists yet. The Windows installer, silent
-  install, upgrade check, uninstall, portable ZIP and checksum job must be
-  validated by a new CI run after the push is authorized.
+The branch was pushed to `LarityLabs/FRACKTAL` on 2026-12-29. Two runs ran:
+
+- **Run `52535655859` on `ac6040b`: failure.** The four test jobs failed only
+  on the old schema assertion in `tests/test_phase13_hardening.py` (`'3' ==
+  '6'`). The Windows standalone job passed in that run.
+- **Fix commit `d50a041`:** the test now compares against `SCHEMA_VERSION`.
+- **Run `52536394592` on `d50a041`: success.** All five jobs passed:
+
+| Job | Result | Evidence |
+| --- | --- | --- |
+| `ubuntu-latest / Python 3.11` | success | 203 passed, 1 skipped |
+| `ubuntu-latest / Python 3.12` | success | 203 passed, 1 skipped |
+| `windows-latest / Python 3.11` | success | 203 passed, 1 skipped |
+| `windows-latest / Python 3.12` | success | 203 passed, 1 skipped |
+| `Windows standalone build (exe + installer)` | success | wheel, sdist, exe, exe smoke test, Inno Setup installer, silent install, diagnostics, uninstaller, portable ZIP, SHA-256 checksums, artifact upload |
+
+Windows standalone evidence from run `52536394592`:
+
+- `fracktal version` expected and returned `0.1.0b3` (from `fracktal.__version__`).
+- Setup, diagnostics and MCP connection test exited 0.
+- Installer built with Inno Setup 6; silent install produced
+  `Installed version output: [0.1.0b3]`; diagnostics exited 0; the uninstaller
+  exited 0 and `Silent install/uninstall OK` was printed.
+- Portable ZIP and checksums were staged and uploaded.
+- Run URL: `https://github.com/LarityLabs/FRACKTAL/actions/runs/52536394592`
+- Artifact: `fracktal-windows-standalone` (ID 18151896123, 97,564,844 bytes),
+  `https://github.com/LarityLabs/FRACKTAL/actions/runs/52536394592/artifacts/18151896123`
+
+Note: the workflow tests silent install, diagnostics and uninstall. It does not
+contain a separate automated upgrade-install step; upgrade memory preservation
+is covered by the CLI upgrade tests. No code signing is done (unsigned).
 
 ## 3. Performance: Phase 16 versus Phase 17
 
@@ -164,7 +187,16 @@ scroll at narrow widths.
 
 `dist/` is rebuilt after the Phase 17 code changes (wheel, sdist, docs bundle,
 Linux package, qualification bundle, SHA-256 file, manifest). Windows exe,
-installer and portable ZIP come from the Windows CI job after the push.
+installer and portable ZIP are in the successful CI artifact
+`fracktal-windows-standalone` from run `52536394592` (artifact ID 18151896123,
+97,564,844 bytes):
+
+| Windows artifact | SHA-256 |
+| --- | --- |
+| `fracktal.exe` | `062f070148192a9e0d54982d7052eda52fb819321a93f678c6da8a467674bce8` |
+| `Fracktal-Setup-0.1.0-beta.3.exe` | `9fac8bb4ece80465682d30e759535b84ffab3361f06f8f9af213a5592a3f3443` |
+| `Fracktal-0.1.0-beta.3-windows-x64-portable.zip` | `6e28d31dabf5d7a65ac38b94c8a2265ac12c570cb9440d441d408658a10925a5` |
+| Artifact ZIP `fracktal-windows-standalone.zip` | `8b53d63897b007b2dff3ca1bdd99b44281d2d80a82cf12864410259b95e0fe48` |
 
 SHA-256 of the rebuilt artifacts (`dist/SHA256SUMS.txt`):
 
@@ -178,23 +210,23 @@ SHA-256 of the rebuilt artifacts (`dist/SHA256SUMS.txt`):
 
 ## 19. Commits and blockers
 
-- Local branch commits include `ad3750d` (migration + CI version source) and
-  the Phase 17 hardening commit listed by `git log`.
+- Pushed commits: `ad3750d` (migration + CI version source), `ac6040b`
+  (Phase 17 hardening, benchmarks, docs, screenshots), `d50a041` (schema test
+  fix). Branch head on `LarityLabs/FRACKTAL` is
+  `freebuff/fracktal-mcp-production-revival-plan`.
 - **Remaining actions:**
-  1. Authorize a GitHub credential with `workflow` scope (for example
-     `gh auth refresh -s workflow`) and push the branch.
-  2. Watch the new CI run; confirm the Windows standalone job (exe smoke test,
-     installer, silent install, uninstall, portable ZIP, checksums) passes.
-  3. Run KAMRUI qualification on the physical Linux machine.
-  4. Run real-agent evaluation on a machine with agent CLIs and model access.
-  5. Optionally run the 6 h / 24 h / 72 h resumable soak.
-  6. Sign Windows binaries when a certificate is available.
+  1. Run KAMRUI qualification on the physical Linux machine.
+  2. Run real-agent evaluation on a machine with agent CLIs and model access.
+  3. Optionally run the 6 h / 24 h / 72 h resumable soak.
+  4. Sign Windows binaries when a certificate is available.
 
 ## 20. Private beta readiness verdict
 
 **Not yet production-ready.** The Phase 17 development build is a strong
 private beta candidate: repository migration is complete, concurrency is
 bounded and predictable with zero lost writes, the 1M bottleneck is fixed and
-documented, and the UI is reviewed with real screenshots. The packaging gate
-still needs a green CI run for the Windows installer/portable pipeline, and
-the product gate still needs real-agent and physical KAMRUI evidence.
+documented, the UI is reviewed with real screenshots, and the packaging gate
+now has a green CI run: all four Linux/Windows test jobs and the Windows
+standalone job (exe, installer, silent install, uninstall, portable ZIP,
+checksums) passed on `d50a041`. The product gate still needs real-agent and
+physical KAMRUI evidence, and long soak and code signing remain open.

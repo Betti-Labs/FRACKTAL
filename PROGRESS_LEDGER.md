@@ -246,7 +246,7 @@ Branch `freebuff/fracktal-mcp-production-revival-plan`; `main` untouched. Packag
 | UI review and screenshots | done | Ran desktop on Windows host with seeded demo data; 15 views captured with 0 console/page errors in `docs/screenshots/phase17/`; palette, typography, mobile layout and diagnostics controls reviewed |
 | Security/reliability review | internal, done | `docs/beta/security_phase17.md`; regression tests pass |
 | Physical KAMRUI, real-agent evaluation, 72 h soak | not done in this session | No KAMRUI access; no agent CLI/API keys; resumable soak runners prepared; no results claimed |
-| CI for Phase 17 | pending push | Blocked by OAuth token without `workflow` scope; run after authorization |
+| CI for Phase 17 | passed | Run `52536394592` on `d50a041`: ubuntu 3.11/3.12 and windows 3.11/3.12 each 203 passed, 1 skipped; Windows standalone job success (exe smoke, Inno Setup installer, silent install `[0.1.0b3]`, diagnostics 0, uninstaller 0, portable ZIP, SHA-256) |
 | Push to main | not done | Beta branch only; gates remain open |
 
 ---

@@ -159,6 +159,10 @@ Resources: `fracktal://projects`,
   `docs/beta/stress_phase17.md` for both datasets.
 - **Million-record qualification**: see `docs/beta/stress_phase17.md` for the
   measured per-operation timings and status.
+- **CI**: run `52536394592` on `d50a041` passed all jobs: Linux and Windows
+  Python 3.11/3.12 tests (203 passed, 1 skipped each) and the Windows
+  standalone build (wheel, exe smoke test, installer, silent install,
+  uninstall, portable ZIP, SHA-256 checksums). Windows binaries are unsigned.
 - **Screenshots**: Phase 17 Larity Labs screenshots were recaptured on the
   Windows host from the running desktop app (`docs/screenshots/phase17/`).
 
