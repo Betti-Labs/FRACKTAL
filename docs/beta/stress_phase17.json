@@ -1,0 +1,705 @@
+{
+  "campaign": "Fracktal Phase 16 extreme stress testing",
+  "sections": {
+    "concurrency_v2": {
+      "machine": {
+        "platform": "win32",
+        "machine": "AMD64",
+        "cpu_count": 16,
+        "python": "3.13.2",
+        "work_dir": "C:\\Users\\goryg\\AppData\\Local\\Temp\\fracktal_p17_full",
+        "disk_total_gb": 952.76,
+        "disk_free_gb": 23.4,
+        "disk_free_mb": 23965.3,
+        "mem_total_mb": 29578.9,
+        "mem_available_mb": 7631.4,
+        "rss_mb": 24.29,
+        "min_free_disk_mb": 1024.0,
+        "timestamp": 1798549728.5683656,
+        "disk_ok": true,
+        "ram_ok": true
+      },
+      "note": "Phase 17: one OS process per simulated client up to --max-processes; above that, processes run several client threads each. Clients call the real Store API.",
+      "levels": [
+        {
+          "simulated_clients": 1,
+          "client_processes": 1,
+          "threads_per_process": 1,
+          "workload": "mixed",
+          "note": "Simulated clients call the real Store API. Each process is an independent OS process; threads inside a process share the Python GIL. Not LLM agents.",
+          "operations_per_client_target": 6,
+          "total_operations": 6,
+          "elapsed_seconds": 0.186,
+          "throughput_ops_per_second": 32.22,
+          "latency": {
+            "count": 6,
+            "min_ms": 2.019,
+            "median_ms": 13.874,
+            "p95_ms": 60.354,
+            "p99_ms": 60.354,
+            "max_ms": 60.354,
+            "mean_ms": 29.626
+          },
+          "operation_mix": {
+            "search": 3,
+            "session": 1,
+            "context": 1,
+            "write": 1
+          },
+          "errors_total": 0,
+          "lock_busy_errors": 0,
+          "rejected_overload_operations": 0,
+          "error_samples": [],
+          "write_queue_max_depth": 1,
+          "acknowledged_writes": 1,
+          "acknowledged_writes_verified": 1,
+          "acknowledged_writes_missing": 0,
+          "records_start": 1502,
+          "records_end": 1503,
+          "integrity_ok": true,
+          "integrity_failures": [],
+          "maintenance": {
+            "backups": 0,
+            "checkpoints": 0,
+            "transfers": 0,
+            "health_runs": 0,
+            "errors": []
+          },
+          "rss_mb_peak_host": 98.69,
+          "maintenance_errors": 0
+        },
+        {
+          "simulated_clients": 4,
+          "client_processes": 4,
+          "threads_per_process": 1,
+          "workload": "mixed",
+          "note": "Simulated clients call the real Store API. Each process is an independent OS process; threads inside a process share the Python GIL. Not LLM agents.",
+          "operations_per_client_target": 6,
+          "total_operations": 24,
+          "elapsed_seconds": 2.713,
+          "throughput_ops_per_second": 8.85,
+          "latency": {
+            "count": 24,
+            "min_ms": 2.757,
+            "median_ms": 47.915,
+            "p95_ms": 122.906,
+            "p99_ms": 162.34,
+            "max_ms": 162.34,
+            "mean_ms": 50.291
+          },
+          "operation_mix": {
+            "search": 12,
+            "session": 2,
+            "context": 3,
+            "write": 7
+          },
+          "errors_total": 0,
+          "lock_busy_errors": 0,
+          "rejected_overload_operations": 0,
+          "error_samples": [],
+          "write_queue_max_depth": 1,
+          "acknowledged_writes": 7,
+          "acknowledged_writes_verified": 7,
+          "acknowledged_writes_missing": 0,
+          "records_start": 1502,
+          "records_end": 1510,
+          "integrity_ok": true,
+          "integrity_failures": [],
+          "maintenance": {
+            "backups": 1,
+            "checkpoints": 1,
+            "transfers": 1,
+            "health_runs": 1,
+            "errors": []
+          },
+          "rss_mb_peak_host": 99.7,
+          "maintenance_errors": 0
+        },
+        {
+          "simulated_clients": 8,
+          "client_processes": 8,
+          "threads_per_process": 1,
+          "workload": "mixed",
+          "note": "Simulated clients call the real Store API. Each process is an independent OS process; threads inside a process share the Python GIL. Not LLM agents.",
+          "operations_per_client_target": 6,
+          "total_operations": 48,
+          "elapsed_seconds": 4.049,
+          "throughput_ops_per_second": 11.86,
+          "latency": {
+            "count": 48,
+            "min_ms": 4.022,
+            "median_ms": 99.077,
+            "p95_ms": 173.348,
+            "p99_ms": 196.219,
+            "max_ms": 196.219,
+            "mean_ms": 87.269
+          },
+          "operation_mix": {
+            "search": 23,
+            "session": 4,
+            "context": 6,
+            "write": 14,
+            "permission": 1
+          },
+          "errors_total": 0,
+          "lock_busy_errors": 0,
+          "rejected_overload_operations": 0,
+          "error_samples": [],
+          "write_queue_max_depth": 1,
+          "acknowledged_writes": 14,
+          "acknowledged_writes_verified": 14,
+          "acknowledged_writes_missing": 0,
+          "records_start": 1502,
+          "records_end": 1518,
+          "integrity_ok": true,
+          "integrity_failures": [],
+          "maintenance": {
+            "backups": 1,
+            "checkpoints": 1,
+            "transfers": 1,
+            "health_runs": 1,
+            "errors": []
+          },
+          "rss_mb_peak_host": 100.08,
+          "maintenance_errors": 0
+        },
+        {
+          "simulated_clients": 16,
+          "client_processes": 16,
+          "threads_per_process": 1,
+          "workload": "mixed",
+          "note": "Simulated clients call the real Store API. Each process is an independent OS process; threads inside a process share the Python GIL. Not LLM agents.",
+          "operations_per_client_target": 6,
+          "total_operations": 96,
+          "elapsed_seconds": 9.434,
+          "throughput_ops_per_second": 10.18,
+          "latency": {
+            "count": 96,
+            "min_ms": 4.488,
+            "median_ms": 111.33,
+            "p95_ms": 259.977,
+            "p99_ms": 372.016,
+            "max_ms": 375.959,
+            "mean_ms": 107.187
+          },
+          "operation_mix": {
+            "search": 40,
+            "session": 9,
+            "context": 11,
+            "write": 32,
+            "permission": 4
+          },
+          "errors_total": 0,
+          "lock_busy_errors": 0,
+          "rejected_overload_operations": 0,
+          "error_samples": [],
+          "write_queue_max_depth": 1,
+          "acknowledged_writes": 32,
+          "acknowledged_writes_verified": 32,
+          "acknowledged_writes_missing": 0,
+          "records_start": 1502,
+          "records_end": 1539,
+          "integrity_ok": true,
+          "integrity_failures": [],
+          "maintenance": {
+            "backups": 1,
+            "checkpoints": 1,
+            "transfers": 1,
+            "health_runs": 1,
+            "errors": []
+          },
+          "rss_mb_peak_host": 100.08,
+          "maintenance_errors": 0
+        },
+        {
+          "simulated_clients": 32,
+          "client_processes": 16,
+          "threads_per_process": 2,
+          "workload": "mixed",
+          "note": "Simulated clients call the real Store API. Each process is an independent OS process; threads inside a process share the Python GIL. Not LLM agents.",
+          "operations_per_client_target": 6,
+          "total_operations": 192,
+          "elapsed_seconds": 9.788,
+          "throughput_ops_per_second": 19.62,
+          "latency": {
+            "count": 192,
+            "min_ms": 3.66,
+            "median_ms": 156.08,
+            "p95_ms": 331.458,
+            "p99_ms": 432.247,
+            "max_ms": 494.304,
+            "mean_ms": 157.189
+          },
+          "operation_mix": {
+            "write": 61,
+            "search": 76,
+            "session": 23,
+            "context": 27,
+            "permission": 5
+          },
+          "errors_total": 0,
+          "lock_busy_errors": 0,
+          "rejected_overload_operations": 0,
+          "error_samples": [],
+          "write_queue_max_depth": 2,
+          "acknowledged_writes": 61,
+          "acknowledged_writes_verified": 61,
+          "acknowledged_writes_missing": 0,
+          "records_start": 1502,
+          "records_end": 1569,
+          "integrity_ok": true,
+          "integrity_failures": [],
+          "maintenance": {
+            "backups": 1,
+            "checkpoints": 1,
+            "transfers": 1,
+            "health_runs": 1,
+            "errors": []
+          },
+          "rss_mb_peak_host": 100.13,
+          "maintenance_errors": 0
+        },
+        {
+          "simulated_clients": 64,
+          "client_processes": 16,
+          "threads_per_process": 4,
+          "workload": "mixed",
+          "note": "Simulated clients call the real Store API. Each process is an independent OS process; threads inside a process share the Python GIL. Not LLM agents.",
+          "operations_per_client_target": 6,
+          "total_operations": 384,
+          "elapsed_seconds": 9.333,
+          "throughput_ops_per_second": 41.14,
+          "latency": {
+            "count": 384,
+            "min_ms": 3.534,
+            "median_ms": 217.656,
+            "p95_ms": 579.183,
+            "p99_ms": 767.347,
+            "max_ms": 841.604,
+            "mean_ms": 233.47
+          },
+          "operation_mix": {
+            "write": 143,
+            "context": 60,
+            "search": 138,
+            "session": 39,
+            "permission": 4
+          },
+          "errors_total": 0,
+          "lock_busy_errors": 0,
+          "rejected_overload_operations": 0,
+          "error_samples": [],
+          "write_queue_max_depth": 3,
+          "acknowledged_writes": 143,
+          "acknowledged_writes_verified": 143,
+          "acknowledged_writes_missing": 0,
+          "records_start": 1502,
+          "records_end": 1650,
+          "integrity_ok": true,
+          "integrity_failures": [],
+          "maintenance": {
+            "backups": 1,
+            "checkpoints": 1,
+            "transfers": 1,
+            "health_runs": 1,
+            "errors": []
+          },
+          "rss_mb_peak_host": 100.13,
+          "maintenance_errors": 0
+        },
+        {
+          "simulated_clients": 128,
+          "client_processes": 16,
+          "threads_per_process": 8,
+          "workload": "mixed",
+          "note": "Simulated clients call the real Store API. Each process is an independent OS process; threads inside a process share the Python GIL. Not LLM agents.",
+          "operations_per_client_target": 6,
+          "total_operations": 768,
+          "elapsed_seconds": 13.779,
+          "throughput_ops_per_second": 55.74,
+          "latency": {
+            "count": 768,
+            "min_ms": 3.108,
+            "median_ms": 489.203,
+            "p95_ms": 2418.84,
+            "p99_ms": 5105.275,
+            "max_ms": 6065.82,
+            "mean_ms": 755.175
+          },
+          "operation_mix": {
+            "search": 258,
+            "write": 305,
+            "session": 75,
+            "context": 109,
+            "permission": 21
+          },
+          "errors_total": 0,
+          "lock_busy_errors": 0,
+          "rejected_overload_operations": 0,
+          "error_samples": [],
+          "write_queue_max_depth": 7,
+          "acknowledged_writes": 305,
+          "acknowledged_writes_verified": 305,
+          "acknowledged_writes_missing": 0,
+          "records_start": 1502,
+          "records_end": 1832,
+          "integrity_ok": true,
+          "integrity_failures": [],
+          "maintenance": {
+            "backups": 4,
+            "checkpoints": 4,
+            "transfers": 4,
+            "health_runs": 2,
+            "errors": []
+          },
+          "rss_mb_peak_host": 100.13,
+          "maintenance_errors": 0
+        },
+        {
+          "simulated_clients": 256,
+          "client_processes": 16,
+          "threads_per_process": 16,
+          "workload": "mixed",
+          "note": "Simulated clients call the real Store API. Each process is an independent OS process; threads inside a process share the Python GIL. Not LLM agents.",
+          "operations_per_client_target": 6,
+          "total_operations": 1536,
+          "elapsed_seconds": 21.977,
+          "throughput_ops_per_second": 69.89,
+          "latency": {
+            "count": 1536,
+            "min_ms": 3.794,
+            "median_ms": 941.63,
+            "p95_ms": 7463.022,
+            "p99_ms": 9142.049,
+            "max_ms": 10114.614,
+            "mean_ms": 1864.024
+          },
+          "operation_mix": {
+            "search": 487,
+            "session": 154,
+            "context": 244,
+            "write": 603,
+            "permission": 47
+          },
+          "errors_total": 1,
+          "lock_busy_errors": 1,
+          "rejected_overload_operations": 0,
+          "error_samples": [
+            "OperationalError: database is locked"
+          ],
+          "write_queue_max_depth": 16,
+          "acknowledged_writes": 603,
+          "acknowledged_writes_verified": 603,
+          "acknowledged_writes_missing": 0,
+          "records_start": 1502,
+          "records_end": 2159,
+          "integrity_ok": true,
+          "integrity_failures": [],
+          "maintenance": {
+            "backups": 7,
+            "checkpoints": 7,
+            "transfers": 7,
+            "health_runs": 3,
+            "errors": []
+          },
+          "rss_mb_peak_host": 100.13,
+          "maintenance_errors": 0
+        },
+        {
+          "simulated_clients": 500,
+          "client_processes": 16,
+          "threads_per_process": 32,
+          "workload": "mixed",
+          "note": "Simulated clients call the real Store API. Each process is an independent OS process; threads inside a process share the Python GIL. Not LLM agents.",
+          "operations_per_client_target": 6,
+          "total_operations": 2149,
+          "elapsed_seconds": 28.92,
+          "throughput_ops_per_second": 74.31,
+          "latency": {
+            "count": 2149,
+            "min_ms": 44.315,
+            "median_ms": 2987.164,
+            "p95_ms": 10196.275,
+            "p99_ms": 11019.364,
+            "max_ms": 12253.186,
+            "mean_ms": 4361.058
+          },
+          "operation_mix": {
+            "write": 630,
+            "search": 754,
+            "context": 326,
+            "session": 206,
+            "permission": 76
+          },
+          "errors_total": 157,
+          "lock_busy_errors": 76,
+          "rejected_overload_operations": 81,
+          "error_samples": [
+            "OperationalError: database is locked",
+            "OperationalError: database is locked",
+            "StoreBusyError: Store write queue is busy; retry later (waited 10.00s)",
+            "StoreBusyError: Store write queue is busy; retry later (waited 10.00s)",
+            "StoreBusyError: Store write queue is busy; retry later (waited 10.00s)",
+            "OperationalError: database is locked",
+            "StoreBusyError: Store write queue is busy; retry later (waited 10.00s)",
+            "OperationalError: database is locked"
+          ],
+          "write_queue_max_depth": 32,
+          "acknowledged_writes": 630,
+          "acknowledged_writes_verified": 630,
+          "acknowledged_writes_missing": 0,
+          "records_start": 1502,
+          "records_end": 2212,
+          "integrity_ok": true,
+          "integrity_failures": [],
+          "maintenance": {
+            "backups": 4,
+            "checkpoints": 4,
+            "transfers": 4,
+            "health_runs": 2,
+            "errors": []
+          },
+          "rss_mb_peak_host": 100.13,
+          "maintenance_errors": 0
+        },
+        {
+          "simulated_clients": 1000,
+          "client_processes": 16,
+          "threads_per_process": 63,
+          "workload": "mixed",
+          "note": "Simulated clients call the real Store API. Each process is an independent OS process; threads inside a process share the Python GIL. Not LLM agents.",
+          "operations_per_client_target": 6,
+          "total_operations": 1680,
+          "elapsed_seconds": 37.502,
+          "throughput_ops_per_second": 44.8,
+          "latency": {
+            "count": 1680,
+            "min_ms": 52.636,
+            "median_ms": 10340.082,
+            "p95_ms": 18153.656,
+            "p99_ms": 19688.654,
+            "max_ms": 20642.368,
+            "mean_ms": 10469.228
+          },
+          "operation_mix": {
+            "context": 244,
+            "session": 185,
+            "search": 569,
+            "write": 122,
+            "permission": 10
+          },
+          "errors_total": 551,
+          "lock_busy_errors": 61,
+          "rejected_overload_operations": 489,
+          "error_samples": [
+            "StoreBusyError: Store write queue is busy; retry later (waited 10.00s)",
+            "StoreBusyError: Store write queue is busy; retry later (waited 10.00s)",
+            "StoreBusyError: Store write queue is busy; retry later (waited 10.00s)",
+            "StoreBusyError: Store write queue is busy; retry later (waited 10.00s)",
+            "StoreBusyError: Store write queue is busy; retry later (waited 10.00s)",
+            "StoreBusyError: Store write queue is busy; retry later (waited 10.00s)",
+            "OperationalError: database is locked",
+            "StoreBusyError: Store write queue is busy; retry later (waited 10.00s)"
+          ],
+          "write_queue_max_depth": 54,
+          "acknowledged_writes": 122,
+          "acknowledged_writes_verified": 122,
+          "acknowledged_writes_missing": 0,
+          "records_start": 1502,
+          "records_end": 1634,
+          "integrity_ok": true,
+          "integrity_failures": [],
+          "maintenance": {
+            "backups": 1,
+            "checkpoints": 0,
+            "transfers": 0,
+            "health_runs": 0,
+            "errors": [
+              "OperationalError: database is locked"
+            ]
+          },
+          "rss_mb_peak_host": 100.26,
+          "maintenance_errors": 1
+        }
+      ]
+    },
+    "scale": {
+      "machine": {
+        "platform": "win32",
+        "machine": "AMD64",
+        "cpu_count": 16,
+        "python": "3.13.2",
+        "work_dir": "C:\\Users\\goryg\\AppData\\Local\\Temp\\fracktal_p17_scale",
+        "disk_total_gb": 952.76,
+        "disk_free_gb": 26.78,
+        "disk_free_mb": 27423.3,
+        "mem_total_mb": 29578.9,
+        "mem_available_mb": 7976.2,
+        "rss_mb": 113.21,
+        "min_free_disk_mb": 1024.0,
+        "timestamp": 1798552127.00288,
+        "disk_ok": true,
+        "ram_ok": true
+      },
+      "methodology": "Isolated SQLite DB per size; seed in own process, measure in fresh process. Cold = first call in fresh process; warm = repeated calls in same process.",
+      "sizes": {
+        "1000000": {
+          "requested_records": 1000000,
+          "physical_count": 1000000,
+          "status": "completed",
+          "project_count": 7,
+          "seed": {
+            "seed": 1600,
+            "note": "Diverse deterministic records: notes, constraints, failed approaches, plans, decisions, code diffs, base64 incompressible payloads and repetitive notes."
+          },
+          "search": {
+            "scope": "all projects",
+            "cold_first_ms": 466.051,
+            "latency_ms": [
+              4.173,
+              567.414,
+              608.725,
+              358.114,
+              306.291,
+              309.497,
+              443.622,
+              318.569,
+              410.271,
+              30.435
+            ],
+            "summary": {
+              "count": 10,
+              "min_ms": 4.173,
+              "median_ms": 318.569,
+              "p95_ms": 608.725,
+              "p99_ms": 608.725,
+              "max_ms": 608.725,
+              "mean_ms": 335.711
+            },
+            "hits": [
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              1
+            ],
+            "project_scoped_summary": {
+              "count": 9,
+              "min_ms": 388.209,
+              "median_ms": 496.238,
+              "p95_ms": 684.489,
+              "p99_ms": 684.489,
+              "max_ms": 684.489,
+              "mean_ms": 497.6
+            }
+          },
+          "context_standard": {
+            "cold_ms": 656.121,
+            "warm_ms": [
+              24.88,
+              25.345,
+              24.642
+            ],
+            "used_tokens": 1499,
+            "items": 9
+          },
+          "context_fractal": {
+            "cold_ms": 1330.687,
+            "warm_ms": [
+              60.207,
+              59.397,
+              57.481
+            ],
+            "used_tokens": 1497,
+            "items": 24
+          },
+          "session_restoration": {
+            "cold_ms": 26.498,
+            "warm_ms": [
+              20.437,
+              20.577
+            ],
+            "used_tokens": 1547,
+            "has_checkpoint_section": false,
+            "sections": [
+              "constraints",
+              "failed_approaches",
+              "plans"
+            ]
+          },
+          "atlas": {
+            "cold_ms": 73.077,
+            "nodes_returned": 486,
+            "edges_returned": 1542,
+            "truncated": true,
+            "counts": {
+              "nodes": 486,
+              "edges": 1542,
+              "by_kind": {
+                "project": 1,
+                "session": 80,
+                "agent": 5,
+                "event": 400
+              },
+              "by_state": {
+                "active": 430,
+                "verified": 20,
+                "unresolved": 36
+              },
+              "total_events": 143393
+            }
+          },
+          "background_maintenance": {
+            "memory_health_ms": 2612.064,
+            "health_score": 73.0,
+            "retention_dry_run_ms": 989.011,
+            "retention_candidate_count": 0
+          },
+          "storage": {
+            "db_bytes": 3804508600,
+            "db_mb": 3628.26,
+            "bytes_per_record": 3804.5
+          },
+          "memory": {
+            "rss_mb_before_ops": 90.87,
+            "rss_mb_after_ops": 113.2,
+            "peak_rss_mb": 121.64
+          },
+          "elapsed_measure_seconds": 14.46,
+          "machine": {
+            "platform": "win32",
+            "machine": "AMD64",
+            "cpu_count": 16,
+            "python": "3.13.2",
+            "work_dir": "C:\\Users\\goryg\\AppData\\Local\\Temp\\fracktal_p17_scale",
+            "disk_total_gb": 952.76,
+            "disk_free_gb": 26.78,
+            "disk_free_mb": 27423.3,
+            "mem_total_mb": 29578.9,
+            "mem_available_mb": 7976.2,
+            "rss_mb": 113.21,
+            "min_free_disk_mb": 1024.0,
+            "timestamp": 1798552127.00288,
+            "disk_ok": true,
+            "ram_ok": true
+          },
+          "seed_detail": {
+            "seed_seconds": 675.216,
+            "records_per_second": 1481.0,
+            "db_bytes_after_seed": 3588856217.6,
+            "physical_count": 1000000,
+            "host": "Windows CyberGeek host, Python 3.13.2, 16 CPU, 29.6 GB RAM"
+          },
+          "note": "Phase 16 timeout cause: memory_health duplicate/stale scans read full rows for 1M records. Phase 17 rewrote them to use covering indexes (schema v6); cold health 2612 ms, measured 2026-12-29."
+        }
+      },
+      "largest_completed": 1000000
+    }
+  },
+  "updated_at": 1798549900.982069
+}

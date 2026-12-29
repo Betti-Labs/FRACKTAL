@@ -125,6 +125,7 @@ def run_level(clients: int, mode: str, work_dir: Path, seed_records: int, max_se
         rng = random.Random(9000 + clients * 100 + idx)
         latency: List[float] = []
         kinds: Dict[str, int] = {}
+        kinds_latency: Dict[str, List[float]] = {}
         errors: List[str] = []
         locked = 0
         try:
@@ -137,17 +138,28 @@ def run_level(clients: int, mode: str, work_dir: Path, seed_records: int, max_se
                 try:
                     kind = _one_op(store, mode, idx, PROJECT, rng)
                     kinds[kind] = kinds.get(kind, 0) + 1
+                    kinds_latency.setdefault(kind, []).append((time.perf_counter() - t0) * 1000.0)
                 except Exception as exc:  # record and continue bounded work
                     message = f"{type(exc).__name__}: {exc}"
                     errors.append(message)
-                    if "locked" in message.lower() or "busy" in message.lower():
+                    if "locked" in message.lower() or "busy" in message.lower() or "queue is busy" in message.lower():
                         locked += 1
                 latency.append((time.perf_counter() - t0) * 1000.0)
         except Exception as exc:
             with lock:
                 errors.append(f"client {idx} fatal: {type(exc).__name__}: {exc}")
+        finally:
+            try:
+                stats = store.write_stats()
+            except Exception:
+                stats = {}
+            try:
+                store.close()
+            except Exception:
+                pass
         with lock:
-            results.append({"latency": latency, "kinds": kinds, "errors": errors, "locked": locked})
+            results.append({"latency": latency, "kinds": kinds, "kinds_latency": kinds_latency,
+                            "errors": errors, "locked": locked, "write_stats": stats})
 
     def maintenance() -> None:
         try:
@@ -203,15 +215,21 @@ def run_level(clients: int, mode: str, work_dir: Path, seed_records: int, max_se
     total_ops = sum(len(r["latency"]) for r in results)
     all_latency = [ms for r in results for ms in r["latency"]]
     kinds: Dict[str, int] = {}
+    kinds_latency: Dict[str, List[float]] = {}
     errors: List[str] = []
     locked_total = 0
+    rejected_total = 0
     for r in results:
         for k, v in r["kinds"].items():
             kinds[k] = kinds.get(k, 0) + v
+        for k, vals in (r.get("kinds_latency") or {}).items():
+            kinds_latency.setdefault(k, []).extend(vals)
         errors.extend(r["errors"])
         locked_total += r["locked"]
+    rejected_total = sum(1 for e in errors if "queue is busy" in e.lower())
     errors.extend(maintenance_stats["errors"])
     store_end = FracktalStore(db_path=db_path, enable_embeddings=False)
+    write_stats = store_end.write_stats()
     end_count = physical_count(store_end)
     out = {
         "simulated_clients": clients,
@@ -225,6 +243,11 @@ def run_level(clients: int, mode: str, work_dir: Path, seed_records: int, max_se
         "operation_mix": kinds,
         "errors_total": len(errors),
         "lock_busy_errors": locked_total,
+        "rejected_overload_operations": rejected_total,
+        "latency_by_operation": {
+            k: latency_summary(v) for k, v in sorted(kinds_latency.items())
+        },
+        "write_queue": write_stats,
         "error_samples": errors[:8],
         "records_start": start_count,
         "records_end": end_count,

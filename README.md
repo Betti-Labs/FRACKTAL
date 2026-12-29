@@ -33,13 +33,16 @@ sessions and across agents.
 | Research foundation | Recursive fractal information representation and efficient context retrieval |
 | Technical package | `fracktal-mcp` (Fracktal MCP) |
 
-![Fracktal Intelligence Command Center dashboard (Phase 15 screenshot, blue theme; Phase 16 palette not recaptured)](docs/screenshots/phase15/dashboard.png)
+![Fracktal Intelligence Command Center dashboard, Larity Labs palette (Phase 17)](docs/screenshots/phase17/dashboard.png)
 
-Phase 15 screenshots: [Memory Atlas](docs/screenshots/phase15/atlas.png),
-[Context Inspector](docs/screenshots/phase15/context.png),
-[Fractal Explorer](docs/screenshots/phase15/fractal.png),
-[Project Briefing](docs/screenshots/phase15/briefing.png),
-[Continuity](docs/screenshots/phase15/continuity.png).
+Phase 17 screenshots (running app, seeded demo data, 15 views, 0 browser
+errors): [Memory Atlas](docs/screenshots/phase17/atlas.png),
+[Context Inspector](docs/screenshots/phase17/context.png),
+[Fractal Explorer](docs/screenshots/phase17/fractal.png),
+[Project Briefing](docs/screenshots/phase17/briefing.png),
+[Diagnostics](docs/screenshots/phase17/diagnostics.png),
+[Continuity](docs/screenshots/phase17/continuity.png),
+[mobile dashboard](docs/screenshots/phase17/mobile-dashboard.png).
 
 ## Quick start
 
@@ -78,11 +81,9 @@ Then open the project in your agent and work. Connect more agents with
 `fracktal connect --agent codex|cursor|freebuff`. Open the dashboard with
 `fracktal desktop`.
 
-> Repository note: the GitHub repository is still at
-> `github.com/LarityLabs/FRACKTAL` while the transfer to the Larity Labs
-> organization is pending. Clone URLs will change to
-> `github.com/LarityLabs/FRACKTAL` after the transfer is confirmed (see
-> [repository transfer](docs/beta/repository_transfer.md)).
+> Repository note: Fracktal now lives at `github.com/LarityLabs/FRACKTAL`.
+> The old `Betti-Labs/FRACKTAL` URL redirects to the same repository ID
+> (`1030332947`). See [repository migration](docs/beta/repository_transfer.md).
 
 Install, upgrade, uninstall and troubleshooting: **[beta docs](docs/beta/README.md)**
 · [Quick start](docs/beta/quickstart.md) · [Windows](docs/beta/install_windows.md)
@@ -143,7 +144,23 @@ Resources: `fracktal://projects`,
 `fracktal://project/{project_id}/working-set`,
 `fracktal://project/{project_id}/context`.
 
-## Measured status (0.1.0-beta.3, Phase 16)
+## Measured status (0.1.0-beta.3, Phase 16–17)
+
+- **Repository migration**: `LarityLabs/FRACKTAL` (ID 1030332947) is canonical.
+  Active links, package metadata, installer URL and issue templates now use it.
+- **Concurrency (Phase 17, Windows 16 CPU / 29.6 GB RAM)**: with one OS process
+  per simulated client, **1 to 128 clients had 0 errors, 0 database-lock
+  errors and 0 lost acknowledged writes**. At 128 clients: 768 operations,
+  55.7 ops/s, median 489 ms, p95 2.42 s. At 256 clients: 69.9 ops/s, p95
+  7.46 s, 1 busy error. At 500 and 1,000 clients the store returns explicit
+  retryable `StoreBusyError` rejections and some busy errors instead of
+  hanging; 0 acknowledged writes were lost. Phase 16's single-process thread
+  harness spent most of its time on Python GIL contention; see
+  `docs/beta/stress_phase17.md` for both datasets.
+- **Million-record qualification**: see `docs/beta/stress_phase17.md` for the
+  measured per-operation timings and status.
+- **Screenshots**: Phase 17 Larity Labs screenshots were recaptured on the
+  Windows host from the running desktop app (`docs/screenshots/phase17/`).
 
 - **Performance** (`benchmarks/phase16_perf.py`, 1k/10k/100k synthetic
   records, fresh process per size; raw data in

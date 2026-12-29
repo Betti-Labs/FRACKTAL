@@ -138,27 +138,38 @@ def find_duplicates(store, project_id: Optional[str] = None, near_threshold: flo
         status_where += " AND project_id = ?"
         base_params.append(project_id)
     with store._read() as conn:
+        # Phase 17: cover the GROUP BY with idx_events_dup_active so SQLite
+        # never reads full event rows for the whole table.
         exact_groups_rows = conn.execute(
-            f"SELECT COALESCE(project_id, '') AS project_key, content_sha256, "
+            f"SELECT project_id, content_sha256, "
             f"COUNT(*) AS c, MIN(created_at) AS first_at FROM events "
-            f"WHERE {status_where} GROUP BY COALESCE(project_id, ''), content_sha256 "
-            f"HAVING COUNT(*) > 1 ORDER BY project_key, first_at",
+            f"INDEXED BY idx_events_dup_active "
+            f"WHERE {status_where} GROUP BY project_id, content_sha256 "
+            f"HAVING COUNT(*) > 1 ORDER BY project_id, first_at",
             base_params,
         ).fetchall()
         exact: List[Dict[str, Any]] = []
         for group in exact_groups_rows:
-            ids = [
-                row["id"]
-                for row in conn.execute(
+            if group["project_id"] is None:
+                id_rows = conn.execute(
                     "SELECT id FROM events WHERE status = 'active' "
-                    "AND COALESCE(project_id, '') = ? AND content_sha256 = ? "
+                    "AND project_id IS NULL AND content_sha256 = ? "
                     "ORDER BY created_at, rowid",
-                    (group["project_key"], group["content_sha256"]),
+                    (group["content_sha256"],),
                 ).fetchall()
-            ]
+            else:
+                id_rows = conn.execute(
+                    "SELECT id FROM events WHERE status = 'active' "
+                    "AND project_id = ? AND content_sha256 = ? "
+                    "ORDER BY created_at, rowid",
+                    (group["project_id"], group["content_sha256"]),
+                ).fetchall()
+            ids = [row["id"] for row in id_rows]
+            if len(ids) < 2:
+                continue
             exact.append(
                 {
-                    "project_id": group["project_key"],
+                    "project_id": group["project_id"] or "",
                     "sha256": group["content_sha256"],
                     "ids": ids,
                     "count": len(ids),
@@ -173,7 +184,8 @@ def find_duplicates(store, project_id: Optional[str] = None, near_threshold: flo
             project_keys = [
                 row["project_id"]
                 for row in conn.execute(
-                    "SELECT DISTINCT project_id FROM events WHERE status = 'active'"
+                    "SELECT DISTINCT project_id FROM events INDEXED BY idx_events_project_status_time "
+                    "WHERE status = 'active'"
                 ).fetchall()
             ]
         for project_key in project_keys:
@@ -371,29 +383,65 @@ def find_stale(store, project_id: Optional[str] = None, policy: Optional[Dict[st
         if project_id:
             where += " AND project_id = ?"
             params.append(project_id)
-        # Phase 16 pushdown: only rows that can produce a finding are loaded.
-        candidate_conditions = [
-            f"(memory_type = 'question' AND {last_expr} < ?)",
-            f"({last_expr} < ? AND (tags LIKE ? OR tags LIKE ? OR tags LIKE ? OR tags LIKE ?))",
-            f"(importance < ? AND {last_expr} < ?)",
-            "(path IS NOT NULL AND event_type NOT IN ('file_diff', 'checkpoint'))",
+        # Phase 17 pushdown: four targeted range queries instead of one OR
+        # over the whole events table. Each uses an index range or covering
+        # index, so SQLite reads full event rows only for actual candidates.
+        columns = (
+            "id, project_id, event_type, memory_type, importance, tags, path, "
+            "created_at, updated_at, rowid AS _rowid"
+        )
+        # Force index choice per scope. Without this, SQLite may pick a
+        # cross-project importance index and read every matching row.
+        time_index = "idx_events_project_status_time" if project_id else "idx_events_status_time"
+        question_index = (
+            "idx_events_project_memtype_status_time" if project_id else "idx_events_status_time"
+        )
+        candidate_queries = [
+            (
+                question_index,
+                "memory_type = 'question' AND created_at < ? AND COALESCE(updated_at, 0) < ?",
+                [question_deadline, question_deadline],
+            ),
+            (
+                time_index,
+                "created_at < ? AND COALESCE(updated_at, 0) < ? AND "
+                "(tags LIKE ? OR tags LIKE ? OR tags LIKE ? OR tags LIKE ?)",
+                [noise_deadline, noise_deadline, '%"noise"%', '%"ci"%', '%"log"%', '%"logs"%'],
+            ),
+            (
+                time_index,
+                "importance < ? AND created_at < ? AND COALESCE(updated_at, 0) < ?",
+                [min_keep, low_deadline, low_deadline],
+            ),
+            (
+                "idx_events_path_type_time",
+                "path IS NOT NULL AND event_type NOT IN ('file_diff', 'checkpoint')",
+                [],
+            ),
         ]
-        candidate_params: List[Any] = [
-            question_deadline,
-            noise_deadline, '%"noise"%', '%"ci"%', '%"log"%', '%"logs"%',
-            min_keep, low_deadline,
-        ]
-        rows = conn.execute(
-            f"SELECT id, project_id, event_type, memory_type, importance, tags, path, "
-            f"summary, created_at, updated_at FROM events WHERE {where} AND ({' OR '.join(candidate_conditions)}) "
-            f"ORDER BY rowid",
-            (*params, *candidate_params),
-        ).fetchall()
+        by_id: Dict[str, Any] = {}
+        for index_name, condition, extra in candidate_queries:
+            for row in conn.execute(
+                f"SELECT {columns} FROM events INDEXED BY {index_name} "
+                f"WHERE {where} AND {condition}",
+                (*params, *extra),
+            ).fetchall():
+                by_id.setdefault(row["id"], row)
+        rows = sorted(by_id.values(), key=lambda r: r["_rowid"])
         changed_paths: Dict[Tuple[str, str], float] = {}
-        for row in conn.execute(
-            "SELECT project_id, path, MAX(created_at) AS last FROM events "
-            "WHERE event_type = 'file_diff' AND path IS NOT NULL GROUP BY project_id, path"
-        ).fetchall():
+        if project_id:
+            changed_rows = conn.execute(
+                "SELECT project_id, path, MAX(created_at) AS last FROM events "
+                "WHERE event_type = 'file_diff' AND path IS NOT NULL AND project_id = ? "
+                "GROUP BY project_id, path",
+                (project_id,),
+            ).fetchall()
+        else:
+            changed_rows = conn.execute(
+                "SELECT project_id, path, MAX(created_at) AS last FROM events "
+                "WHERE event_type = 'file_diff' AND path IS NOT NULL GROUP BY project_id, path"
+            ).fetchall()
+        for row in changed_rows:
             changed_paths[(row["project_id"] or "", row["path"])] = row["last"]
         decisions = conn.execute(
             "SELECT id, project_id, title, status, created_at, updated_at FROM decisions "
@@ -418,13 +466,14 @@ def find_stale(store, project_id: Optional[str] = None, policy: Optional[Dict[st
     for row in rows:
         tags = set(store._decode_json(row["tags"], []))
         last = max(row["created_at"], row["updated_at"] or 0)
+        row_summary = None
         if row["memory_type"] == "question" and last < question_deadline:
             findings.append(
                 {
                     "kind": "unresolved_question",
                     "id": row["id"],
                     "project_id": row["project_id"],
-                    "summary": row["summary"],
+                    "summary": row_summary,
                     "age_days": round((now - last) / 86400, 1),
                     "reason": "Question is still open and older than the configured threshold.",
                 }
@@ -436,7 +485,7 @@ def find_stale(store, project_id: Optional[str] = None, policy: Optional[Dict[st
                     "kind": "old_noise",
                     "id": row["id"],
                     "project_id": row["project_id"],
-                    "summary": row["summary"],
+                    "summary": row_summary,
                     "age_days": round((now - last) / 86400, 1),
                     "reason": "Noise-tagged record older than the archive threshold.",
                 }
@@ -447,7 +496,7 @@ def find_stale(store, project_id: Optional[str] = None, policy: Optional[Dict[st
                     "kind": "low_importance_old",
                     "id": row["id"],
                     "project_id": row["project_id"],
-                    "summary": row["summary"],
+                    "summary": row_summary,
                     "age_days": round((now - last) / 86400, 1),
                     "reason": "Low-importance record older than the archive threshold.",
                 }
@@ -460,15 +509,31 @@ def find_stale(store, project_id: Optional[str] = None, policy: Optional[Dict[st
                         "kind": "possibly_outdated",
                         "id": row["id"],
                         "project_id": row["project_id"],
-                        "summary": row["summary"],
+                        "summary": row_summary,
                         "path": row["path"],
                         "reason": f"A newer file_diff exists for {row['path']}.",
                     }
                 )
+    # Fetch summaries only for the findings that are returned (up to 500).
+    shown = findings[:500]
+    needed_ids = [f["id"] for f in shown if f.get("summary") is None]
+    if needed_ids:
+        summaries: Dict[str, Any] = {}
+        with store._read() as conn:
+            for i in range(0, len(needed_ids), 400):
+                chunk = needed_ids[i:i + 400]
+                marks = ",".join("?" for _ in chunk)
+                for row in conn.execute(
+                    f"SELECT id, summary FROM events WHERE id IN ({marks})", chunk
+                ).fetchall():
+                    summaries[row["id"]] = row["summary"]
+        for finding in shown:
+            if finding.get("summary") is None:
+                finding["summary"] = summaries.get(finding["id"])
     return {
         "project_id": project_id,
         "policy": pol,
-        "findings": findings[:500],
+        "findings": shown,
         "finding_count": len(findings),
         "note": "Stale items are candidates. Archiving is reversible; nothing is deleted.",
     }
@@ -545,13 +610,23 @@ def _compute_memory_health(store, project_id: Optional[str] = None, policy: Opti
             f"SELECT memory_type, COUNT(*) AS c FROM events{where} GROUP BY memory_type", params
         ).fetchall():
             types[row["memory_type"]] = row["c"]
-        buckets = {"high": 0, "medium": 0, "low": 0}
-        for row in conn.execute(
-            f"SELECT importance FROM events{where + (' AND' if where else ' WHERE')} status = 'active'",
+        bucket_index = (
+            "idx_events_project_status_importance" if project_id else "idx_events_status_importance"
+        )
+        bucket_row = conn.execute(
+            f"SELECT "
+            f"SUM(CASE WHEN importance >= 0.7 THEN 1 ELSE 0 END) AS high, "
+            f"SUM(CASE WHEN importance >= 0.45 AND importance < 0.7 THEN 1 ELSE 0 END) AS medium, "
+            f"SUM(CASE WHEN importance < 0.45 THEN 1 ELSE 0 END) AS low "
+            f"FROM events INDEXED BY {bucket_index}"
+            f"{where + (' AND' if where else ' WHERE')} status = 'active'",
             params,
-        ).fetchall():
-            value = float(row["importance"] or 0)
-            buckets["high" if value >= 0.7 else ("medium" if value >= 0.45 else "low")] += 1
+        ).fetchone()
+        buckets = {
+            "high": int(bucket_row["high"] or 0),
+            "medium": int(bucket_row["medium"] or 0),
+            "low": int(bucket_row["low"] or 0),
+        }
     duplicates = find_duplicates(store, project_id=project_id)
     stale = find_stale(store, project_id=project_id, policy=policy)
     contradictions = find_contradictions(store, project_id=project_id)

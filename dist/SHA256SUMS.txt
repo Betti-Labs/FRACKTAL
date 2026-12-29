@@ -1,4 +1,6 @@
-77037eb2b2a8f34b422627d158e1e7bc1be63381bbc15851c5935529c5e116ce  fracktal-0.1.0-beta.3-linux-x86_64.tar.gz
-93dfb335472106568c20051877acb2241326f53de05c6b6fe00867ecae3396b5  fracktal-mcp-0.1.0-beta.3-bundle.zip
-ee06f7a9285cc188a214cc5342c04532a4f01a346bbfc3c2431307dba2a260ff  fracktal_mcp-0.1.0b3-py3-none-any.whl
-fd214b3c04d2a33c6f14e8ab162b18d803acacb3099cbf3dfda4bc6d5b2adbb4  fracktal_mcp-0.1.0b3.tar.gz
+531bff91badcabb72b0e6194e3760537cee4a766b66f9b348fde97009b49e74d  fracktal-0.1.0-beta.3-linux-x86_64.tar.gz
+853b22385e2ef3e1b0fc89eb5f95bf3167bf15732e17a8d37592234f4ad24c49  fracktal-mcp-0.1.0-beta.3-bundle.zip
+b7aece84a2ed906d3a37e2d23a88595275d6f7f6a9c1efa54d13c909e654179b  fracktal-qualification-bundle-0.1.0-beta.3.zip
+8de609d6b7f7b20506604408a4d051d7392aa33f316e184b301e3f8cea2246af  fracktal-qualification-bundle-0.1.0-beta.3.zip.manifest.json
+362ec26d9988a3fde67649082ebdc8be2b8e68302d41280e63a4c4c94fc1928e  fracktal_mcp-0.1.0b3-py3-none-any.whl
+f16da7545314238171729abd02d09d1a3f6d9493813e7f23f61ee5411269e307  fracktal_mcp-0.1.0b3.tar.gz

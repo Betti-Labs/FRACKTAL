@@ -86,7 +86,20 @@ def run_measure(records: int, db_path: Path, out_path: Path) -> dict:
 
     store = FracktalStore(db_path=db_path, enable_embeddings=False)
     started = time.perf_counter()
+    progress: dict = {"records": records, "steps": {}, "status": "measuring"}
+
+    def mark(step: str, ms: float) -> None:
+        progress["steps"][step] = round(ms, 3)
+        try:
+            if out_path:
+                out_path.write_text(json.dumps(progress), encoding="utf-8")
+        except OSError:
+            pass
+        print(f"[measure] {records:,} {step}: {ms:.1f} ms", file=sys.stderr, flush=True)
+
+    t0 = time.perf_counter()
     count = physical_count(store)
+    mark("physical_count", (time.perf_counter() - t0) * 1000.0)
     if count != records:
         return {"requested_records": records, "physical_count": count, "status": "count_mismatch"}
     project = DEFAULT_PROJECTS[0]
@@ -101,12 +114,14 @@ def run_measure(records: int, db_path: Path, out_path: Path) -> dict:
     marker = _marker_for(max(0, records - 7))
     all_queries = QUERIES + [marker]
     cold_search_ms, first_hits = timed(lambda: store.search_memories(all_queries[0], limit=10, project_id=None))
+    mark("search_cold_first", cold_search_ms)
     search_times = []
     hit_counts = []
-    for q in all_queries:
+    for idx_q, q in enumerate(all_queries):
         ms, res = timed(lambda q=q: store.search_memories(q, limit=10, project_id=None))
         search_times.append(round(ms, 3))
         hit_counts.append(len(res))
+        mark(f"search_{idx_q}", ms)
     # Project-scoped search warm.
     project_search_times = []
     for q in QUERIES:
@@ -116,12 +131,14 @@ def run_measure(records: int, db_path: Path, out_path: Path) -> dict:
     cold_ctx_ms, ctx = timed(
         lambda: store.build_context(project, query="batched retrieval and constraints", token_budget=1500, record_stat=False)
     )
+    mark("context_standard_cold", cold_ctx_ms)
     warm_ctx = []
-    for _ in range(3):
+    for idx_c in range(3):
         ms, ctx = timed(
             lambda: store.build_context(project, query="batched retrieval and constraints", token_budget=1500, record_stat=False)
         )
         warm_ctx.append(round(ms, 3))
+        mark(f"context_standard_warm_{idx_c}", ms)
 
     cold_fractal_ms, fractal = timed(
         lambda: intelligence.inspect_context(
@@ -129,8 +146,9 @@ def run_measure(records: int, db_path: Path, out_path: Path) -> dict:
             mode="expanded", include_conventional=False,
         )
     )
+    mark("context_fractal_cold", cold_fractal_ms)
     warm_fractal = []
-    for _ in range(3):
+    for idx_f in range(3):
         ms, fractal = timed(
             lambda: intelligence.inspect_context(
                 store, project, query="batched retrieval and constraints", token_budget=1500,
@@ -138,6 +156,7 @@ def run_measure(records: int, db_path: Path, out_path: Path) -> dict:
             )
         )
         warm_fractal.append(round(ms, 3))
+        mark(f"context_fractal_warm_{idx_f}", ms)
 
     cold_session_ms, session_pack = timed(
         lambda: start_session(
@@ -145,8 +164,9 @@ def run_measure(records: int, db_path: Path, out_path: Path) -> dict:
             query="batched retrieval and constraints", token_budget=1500, config={},
         )
     )
+    mark("session_cold", cold_session_ms)
     warm_session = []
-    for _ in range(2):
+    for idx_s in range(2):
         ms, session_pack = timed(
             lambda: start_session(
                 store, project_id=project, agent_id="freebuff",
@@ -154,10 +174,14 @@ def run_measure(records: int, db_path: Path, out_path: Path) -> dict:
             )
         )
         warm_session.append(round(ms, 3))
+        mark(f"session_warm_{idx_s}", ms)
 
     cold_atlas_ms, atlas = timed(lambda: intelligence.build_atlas(store, project_id=project, max_nodes=600, max_events=400))
+    mark("atlas", cold_atlas_ms)
     cold_health_ms, health = timed(lambda: store.memory_health(project_id=project))
+    mark("memory_health", cold_health_ms)
     cold_retention_ms, retention = timed(lambda: store.apply_retention(project_id=project, dry_run=True))
+    mark("retention_dry_run", cold_retention_ms)
     rss_after_ops = rss_mb()
     peak_rss = peak_rss_mb()
 
@@ -329,19 +353,33 @@ def main() -> int:
             merge_results(out, "scale", scale_section)
             continue
         print(f"  seeded {seed_info['physical_count']:,} in {seed_info['seed_seconds']}s ({seed_info['records_per_second']}/s, {actual_bytes/1024**2:.1f} MB); measuring ...", flush=True)
+        partial_path = work / f"measure_{size}.json"
+        try:
+            if partial_path.exists():
+                partial_path.unlink()
+        except OSError:
+            pass
         try:
             mproc = subprocess.run(
                 [sys.executable, str(Path(__file__).resolve()), "--mode", "measure",
-                 "--single-size", str(size), "--db", str(db_path)],
+                 "--single-size", str(size), "--db", str(db_path), "--out", str(partial_path)],
                 cwd=str(ROOT), capture_output=True, text=True, timeout=args.measure_timeout,
             )
         except subprocess.TimeoutExpired:
             mproc = None
         if mproc is None or mproc.returncode != 0:
+            partial = None
+            try:
+                if partial_path.exists():
+                    partial = json.loads(partial_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                partial = None
             entry = {
                 "requested_records": size,
                 "status": "measure_timeout" if mproc is None else "measure_failed",
                 "seed": seed_info,
+                "timeout_seconds": args.measure_timeout if mproc is None else None,
+                "partial_progress": partial,
                 "stderr_tail": (mproc.stderr[-1500:] if mproc is not None else ""),
             }
             print("  measure failed/timeout", flush=True)

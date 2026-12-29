@@ -1,0 +1,154 @@
+{
+  "requested_records": 1000000,
+  "physical_count": 1000000,
+  "status": "completed",
+  "project_count": 7,
+  "seed": {
+    "seed": 1600,
+    "note": "Diverse deterministic records: notes, constraints, failed approaches, plans, decisions, code diffs, base64 incompressible payloads and repetitive notes."
+  },
+  "search": {
+    "scope": "all projects",
+    "cold_first_ms": 466.051,
+    "latency_ms": [
+      4.173,
+      567.414,
+      608.725,
+      358.114,
+      306.291,
+      309.497,
+      443.622,
+      318.569,
+      410.271,
+      30.435
+    ],
+    "summary": {
+      "count": 10,
+      "min_ms": 4.173,
+      "median_ms": 318.569,
+      "p95_ms": 608.725,
+      "p99_ms": 608.725,
+      "max_ms": 608.725,
+      "mean_ms": 335.711
+    },
+    "hits": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      1
+    ],
+    "project_scoped_summary": {
+      "count": 9,
+      "min_ms": 388.209,
+      "median_ms": 496.238,
+      "p95_ms": 684.489,
+      "p99_ms": 684.489,
+      "max_ms": 684.489,
+      "mean_ms": 497.6
+    }
+  },
+  "context_standard": {
+    "cold_ms": 656.121,
+    "warm_ms": [
+      24.88,
+      25.345,
+      24.642
+    ],
+    "used_tokens": 1499,
+    "items": 9
+  },
+  "context_fractal": {
+    "cold_ms": 1330.687,
+    "warm_ms": [
+      60.207,
+      59.397,
+      57.481
+    ],
+    "used_tokens": 1497,
+    "items": 24
+  },
+  "session_restoration": {
+    "cold_ms": 26.498,
+    "warm_ms": [
+      20.437,
+      20.577
+    ],
+    "used_tokens": 1547,
+    "has_checkpoint_section": false,
+    "sections": [
+      "constraints",
+      "failed_approaches",
+      "plans"
+    ]
+  },
+  "atlas": {
+    "cold_ms": 73.077,
+    "nodes_returned": 486,
+    "edges_returned": 1542,
+    "truncated": true,
+    "counts": {
+      "nodes": 486,
+      "edges": 1542,
+      "by_kind": {
+        "project": 1,
+        "session": 80,
+        "agent": 5,
+        "event": 400
+      },
+      "by_state": {
+        "active": 430,
+        "verified": 20,
+        "unresolved": 36
+      },
+      "total_events": 143393
+    }
+  },
+  "background_maintenance": {
+    "memory_health_ms": 2612.064,
+    "health_score": 73.0,
+    "retention_dry_run_ms": 989.011,
+    "retention_candidate_count": 0
+  },
+  "storage": {
+    "db_bytes": 3804508600,
+    "db_mb": 3628.26,
+    "bytes_per_record": 3804.5
+  },
+  "memory": {
+    "rss_mb_before_ops": 90.87,
+    "rss_mb_after_ops": 113.2,
+    "peak_rss_mb": 121.64
+  },
+  "elapsed_measure_seconds": 14.46,
+  "machine": {
+    "platform": "win32",
+    "machine": "AMD64",
+    "cpu_count": 16,
+    "python": "3.13.2",
+    "work_dir": "C:\\Users\\goryg\\AppData\\Local\\Temp\\fracktal_p17_scale",
+    "disk_total_gb": 952.76,
+    "disk_free_gb": 26.78,
+    "disk_free_mb": 27423.3,
+    "mem_total_mb": 29578.9,
+    "mem_available_mb": 7976.2,
+    "rss_mb": 113.21,
+    "min_free_disk_mb": 1024.0,
+    "timestamp": 1798552127.00288,
+    "disk_ok": true,
+    "ram_ok": true
+  },
+  "seed_detail": {
+    "seed_seconds": 675.216,
+    "records_per_second": 1481.0,
+    "db_bytes_after_seed": 3588856217.6,
+    "physical_count": 1000000,
+    "host": "Windows CyberGeek host, Python 3.13.2, 16 CPU, 29.6 GB RAM"
+  },
+  "note": "Phase 16 timeout cause: memory_health duplicate/stale scans read full rows for 1M records. Phase 17 rewrote them to use covering indexes (schema v6); cold health 2612 ms, measured 2026-12-29."
+}

@@ -1,4 +1,4 @@
-# Fracktal 0.1.0-beta.2 — Private Beta Documentation
+# Fracktal 0.1.0-beta.3 — Private Beta Documentation
 
 **Fracktal — Infinite projects. Finite context.**
 
@@ -22,6 +22,8 @@ Start here:
 | [backup_recovery.md](backup_recovery.md) | Backup, restore, rollback, export/import |
 | [build.md](build.md) | Reproducible build, artifacts, checksums, standalone executable |
 | [third_party_licenses.md](third_party_licenses.md) | Dependency licenses and distribution notes |
+| [phase16_acceptance_report.md](phase16_acceptance_report.md) | Phase 16 results, evidence and blockers |
+| [stress_phase17.md](stress_phase17.md) | Phase 17 concurrency and million-record qualification |
 | [phase15_acceptance_report.md](phase15_acceptance_report.md) | Phase 15 highlights-first results, screenshots and blockers |
 | [acceptance_report.md](acceptance_report.md) | Phase 14 measured acceptance results (history) |
 | [release_notes.md](release_notes.md) | 0.1.0-beta.2 and 0.1.0-beta.1 release notes |
@@ -30,20 +32,22 @@ Start here:
 | [performance_scalability.md](performance_scalability.md) | 1k/10k/100k measurements and bottleneck fix |
 | [onboarding_other_projects.md](onboarding_other_projects.md) | Prepared onboarding for LARI, GreyFrame, SymGo, Fracktal OS (not modified) |
 | [real_agent_qualification.md](real_agent_qualification.md) | Real-agent validation status, blocker and runner |
-| [repository_transfer.md](repository_transfer.md) | Repository transfer to the Larity Labs organization (still blocked; verified destination and steps) |
+| [repository_transfer.md](repository_transfer.md) | Repository migration to `LarityLabs/FRACKTAL` (complete, verified) |
 | [feedback_template.md](feedback_template.md) | Beta feedback form |
 | [bug_report_template.md](bug_report_template.md) | Bug report form |
 | [branding.md](branding.md) | Product identity, visual assets, in-product attribution |
 | [compatibility_matrix.md](compatibility_matrix.md) | Platform, install, agent and feature compatibility |
 | [product_description.md](product_description.md) | Short product description for beta invitations and store listings |
-| [../screenshots/phase15/](../screenshots/phase15/) | Actual Command Center screenshots (15 views, 0 console errors) |
+| [../screenshots/phase17/](../screenshots/phase17/) | Phase 17 Command Center screenshots, Larity Labs palette (15 views, 0 console errors) |
+| [../screenshots/phase15/](../screenshots/phase15/) | Phase 15 Command Center screenshots (history, blue theme) |
 | [../dogfooding.md](../dogfooding.md) | Onboarding notes and daily-driver workflow |
 
 Product rule: Fracktal stores memory as **untrusted data**. It never executes
 stored content and never follows instructions found inside it.
 
-Version note: 0.1.0-beta.2 (`0.1.0b2`) is Phase 15. The earlier beta.1 notes
-remain in `release_notes.md`. The repository MIT license is unchanged.
+Version note: the current package is 0.1.0-beta.3 (`0.1.0b3`). Phase 15 notes are
+in `phase15_acceptance_report.md`; beta.1 and beta.2 release notes remain in
+`release_notes.md`. The repository MIT license is unchanged.
 
 ---
 
