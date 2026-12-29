@@ -78,6 +78,11 @@ Note: the workflow tests silent install, diagnostics and uninstall. It does not
 contain a separate automated upgrade-install step; upgrade memory preservation
 is covered by the CLI upgrade tests. No code signing is done (unsigned).
 
+Follow-up docs commit `1df9ded` started run `52537605771`. Four jobs passed.
+The Ubuntu Python 3.12 job was stopped by a GitHub runner shutdown signal
+(exit 143) during the test step, with no test failure logged; that run was
+cancelled. The same tests and build passed in run `52536394592` on `d50a041`.
+
 ## 3. Performance: Phase 16 versus Phase 17
 
 At 100,000 records (Phase 16 evidence, unchanged): search median 14.18 ms cold
@@ -212,8 +217,9 @@ SHA-256 of the rebuilt artifacts (`dist/SHA256SUMS.txt`):
 
 - Pushed commits: `ad3750d` (migration + CI version source), `ac6040b`
   (Phase 17 hardening, benchmarks, docs, screenshots), `d50a041` (schema test
-  fix). Branch head on `LarityLabs/FRACKTAL` is
-  `freebuff/fracktal-mcp-production-revival-plan`.
+  fix), `1df9ded` (CI results in the report). The validated commit is
+  `d50a041`; branch `freebuff/fracktal-mcp-production-revival-plan` is on
+  `LarityLabs/FRACKTAL`.
 - **Remaining actions:**
   1. Run KAMRUI qualification on the physical Linux machine.
   2. Run real-agent evaluation on a machine with agent CLIs and model access.
