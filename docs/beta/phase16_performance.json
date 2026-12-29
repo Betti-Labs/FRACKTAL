@@ -1,0 +1,778 @@
+{
+  "phase": "Phase 16",
+  "methodology": "Each size is seeded in its own subprocess and measured in a fresh subprocess. Cold cache = retrieval cache cleared before the call (real SQLite work). Warm cache = repeated identical call in the same process (in-process result cache, or persistent memory health cache for health). Memory health cold deletes the cache row first. Streaming export writes the full fracktal-export JSON to a temporary file in 500-row keyset batches. All numbers are measured on this machine.",
+  "machine": {
+    "platform": "Linux-7.0.0-38-generic-x86_64-with-glibc2.39",
+    "cpu_count": 2,
+    "python": "3.12.3",
+    "rss_mb_of_benchmark_driver": 19.5
+  },
+  "queries": [
+    "batched retrieval latency",
+    "failed automatic LAN sync",
+    "constraint loopback desktop",
+    "unique_12345",
+    "checkpoint scalability state",
+    "latency"
+  ],
+  "sizes": {
+    "1000": {
+      "size": 1000,
+      "python": "3.12.3",
+      "platform": "Linux-7.0.0-38-generic-x86_64-with-glibc2.39",
+      "open_ms": 1.47,
+      "rss_after_open_mb": 80.6,
+      "search": {
+        "limit": 10,
+        "cold_cache": {
+          "count": 30,
+          "min_ms": 6.31,
+          "median_ms": 7.97,
+          "p95_ms": 9.95,
+          "p99_ms": 10.02,
+          "max_ms": 10.02,
+          "mean_ms": 7.83
+        },
+        "warm_cache": {
+          "count": 30,
+          "min_ms": 0.56,
+          "median_ms": 0.74,
+          "p95_ms": 1.08,
+          "p99_ms": 1.22,
+          "max_ms": 1.22,
+          "mean_ms": 0.81
+        },
+        "per_query": {
+          "batched retrieval latency": {
+            "hits": 10,
+            "cold": {
+              "count": 5,
+              "min_ms": 7.95,
+              "median_ms": 8.11,
+              "p95_ms": 8.5,
+              "p99_ms": 8.5,
+              "max_ms": 8.5,
+              "mean_ms": 8.17
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.65,
+              "median_ms": 0.68,
+              "p95_ms": 0.8,
+              "p99_ms": 0.8,
+              "max_ms": 0.8,
+              "mean_ms": 0.7
+            }
+          },
+          "failed automatic LAN sync": {
+            "hits": 10,
+            "cold": {
+              "count": 5,
+              "min_ms": 6.39,
+              "median_ms": 6.6,
+              "p95_ms": 7.35,
+              "p99_ms": 7.35,
+              "max_ms": 7.35,
+              "mean_ms": 6.72
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.56,
+              "median_ms": 0.64,
+              "p95_ms": 0.71,
+              "p99_ms": 0.71,
+              "max_ms": 0.71,
+              "mean_ms": 0.63
+            }
+          },
+          "constraint loopback desktop": {
+            "hits": 10,
+            "cold": {
+              "count": 5,
+              "min_ms": 6.7,
+              "median_ms": 7.93,
+              "p95_ms": 8.32,
+              "p99_ms": 8.32,
+              "max_ms": 8.32,
+              "mean_ms": 7.59
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.66,
+              "median_ms": 0.81,
+              "p95_ms": 1.03,
+              "p99_ms": 1.03,
+              "max_ms": 1.03,
+              "mean_ms": 0.85
+            }
+          },
+          "unique_12345": {
+            "hits": 0,
+            "cold": {
+              "count": 5,
+              "min_ms": 6.31,
+              "median_ms": 6.74,
+              "p95_ms": 7.49,
+              "p99_ms": 7.49,
+              "max_ms": 7.49,
+              "mean_ms": 6.83
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.65,
+              "median_ms": 0.9,
+              "p95_ms": 1.08,
+              "p99_ms": 1.08,
+              "max_ms": 1.08,
+              "mean_ms": 0.88
+            }
+          },
+          "checkpoint scalability state": {
+            "hits": 10,
+            "cold": {
+              "count": 5,
+              "min_ms": 7.97,
+              "median_ms": 8.1,
+              "p95_ms": 10.02,
+              "p99_ms": 10.02,
+              "max_ms": 10.02,
+              "mean_ms": 8.72
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.67,
+              "median_ms": 0.7,
+              "p95_ms": 0.95,
+              "p99_ms": 0.95,
+              "max_ms": 0.95,
+              "mean_ms": 0.78
+            }
+          },
+          "latency": {
+            "hits": 10,
+            "cold": {
+              "count": 5,
+              "min_ms": 8.2,
+              "median_ms": 8.91,
+              "p95_ms": 9.95,
+              "p99_ms": 9.95,
+              "max_ms": 9.95,
+              "mean_ms": 8.93
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.74,
+              "median_ms": 1.03,
+              "p95_ms": 1.22,
+              "p99_ms": 1.22,
+              "max_ms": 1.22,
+              "mean_ms": 1.01
+            }
+          }
+        },
+        "cache": {
+          "entries": 1,
+          "max_entries": 128,
+          "hits": 30,
+          "misses": 31,
+          "hit_rate": 0.492,
+          "note": "In-process retrieval result cache keyed by database write generation."
+        }
+      },
+      "standard_context": {
+        "cold_cache": {
+          "count": 3,
+          "min_ms": 10.83,
+          "median_ms": 10.97,
+          "p95_ms": 65.99,
+          "p99_ms": 65.99,
+          "max_ms": 65.99,
+          "mean_ms": 29.26
+        },
+        "warm_cache": {
+          "count": 3,
+          "min_ms": 2.92,
+          "median_ms": 3.11,
+          "p95_ms": 3.33,
+          "p99_ms": 3.33,
+          "max_ms": 3.33,
+          "mean_ms": 3.12
+        }
+      },
+      "fractal_context": {
+        "cold_cache": {
+          "count": 3,
+          "min_ms": 21.14,
+          "median_ms": 24.51,
+          "p95_ms": 30.15,
+          "p99_ms": 30.15,
+          "max_ms": 30.15,
+          "mean_ms": 25.27
+        },
+        "warm_cache": {
+          "count": 3,
+          "min_ms": 11.73,
+          "median_ms": 11.85,
+          "p95_ms": 12.14,
+          "p99_ms": 12.14,
+          "max_ms": 12.14,
+          "mean_ms": 11.91
+        }
+      },
+      "session_restore": {
+        "cold_cache": {
+          "count": 3,
+          "min_ms": 1.96,
+          "median_ms": 1.98,
+          "p95_ms": 2.27,
+          "p99_ms": 2.27,
+          "max_ms": 2.27,
+          "mean_ms": 2.07
+        },
+        "warm_cache": {
+          "count": 3,
+          "min_ms": 1.92,
+          "median_ms": 2.03,
+          "p95_ms": 2.03,
+          "p99_ms": 2.03,
+          "max_ms": 2.03,
+          "mean_ms": 1.99
+        }
+      },
+      "atlas": {
+        "cold_ms": 12.14
+      },
+      "memory_health": {
+        "cold_ms": 271.63,
+        "warm_ms": 0.72,
+        "health_score": 100.0,
+        "cached_flag_on_second_call": true
+      },
+      "retention_dry_run_ms": 1.49,
+      "rss_interactive_mb": 84.8,
+      "streaming_export": {
+        "records": 1005,
+        "ms": 48.05,
+        "bytes": 879281,
+        "rss_before_mb": 84.8,
+        "rss_peak_after_mb": 84.8,
+        "rss_delta_mb": 0.0
+      },
+      "db_bytes": 2424832,
+      "db_mb": 2.3,
+      "status": "completed",
+      "seed": {
+        "size": 1000,
+        "seed_seconds": 0.217,
+        "wall_seconds": 0.22,
+        "db_bytes": 2424832
+      }
+    },
+    "10000": {
+      "size": 10000,
+      "python": "3.12.3",
+      "platform": "Linux-7.0.0-38-generic-x86_64-with-glibc2.39",
+      "open_ms": 1.04,
+      "rss_after_open_mb": 80.4,
+      "search": {
+        "limit": 10,
+        "cold_cache": {
+          "count": 30,
+          "min_ms": 7.67,
+          "median_ms": 10.79,
+          "p95_ms": 22.27,
+          "p99_ms": 22.46,
+          "max_ms": 22.46,
+          "mean_ms": 11.74
+        },
+        "warm_cache": {
+          "count": 30,
+          "min_ms": 0.71,
+          "median_ms": 0.95,
+          "p95_ms": 1.4,
+          "p99_ms": 1.43,
+          "max_ms": 1.43,
+          "mean_ms": 0.97
+        },
+        "per_query": {
+          "batched retrieval latency": {
+            "hits": 10,
+            "cold": {
+              "count": 5,
+              "min_ms": 11.67,
+              "median_ms": 12.59,
+              "p95_ms": 13.83,
+              "p99_ms": 13.83,
+              "max_ms": 13.83,
+              "mean_ms": 12.64
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.83,
+              "median_ms": 1.01,
+              "p95_ms": 1.4,
+              "p99_ms": 1.4,
+              "max_ms": 1.4,
+              "mean_ms": 1.09
+            }
+          },
+          "failed automatic LAN sync": {
+            "hits": 10,
+            "cold": {
+              "count": 5,
+              "min_ms": 9.97,
+              "median_ms": 11.8,
+              "p95_ms": 13.37,
+              "p99_ms": 13.37,
+              "max_ms": 13.37,
+              "mean_ms": 11.75
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.83,
+              "median_ms": 1.0,
+              "p95_ms": 1.28,
+              "p99_ms": 1.28,
+              "max_ms": 1.28,
+              "mean_ms": 1.03
+            }
+          },
+          "constraint loopback desktop": {
+            "hits": 10,
+            "cold": {
+              "count": 5,
+              "min_ms": 9.62,
+              "median_ms": 10.1,
+              "p95_ms": 10.28,
+              "p99_ms": 10.28,
+              "max_ms": 10.28,
+              "mean_ms": 10.0
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.74,
+              "median_ms": 0.75,
+              "p95_ms": 0.9,
+              "p99_ms": 0.9,
+              "max_ms": 0.9,
+              "mean_ms": 0.79
+            }
+          },
+          "unique_12345": {
+            "hits": 0,
+            "cold": {
+              "count": 5,
+              "min_ms": 7.67,
+              "median_ms": 8.24,
+              "p95_ms": 9.06,
+              "p99_ms": 9.06,
+              "max_ms": 9.06,
+              "mean_ms": 8.28
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.73,
+              "median_ms": 1.01,
+              "p95_ms": 1.11,
+              "p99_ms": 1.11,
+              "max_ms": 1.11,
+              "mean_ms": 0.98
+            }
+          },
+          "checkpoint scalability state": {
+            "hits": 10,
+            "cold": {
+              "count": 5,
+              "min_ms": 10.79,
+              "median_ms": 14.81,
+              "p95_ms": 22.46,
+              "p99_ms": 22.46,
+              "max_ms": 22.46,
+              "mean_ms": 16.96
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.72,
+              "median_ms": 1.05,
+              "p95_ms": 1.43,
+              "p99_ms": 1.43,
+              "max_ms": 1.43,
+              "mean_ms": 1.08
+            }
+          },
+          "latency": {
+            "hits": 10,
+            "cold": {
+              "count": 5,
+              "min_ms": 9.86,
+              "median_ms": 10.48,
+              "p95_ms": 12.38,
+              "p99_ms": 12.38,
+              "max_ms": 12.38,
+              "mean_ms": 10.78
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.71,
+              "median_ms": 0.8,
+              "p95_ms": 1.06,
+              "p99_ms": 1.06,
+              "max_ms": 1.06,
+              "mean_ms": 0.83
+            }
+          }
+        },
+        "cache": {
+          "entries": 1,
+          "max_entries": 128,
+          "hits": 30,
+          "misses": 31,
+          "hit_rate": 0.492,
+          "note": "In-process retrieval result cache keyed by database write generation."
+        }
+      },
+      "standard_context": {
+        "cold_cache": {
+          "count": 3,
+          "min_ms": 32.89,
+          "median_ms": 33.49,
+          "p95_ms": 88.24,
+          "p99_ms": 88.24,
+          "max_ms": 88.24,
+          "mean_ms": 51.54
+        },
+        "warm_cache": {
+          "count": 3,
+          "min_ms": 4.04,
+          "median_ms": 4.76,
+          "p95_ms": 6.25,
+          "p99_ms": 6.25,
+          "max_ms": 6.25,
+          "mean_ms": 5.02
+        }
+      },
+      "fractal_context": {
+        "cold_cache": {
+          "count": 3,
+          "min_ms": 35.09,
+          "median_ms": 35.17,
+          "p95_ms": 43.91,
+          "p99_ms": 43.91,
+          "max_ms": 43.91,
+          "mean_ms": 38.06
+        },
+        "warm_cache": {
+          "count": 3,
+          "min_ms": 11.04,
+          "median_ms": 12.02,
+          "p95_ms": 15.52,
+          "p99_ms": 15.52,
+          "max_ms": 15.52,
+          "mean_ms": 12.86
+        }
+      },
+      "session_restore": {
+        "cold_cache": {
+          "count": 3,
+          "min_ms": 3.86,
+          "median_ms": 4.48,
+          "p95_ms": 5.46,
+          "p99_ms": 5.46,
+          "max_ms": 5.46,
+          "mean_ms": 4.6
+        },
+        "warm_cache": {
+          "count": 3,
+          "min_ms": 2.36,
+          "median_ms": 2.42,
+          "p95_ms": 3.58,
+          "p99_ms": 3.58,
+          "max_ms": 3.58,
+          "mean_ms": 2.79
+        }
+      },
+      "atlas": {
+        "cold_ms": 17.95
+      },
+      "memory_health": {
+        "cold_ms": 469.8,
+        "warm_ms": 0.78,
+        "health_score": 100.0,
+        "cached_flag_on_second_call": true
+      },
+      "retention_dry_run_ms": 12.57,
+      "rss_interactive_mb": 87.4,
+      "streaming_export": {
+        "records": 10005,
+        "ms": 450.64,
+        "bytes": 8743271,
+        "rss_before_mb": 87.4,
+        "rss_peak_after_mb": 87.4,
+        "rss_delta_mb": 0.0
+      },
+      "db_bytes": 23351296,
+      "db_mb": 22.3,
+      "status": "completed",
+      "seed": {
+        "size": 10000,
+        "seed_seconds": 1.807,
+        "wall_seconds": 1.81,
+        "db_bytes": 23351296
+      }
+    },
+    "100000": {
+      "size": 100000,
+      "python": "3.12.3",
+      "platform": "Linux-7.0.0-38-generic-x86_64-with-glibc2.39",
+      "open_ms": 1.17,
+      "rss_after_open_mb": 80.3,
+      "search": {
+        "limit": 10,
+        "cold_cache": {
+          "count": 30,
+          "min_ms": 8.94,
+          "median_ms": 14.18,
+          "p95_ms": 56.83,
+          "p99_ms": 61.23,
+          "max_ms": 61.23,
+          "mean_ms": 22.75
+        },
+        "warm_cache": {
+          "count": 30,
+          "min_ms": 0.7,
+          "median_ms": 0.88,
+          "p95_ms": 1.16,
+          "p99_ms": 1.96,
+          "max_ms": 1.96,
+          "mean_ms": 0.93
+        },
+        "per_query": {
+          "batched retrieval latency": {
+            "hits": 10,
+            "cold": {
+              "count": 5,
+              "min_ms": 13.68,
+              "median_ms": 13.81,
+              "p95_ms": 15.27,
+              "p99_ms": 15.27,
+              "max_ms": 15.27,
+              "mean_ms": 14.17
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.7,
+              "median_ms": 0.75,
+              "p95_ms": 0.87,
+              "p99_ms": 0.87,
+              "max_ms": 0.87,
+              "mean_ms": 0.76
+            }
+          },
+          "failed automatic LAN sync": {
+            "hits": 10,
+            "cold": {
+              "count": 5,
+              "min_ms": 13.61,
+              "median_ms": 14.1,
+              "p95_ms": 15.0,
+              "p99_ms": 15.0,
+              "max_ms": 15.0,
+              "mean_ms": 14.21
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.73,
+              "median_ms": 0.84,
+              "p95_ms": 0.88,
+              "p99_ms": 0.88,
+              "max_ms": 0.88,
+              "mean_ms": 0.82
+            }
+          },
+          "constraint loopback desktop": {
+            "hits": 10,
+            "cold": {
+              "count": 5,
+              "min_ms": 13.61,
+              "median_ms": 13.84,
+              "p95_ms": 25.02,
+              "p99_ms": 25.02,
+              "max_ms": 25.02,
+              "mean_ms": 16.05
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.81,
+              "median_ms": 0.88,
+              "p95_ms": 1.96,
+              "p99_ms": 1.96,
+              "max_ms": 1.96,
+              "mean_ms": 1.07
+            }
+          },
+          "unique_12345": {
+            "hits": 0,
+            "cold": {
+              "count": 5,
+              "min_ms": 8.94,
+              "median_ms": 9.36,
+              "p95_ms": 9.82,
+              "p99_ms": 9.82,
+              "max_ms": 9.82,
+              "mean_ms": 9.38
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.87,
+              "median_ms": 0.91,
+              "p95_ms": 1.05,
+              "p99_ms": 1.05,
+              "max_ms": 1.05,
+              "mean_ms": 0.94
+            }
+          },
+          "checkpoint scalability state": {
+            "hits": 10,
+            "cold": {
+              "count": 5,
+              "min_ms": 25.04,
+              "median_ms": 37.09,
+              "p95_ms": 38.83,
+              "p99_ms": 38.83,
+              "max_ms": 38.83,
+              "mean_ms": 32.69
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.88,
+              "median_ms": 0.95,
+              "p95_ms": 1.16,
+              "p99_ms": 1.16,
+              "max_ms": 1.16,
+              "mean_ms": 1.01
+            }
+          },
+          "latency": {
+            "hits": 10,
+            "cold": {
+              "count": 5,
+              "min_ms": 32.17,
+              "median_ms": 50.65,
+              "p95_ms": 61.23,
+              "p99_ms": 61.23,
+              "max_ms": 61.23,
+              "mean_ms": 50.02
+            },
+            "warm": {
+              "count": 5,
+              "min_ms": 0.89,
+              "median_ms": 0.96,
+              "p95_ms": 1.16,
+              "p99_ms": 1.16,
+              "max_ms": 1.16,
+              "mean_ms": 0.99
+            }
+          }
+        },
+        "cache": {
+          "entries": 1,
+          "max_entries": 128,
+          "hits": 30,
+          "misses": 31,
+          "hit_rate": 0.492,
+          "note": "In-process retrieval result cache keyed by database write generation."
+        }
+      },
+      "standard_context": {
+        "cold_cache": {
+          "count": 3,
+          "min_ms": 26.39,
+          "median_ms": 27.99,
+          "p95_ms": 94.77,
+          "p99_ms": 94.77,
+          "max_ms": 94.77,
+          "mean_ms": 49.72
+        },
+        "warm_cache": {
+          "count": 3,
+          "min_ms": 3.01,
+          "median_ms": 3.32,
+          "p95_ms": 3.76,
+          "p99_ms": 3.76,
+          "max_ms": 3.76,
+          "mean_ms": 3.36
+        }
+      },
+      "fractal_context": {
+        "cold_cache": {
+          "count": 3,
+          "min_ms": 32.1,
+          "median_ms": 32.75,
+          "p95_ms": 36.61,
+          "p99_ms": 36.61,
+          "max_ms": 36.61,
+          "mean_ms": 33.82
+        },
+        "warm_cache": {
+          "count": 3,
+          "min_ms": 9.39,
+          "median_ms": 9.71,
+          "p95_ms": 10.87,
+          "p99_ms": 10.87,
+          "max_ms": 10.87,
+          "mean_ms": 9.99
+        }
+      },
+      "session_restore": {
+        "cold_cache": {
+          "count": 3,
+          "min_ms": 1.77,
+          "median_ms": 1.81,
+          "p95_ms": 2.38,
+          "p99_ms": 2.38,
+          "max_ms": 2.38,
+          "mean_ms": 1.99
+        },
+        "warm_cache": {
+          "count": 3,
+          "min_ms": 1.71,
+          "median_ms": 1.85,
+          "p95_ms": 1.96,
+          "p99_ms": 1.96,
+          "max_ms": 1.96,
+          "mean_ms": 1.84
+        }
+      },
+      "atlas": {
+        "cold_ms": 18.12
+      },
+      "memory_health": {
+        "cold_ms": 766.5,
+        "warm_ms": 0.65,
+        "health_score": 100.0,
+        "cached_flag_on_second_call": true
+      },
+      "retention_dry_run_ms": 98.9,
+      "rss_interactive_mb": 96.8,
+      "streaming_export": {
+        "records": 100005,
+        "ms": 3970.72,
+        "bytes": 87815791,
+        "rss_before_mb": 96.8,
+        "rss_peak_after_mb": 96.8,
+        "rss_delta_mb": 0.0
+      },
+      "db_bytes": 234467328,
+      "db_mb": 223.6,
+      "status": "completed",
+      "seed": {
+        "size": 100000,
+        "seed_seconds": 9.3,
+        "wall_seconds": 9.3,
+        "db_bytes": 234467328
+      }
+    }
+  },
+  "phase15_baseline_file": "docs/beta/performance_scalability.json",
+  "phase15_baseline_available": false
+}

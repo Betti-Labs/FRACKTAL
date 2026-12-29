@@ -1,3 +1,44 @@
+# Release Notes — Fracktal 0.1.0-beta.3 (Private Beta)
+
+**Fracktal — Infinite projects. Finite context.**
+**A Larity Labs product.**
+
+Release date: 2026-12-29. Python package version: `0.1.0b3`.
+Branch: `freebuff/f9c4d2fb99edf1fb7950a9fe` (not merged to `main`).
+Repository license: MIT (unchanged).
+
+## Phase 16 — Performance, Diagnostics Center, transfer security, Larity Labs identity
+
+- **Larity Labs identity**: palette `#050908` / `#00FF66` / `#F0F0E6` /
+  `#344039`, Aptos/Segoe UI interface, Georgia headings, Cascadia Code labels.
+  Blue UI colors removed. Brand assets and installer wizard bitmaps
+  regenerated. See `branding.md`.
+- **Performance**: planned FTS5 search, write-generation cache, new indexes,
+  batched context reads, faster duplicate/stale/health paths, bounded
+  streaming export. At 100k records: search median 14.2 ms cold / 0.88 ms
+  warm; standard context 28.0 ms; fractal context 32.8 ms; session restore
+  1.8 ms; cached health 0.65 ms; interactive RSS 96.8 MB; export RSS growth
+  0 MB. Cold search p95 (56.8 ms, common single token) and cold health
+  (766 ms) miss their targets. Full table: `phase16_performance.md`.
+- **Diagnostics Center**: Quick / Standard / Advanced presets, explicit
+  confirmation for heavy tests, resource estimates, cancel, history, report
+  export; measured results only.
+- **Transfer security**: format v2 encrypts with AES-256-GCM and scrypt
+  (PBKDF2 option), random 96-bit nonce, header as AAD, no plaintext metadata
+  inside encrypted envelopes, bounded parameters, legacy v1 decrypt only.
+  See `security_phase16.md`.
+- **Stress toolkit**: `benchmarks/stress_phase16/` and results in
+  `stress_phase16.json` / `stress_phase16.md` (see those files for the
+  largest completed scale and limits).
+- **Qualification runners**: `scripts/run_real_agent_eval.py` (writes a
+  blocked report without an agent), `scripts/agent_pack/`, and
+  `scripts/build_qualification_bundle.py`.
+- **Still blocked**: physical CyberGeek/KAMRUI results, real-agent results,
+  repository transfer to `laritylabs/FRACKTAL`, Windows binary build (CI
+  only), code signing, narrated video.
+
+---
+
 # Release Notes — Fracktal 0.1.0-beta.2 (Private Beta)
 
 **Fracktal — Infinite projects. Finite context.**

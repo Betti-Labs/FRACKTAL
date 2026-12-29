@@ -1,0 +1,29 @@
+{
+  "version": "0.1.0b3",
+  "display_version": "0.1.0-beta.3",
+  "output": "C:\\Users\\goryg\\.freebuff\\worktrees\\e651910e\\72225e9bf78818de3b11a7951b2e67527974d6c90620c281\\dist\\fracktal-qualification-bundle-0.1.0-beta.3.zip",
+  "bytes": 327933,
+  "files": [
+    "dist/fracktal-0.1.0-beta.3-linux-x86_64.tar.gz",
+    "dist/SHA256SUMS.txt",
+    "scripts/qualify_cybergeek.ps1",
+    "scripts/qualify_kamrui.sh",
+    "scripts/build_qualification_bundle.py",
+    "scripts/run_real_agent_eval.py",
+    "docs/beta/physical_qualification.md",
+    "docs/beta/real_agent_qualification.md",
+    "docs/beta/security_phase16.md",
+    "README_QUALIFY.md"
+  ],
+  "artifacts_found": [
+    "fracktal-0.1.0-beta.3-linux-x86_64.tar.gz",
+    "SHA256SUMS.txt"
+  ],
+  "artifacts_missing": [
+    "Fracktal-Setup-0.1.0-beta.3.exe",
+    "Fracktal-0.1.0-beta.3-windows-x64-portable.zip"
+  ],
+  "checksums_present": true,
+  "physical_results_included": false,
+  "note": "Run the scripts on the physical machines. Results are written there, not in this bundle."
+}

@@ -11,7 +11,7 @@ body:
     attributes:
       label: Fracktal version
       description: Output of `fracktal version` or the desktop version in Settings → About.
-      placeholder: 0.1.0b2
+      placeholder: 0.1.0b3
     validations:
       required: true
   - type: dropdown
@@ -31,7 +31,7 @@ body:
       label: Install type
       options:
         - Windows standalone app / installer
-        - Python wheel (fracktal_mcp-0.1.0b2-py3-none-any.whl)
+        - Python wheel (fracktal_mcp-0.1.0b3-py3-none-any.whl)
         - Source checkout
         - Other
     validations:

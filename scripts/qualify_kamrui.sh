@@ -128,7 +128,7 @@ run() { FRACKTAL_HOME="$HOME_DIR" "$VENV_DIR/bin/python" -m fracktal.cli "$@"; }
 
 # ---- Version, diagnostics, MCP, agent config -------------------------------
 VERSION="$(run version 2>&1 | tail -1 | tr -d '\r')"
-check "version" "$([[ "$VERSION" == "0.1.0b2" ]] && echo 1 || echo 0)" "version=$VERSION"
+check "version" "$([[ "$VERSION" == "0.1.0b3" ]] && echo 1 || echo 0)" "version=$VERSION"
 if run doctor --db "$DB_PATH" >"$WORK_DIR/doctor.log" 2>&1; then check "doctor" 1 "ok"; else check "doctor" 0 "$(tail -2 "$WORK_DIR/doctor.log" | tr '\n' ' ')"; fi
 if run setup --project-dir "$PROJECT_DIR" --project-id kamrui --agent freebuff --db "$DB_PATH" >"$WORK_DIR/setup.log" 2>&1; then check "setup_agent_config" 1 "project=kamrui agent=freebuff"; else check "setup_agent_config" 0 "$(tail -3 "$WORK_DIR/setup.log" | tr '\n' ' ')"; fi
 AGENT_CFG="$PROJECT_DIR/.agents/mcp.json"

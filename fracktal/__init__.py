@@ -11,7 +11,7 @@ dependencies.
 
 import importlib
 
-__version__ = "0.1.0b2"
+__version__ = "0.1.0b3"
 __product__ = "Fracktal"
 __publisher__ = "Larity Labs"
 __tagline__ = "Infinite projects. Finite context."

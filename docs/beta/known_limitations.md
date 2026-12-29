@@ -1,6 +1,27 @@
-# Known Limitations (0.1.0-beta.2)
+# Known Limitations (0.1.0-beta.3)
 
 This list is deliberately direct. Nothing here is hidden from the beta.
+
+## Phase 16 limits and blockers
+
+- **Cold search p95 at 100k**: a single common token ("latency", 18,000 FTS
+  matches) takes about 50 ms cold, so the combined cold p95 is 56.8 ms, above
+  the 20 ms goal. The median (14.2 ms) passes. Warm cache hits are under 1 ms.
+- **Cold memory health at 100k**: a full recompute takes about 766 ms. Only the
+  cached/incremental path (0.65 ms) meets the 100 ms goal.
+- **Streaming export is slower**: 100,005 records take about 4.0 s (Phase 15
+  in-memory export 2.6 s), but peak RSS stays 96.8 MB with 0.0 MB growth.
+- **10M/100M/1B record tests**: not possible on this VM (disk and RAM limits).
+  See `stress_phase16.md` for the largest completed scale and limits.
+- **Phase 16 screenshots**: not recaptured; headless Chromium system libraries
+  were unavailable in this VM. The Phase 15 screenshots show the old blue
+  theme. A human visual review of the new palette is still required.
+- **Transfer cryptography**: AES-256-GCM + scrypt is a vetted construction, but
+  the envelope implementation is not externally audited. Encrypted envelopes
+  still expose format version, KDF parameters, salt and nonce (required for
+  decryption); plaintext metadata is removed.
+- **Physical CyberGeek/KAMRUI, real-agent evaluation, repository transfer**:
+  still blocked (see below and `phase16_acceptance_report.md`).
 
 ## Phase 15 blockers (not verified in this environment)
 
@@ -25,10 +46,10 @@ This list is deliberately direct. Nothing here is hidden from the beta.
 - **Transfer cryptography**: the standard-library PBKDF2/HMAC encryption
   envelope is not externally audited. Use strong passphrases and trusted
   channels; never expose a memory server to a network.
-- **Full-history export memory**: the legacy JSON export is an explicit user
-  action and loads the project into memory (about 391 MB peak at 100k
-  synthetic records). Interactive views use pagination and bounded Atlas
-  rendering instead.
+- **Full-history export memory**: fixed in Phase 16. The desktop export route
+  now streams through a temporary file in 64 KB chunks and the API uses the
+  bounded streaming writer (about 96.8 MB peak at 100k records, 0 MB growth).
+  `store.export_memories()` still returns the full dict for API callers.
 
 ## Not verified in the Phase 14 build environment
 

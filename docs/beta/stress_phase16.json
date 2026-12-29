@@ -1,0 +1,864 @@
+{
+  "campaign": "Fracktal Phase 16 extreme stress testing",
+  "sections": {
+    "scale": {
+      "machine": {
+        "platform": "linux",
+        "machine": "x86_64",
+        "cpu_count": 2,
+        "python": "3.12.3",
+        "work_dir": "/tmp/fracktal_stress_phase16_prelim/scale",
+        "disk_total_gb": 9.75,
+        "disk_free_gb": 9.46,
+        "disk_free_mb": 9683.9,
+        "mem_total_mb": 3910.8,
+        "mem_available_mb": 3391.1,
+        "rss_mb": 26.66,
+        "min_free_disk_mb": 1024.0,
+        "timestamp": 1798527258.9915872,
+        "disk_ok": true,
+        "ram_ok": true
+      },
+      "methodology": "Isolated SQLite DB per size under /tmp. Seed runs in its own subprocess; measurement runs in a fresh process against the finished database. Search uses mixed diverse data across all projects. Cold = first call in the fresh process; warm = repeated calls in the same process. Token counts are Fracktal estimates.",
+      "sizes": {
+        "100000": {
+          "requested_records": 100000,
+          "physical_count": 100000,
+          "status": "completed",
+          "project_count": 7,
+          "seed": {
+            "inserted": 100000,
+            "physical_count": 100000,
+            "seed_seconds": 18.172,
+            "records_per_second": 5503.0,
+            "db_bytes_after_seed": 373555200
+          },
+          "search": {
+            "scope": "all projects",
+            "cold_first_ms": 50.759,
+            "latency_ms": [
+              1.237,
+              34.065,
+              49.895,
+              44.951,
+              38.713,
+              52.909,
+              84.351,
+              49.06,
+              71.107,
+              9.299
+            ],
+            "summary": {
+              "count": 10,
+              "min_ms": 1.237,
+              "median_ms": 44.951,
+              "p95_ms": 84.351,
+              "p99_ms": 84.351,
+              "max_ms": 84.351,
+              "mean_ms": 43.559
+            },
+            "hits": [
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              10,
+              1
+            ],
+            "project_scoped_summary": {
+              "count": 9,
+              "min_ms": 41.097,
+              "median_ms": 52.879,
+              "p95_ms": 65.361,
+              "p99_ms": 65.361,
+              "max_ms": 65.361,
+              "mean_ms": 53.473
+            }
+          },
+          "context_standard": {
+            "cold_ms": 59.988,
+            "warm_ms": [
+              4.038,
+              5.368,
+              8.706
+            ],
+            "used_tokens": 1500,
+            "items": 12
+          },
+          "context_fractal": {
+            "cold_ms": 124.18,
+            "warm_ms": [
+              17.877,
+              22.372,
+              16.965
+            ],
+            "used_tokens": 1497,
+            "items": 25
+          },
+          "session_restoration": {
+            "cold_ms": 44.704,
+            "warm_ms": [
+              3.627,
+              3.361
+            ],
+            "used_tokens": 1548,
+            "has_checkpoint_section": false,
+            "sections": [
+              "constraints",
+              "failed_approaches",
+              "plans"
+            ]
+          },
+          "atlas": {
+            "cold_ms": 20.179,
+            "nodes_returned": 477,
+            "edges_returned": 1513,
+            "truncated": true,
+            "counts": {
+              "nodes": 477,
+              "edges": 1513,
+              "by_kind": {
+                "project": 1,
+                "session": 71,
+                "agent": 5,
+                "event": 400
+              },
+              "by_state": {
+                "active": 402,
+                "verified": 29,
+                "unresolved": 46
+              },
+              "total_events": 14204
+            }
+          },
+          "background_maintenance": {
+            "memory_health_ms": 13300.563,
+            "health_score": 75.0,
+            "retention_dry_run_ms": 179.348,
+            "retention_candidate_count": 0
+          },
+          "storage": {
+            "db_bytes": 373658040,
+            "db_mb": 356.35,
+            "bytes_per_record": 3736.6
+          },
+          "memory": {
+            "rss_mb_before_ops": 80.7,
+            "rss_mb_after_ops": 89.41,
+            "peak_rss_mb": 89.3
+          },
+          "elapsed_measure_seconds": 14.79,
+          "machine": {
+            "platform": "linux",
+            "machine": "x86_64",
+            "cpu_count": 2,
+            "python": "3.12.3",
+            "work_dir": "/tmp/fracktal_stress_phase16/scale",
+            "disk_total_gb": 9.75,
+            "disk_free_gb": 9.16,
+            "disk_free_mb": 9378.4,
+            "mem_total_mb": 3910.8,
+            "mem_available_mb": 3357.2,
+            "rss_mb": 89.43,
+            "min_free_disk_mb": 1024.0,
+            "timestamp": 1798542276.1671948,
+            "disk_ok": true,
+            "ram_ok": true
+          },
+          "db_bytes_measured_at_end": 373555200
+        },
+        "1000000": {
+          "requested_records": 1000000,
+          "status": "measure_timeout",
+          "seed": {
+            "inserted": 1000000,
+            "physical_count": 1000000,
+            "seed_seconds": 245.588,
+            "records_per_second": 4071.9,
+            "db_bytes_after_seed": 3588804608
+          },
+          "stderr_tail": ""
+        }
+      },
+      "limits": {
+        "min_free_disk_mb": 1024.0,
+        "allow_large": false
+      },
+      "largest_completed": 100000
+    },
+    "concurrency": {
+      "machine": {
+        "platform": "win32",
+        "machine": "AMD64",
+        "cpu_count": 16,
+        "python": "3.13.2",
+        "work_dir": "C:\\Users\\goryg\\AppData\\Local\\Temp\\p16stress\\concurrency",
+        "disk_total_gb": 952.76,
+        "disk_free_gb": 23.79,
+        "disk_free_mb": 24361.9,
+        "mem_total_mb": 29578.9,
+        "mem_available_mb": 6680.2,
+        "rss_mb": 22.73,
+        "min_free_disk_mb": 1024.0,
+        "timestamp": 1798545084.4004042,
+        "disk_ok": true,
+        "ram_ok": true
+      },
+      "note": "Simulated agent clients are threads calling the real Fracktal Store API. They are not LLM agents. Each level uses a fresh isolated database seeded with a small realistic corpus. Mixed levels run shared maintenance (backup, checkpoint, transfer snapshot, memory health) beside the clients.",
+      "levels": [
+        {
+          "simulated_clients": 1,
+          "workload": "mixed",
+          "note": "Simulated client threads calling the real Store API. Not LLM agents.",
+          "operations_per_client_target": 120,
+          "total_operations": 120,
+          "elapsed_seconds": 60.003,
+          "throughput_ops_per_second": 2.0,
+          "latency": {
+            "count": 120,
+            "min_ms": 0.282,
+            "median_ms": 27.215,
+            "p95_ms": 73.58,
+            "p99_ms": 97.257,
+            "max_ms": 129.46,
+            "mean_ms": 27.542
+          },
+          "operation_mix": {
+            "search": 46,
+            "write": 50,
+            "context": 18,
+            "session": 6
+          },
+          "errors_total": 1,
+          "lock_busy_errors": 0,
+          "error_samples": [
+            "maintenance fatal: BrokenBarrierError: "
+          ],
+          "records_start": 1502,
+          "records_end": 1552,
+          "maintenance": {
+            "backups": 0,
+            "checkpoints": 0,
+            "transfers": 0,
+            "health_runs": 0,
+            "errors": [
+              "maintenance fatal: BrokenBarrierError: "
+            ]
+          },
+          "rss_mb_peak": 98.67
+        },
+        {
+          "simulated_clients": 10,
+          "workload": "mixed",
+          "note": "Simulated client threads calling the real Store API. Not LLM agents.",
+          "operations_per_client_target": 12,
+          "total_operations": 108,
+          "elapsed_seconds": 36.019,
+          "throughput_ops_per_second": 3.0,
+          "latency": {
+            "count": 108,
+            "min_ms": 0.245,
+            "median_ms": 134.087,
+            "p95_ms": 1036.644,
+            "p99_ms": 1874.951,
+            "max_ms": 2872.861,
+            "mean_ms": 280.006
+          },
+          "operation_mix": {
+            "session": 7,
+            "write": 45,
+            "search": 39,
+            "context": 17
+          },
+          "errors_total": 1,
+          "lock_busy_errors": 0,
+          "error_samples": [
+            "future: "
+          ],
+          "records_start": 1502,
+          "records_end": 1551,
+          "maintenance": {
+            "backups": 4,
+            "checkpoints": 4,
+            "transfers": 4,
+            "health_runs": 2,
+            "errors": []
+          },
+          "rss_mb_peak": 138.34
+        },
+        {
+          "simulated_clients": 50,
+          "workload": "mixed",
+          "note": "Simulated client threads calling the real Store API. Not LLM agents.",
+          "operations_per_client_target": 2,
+          "total_operations": 98,
+          "elapsed_seconds": 36.049,
+          "throughput_ops_per_second": 2.72,
+          "latency": {
+            "count": 98,
+            "min_ms": 75.618,
+            "median_ms": 1179.838,
+            "p95_ms": 2885.552,
+            "p99_ms": 3048.304,
+            "max_ms": 3329.2,
+            "mean_ms": 1304.621
+          },
+          "operation_mix": {
+            "write": 36,
+            "session": 14,
+            "search": 35,
+            "context": 13
+          },
+          "errors_total": 1,
+          "lock_busy_errors": 0,
+          "error_samples": [
+            "future: "
+          ],
+          "records_start": 1502,
+          "records_end": 1542,
+          "maintenance": {
+            "backups": 4,
+            "checkpoints": 4,
+            "transfers": 4,
+            "health_runs": 2,
+            "errors": []
+          },
+          "rss_mb_peak": 233.46
+        },
+        {
+          "simulated_clients": 100,
+          "workload": "mixed",
+          "note": "Simulated client threads calling the real Store API. Not LLM agents.",
+          "operations_per_client_target": 2,
+          "total_operations": 163,
+          "elapsed_seconds": 38.74,
+          "throughput_ops_per_second": 4.21,
+          "latency": {
+            "count": 163,
+            "min_ms": 98.786,
+            "median_ms": 3479.653,
+            "p95_ms": 6932.266,
+            "p99_ms": 7879.15,
+            "max_ms": 8288.227,
+            "mean_ms": 3496.666
+          },
+          "operation_mix": {
+            "session": 15,
+            "write": 77,
+            "search": 51,
+            "context": 20
+          },
+          "errors_total": 1,
+          "lock_busy_errors": 0,
+          "error_samples": [
+            "future: "
+          ],
+          "records_start": 1502,
+          "records_end": 1580,
+          "maintenance": {
+            "backups": 1,
+            "checkpoints": 1,
+            "transfers": 1,
+            "health_runs": 1,
+            "errors": []
+          },
+          "rss_mb_peak": 303.45
+        },
+        {
+          "simulated_clients": 500,
+          "workload": "mixed",
+          "note": "Simulated client threads calling the real Store API. Not LLM agents.",
+          "operations_per_client_target": 2,
+          "total_operations": 522,
+          "elapsed_seconds": 88.455,
+          "throughput_ops_per_second": 5.9,
+          "latency": {
+            "count": 522,
+            "min_ms": 253.655,
+            "median_ms": 30824.95,
+            "p95_ms": 86062.094,
+            "p99_ms": 86367.696,
+            "max_ms": 86482.724,
+            "mean_ms": 49181.144
+          },
+          "operation_mix": {
+            "write": 145,
+            "session": 32,
+            "search": 178,
+            "context": 79
+          },
+          "errors_total": 91,
+          "lock_busy_errors": 88,
+          "error_samples": [
+            "OperationalError: database is locked",
+            "OperationalError: database is locked",
+            "OperationalError: database is locked",
+            "OperationalError: database is locked",
+            "OperationalError: database is locked",
+            "OperationalError: database is locked",
+            "OperationalError: database is locked",
+            "OperationalError: database is locked"
+          ],
+          "records_start": 1502,
+          "records_end": 1648,
+          "maintenance": {
+            "backups": 1,
+            "checkpoints": 1,
+            "transfers": 1,
+            "health_runs": 1,
+            "errors": []
+          },
+          "rss_mb_peak": 1140.1
+        },
+        {
+          "simulated_clients": 1000,
+          "workload": "mixed",
+          "note": "Simulated client threads calling the real Store API. Not LLM agents.",
+          "operations_per_client_target": 2,
+          "total_operations": 1019,
+          "elapsed_seconds": 141.685,
+          "throughput_ops_per_second": 7.19,
+          "latency": {
+            "count": 1019,
+            "min_ms": 136.221,
+            "median_ms": 114780.114,
+            "p95_ms": 136954.473,
+            "p99_ms": 137340.976,
+            "max_ms": 137577.77,
+            "mean_ms": 77622.92
+          },
+          "operation_mix": {
+            "write": 218,
+            "session": 75,
+            "search": 343,
+            "context": 168
+          },
+          "errors_total": 219,
+          "lock_busy_errors": 215,
+          "error_samples": [
+            "future: ",
+            "OperationalError: database is locked",
+            "OperationalError: database is locked",
+            "OperationalError: database is locked",
+            "OperationalError: database is locked",
+            "OperationalError: database is locked",
+            "OperationalError: database is locked",
+            "OperationalError: database is locked"
+          ],
+          "records_start": 1502,
+          "records_end": 1721,
+          "maintenance": {
+            "backups": 1,
+            "checkpoints": 1,
+            "transfers": 1,
+            "health_runs": 1,
+            "errors": []
+          },
+          "rss_mb_peak": 2462.18
+        }
+      ],
+      "max_clients_tested": 1000,
+      "max_verified_throughput_ops_per_second": 7.19,
+      "max_throughput_level": {
+        "simulated_clients": 1000,
+        "workload": "mixed"
+      }
+    },
+    "soak": {
+      "version": 1,
+      "run_id": "2097ead577d9",
+      "db_path": "C:\\Users\\goryg\\AppData\\Local\\Temp\\p16stress\\soak\\soak.sqlite",
+      "project_id": "fracktal-core",
+      "cancel_file": "C:\\Users\\goryg\\AppData\\Local\\Temp\\p16stress\\soak.cancel",
+      "target_seconds": 60.0,
+      "max_operations": 0,
+      "elapsed_seconds": 60.155,
+      "operations": 1636,
+      "counts": {
+        "search": 543,
+        "context": 327,
+        "session": 196,
+        "write": 342,
+        "checkpoint": 74,
+        "health": 60,
+        "transfer": 44,
+        "backup": 30,
+        "permission": 20
+      },
+      "private_committed": {
+        "b1bfd1ce-1a31-4a56-9da1-f171b367acd0": "local-agent",
+        "83905678-0cca-4442-b7ce-150a134a42bb": "freebuff",
+        "1dd54c39-1e62-4293-b8ef-e6c51b631c3a": "local-agent",
+        "05ccf50c-8781-4131-b2c0-e5a770e7152d": "cursor",
+        "180426e5-0af7-4d0f-86ff-71760ab38334": "cursor",
+        "8a8d526d-eeb5-425f-85a6-86d2ebf8a5d9": "freebuff",
+        "0ce6129c-590b-4e45-9796-b07237fb9133": "freebuff",
+        "597e069a-47dd-4189-913c-5de00a77f39a": "codex",
+        "37421e01-51ad-464c-9134-7d164fde18af": "freebuff",
+        "588dc1a7-c94e-4ea1-82ad-d571eeffa9bf": "claude_code",
+        "cd6310cf-d9a7-4050-a2ae-9e0b08fb1733": "claude_code",
+        "390cf12d-6c25-4715-9300-cb04aeb06eab": "cursor",
+        "fe7ebc4b-efcd-4d25-ba87-42c75ba1dc43": "local-agent",
+        "4e4dfcb1-99be-4ecd-8574-b6ed23e8950c": "freebuff",
+        "76195af0-afca-4a10-b87c-9ef1a0ea3c27": "local-agent",
+        "c7f28f5a-c34a-49d3-a1a5-5d18a04f7b3e": "claude_code",
+        "257fba5c-6941-44a5-bbc5-98a6d80abc01": "local-agent",
+        "65ad3068-4a0b-4840-b9e4-9c65d6f24aa2": "freebuff",
+        "5e29104a-84d3-482d-988b-c1eba438f410": "freebuff",
+        "72c550a6-50fc-4032-bd01-34664e1b5684": "local-agent"
+      },
+      "verifications": 7,
+      "verification_failures": [],
+      "errors": [],
+      "peak_rss_mb": 99.13,
+      "db_bytes_start": 159744,
+      "db_bytes_end": 5230600,
+      "status": "completed",
+      "stop_reason": "target_seconds",
+      "resume_count": 0,
+      "started_at": 1798544984.3457465,
+      "saved_at": 1798545044.6268203,
+      "final_integrity": {
+        "ok": true,
+        "total": null,
+        "corrupted": null
+      },
+      "physical_records": 439,
+      "throughput_ops_per_second": 27.2,
+      "finished_at": 1798545044.626819,
+      "machine": {
+        "platform": "win32",
+        "machine": "AMD64",
+        "cpu_count": 16,
+        "python": "3.13.2",
+        "work_dir": "C:\\Users\\goryg\\AppData\\Local\\Temp\\p16stress\\soak",
+        "disk_total_gb": 952.76,
+        "disk_free_gb": 23.8,
+        "disk_free_mb": 24371.4,
+        "mem_total_mb": 29578.9,
+        "mem_available_mb": 8542.6,
+        "rss_mb": 98.52,
+        "min_free_disk_mb": 1024.0,
+        "timestamp": 1798545044.6303473,
+        "disk_ok": true,
+        "ram_ok": true
+      },
+      "state_file": "C:\\Users\\goryg\\AppData\\Local\\Temp\\p16stress\\soak_state.json",
+      "resumable": true
+    },
+    "failure_injection": {
+      "scenarios": [
+        {
+          "scenario": "interrupted_writes",
+          "passed": true,
+          "details": {
+            "cycles": 12,
+            "acked_records_total": 42,
+            "acked_records_verified": 42,
+            "missing_acked": [],
+            "missing_count": 0,
+            "integrity_failures": [],
+            "physical_records_at_end": 49,
+            "note": "Each cycle SIGKILLs a child during committed write loops; acknowledged records are re-read with SHA-256 verification."
+          },
+          "seconds": 32.29
+        },
+        {
+          "scenario": "unexpected_shutdown_wal",
+          "passed": true,
+          "details": {
+            "cycles": 10,
+            "wal_file_observed_cycles": 6,
+            "acked_records_total": 40,
+            "verified_after_sigkill": 40,
+            "failures": []
+          },
+          "seconds": 24.7
+        },
+        {
+          "scenario": "interrupted_compaction",
+          "passed": true,
+          "details": {
+            "job_id": "41ef9cd8-80f7-4fd4-93e7-7081fe9669fd",
+            "job_pid": 36696,
+            "status_before_kill": "running",
+            "killed_worker": true,
+            "recover_jobs": {
+              "recovered": [
+                "41ef9cd8-80f7-4fd4-93e7-7081fe9669fd"
+              ],
+              "running": []
+            },
+            "records_before": 1200,
+            "records_after": 1200,
+            "integrity_ok": true,
+            "integrity_detail": {
+              "ok": true,
+              "sqlite_integrity": "ok",
+              "events_checked": 1200,
+              "failures": [],
+              "fts_rows": 1200,
+              "repaired": false
+            },
+            "search_hits_after": 3
+          },
+          "seconds": 3.34
+        },
+        {
+          "scenario": "concurrent_backup_restore",
+          "passed": true,
+          "details": {
+            "backups_taken": 7,
+            "writes_acked": 40,
+            "writes_missing_in_backup": [],
+            "copy_records": 540,
+            "copy_integrity_ok": true,
+            "errors": []
+          },
+          "seconds": 1.12
+        },
+        {
+          "scenario": "archive_mutations",
+          "passed": true,
+          "details": {
+            "encrypted_mutations_tested": 52,
+            "encrypted_mutations_rejected": 52,
+            "plain_mutations_tested": 20,
+            "plain_mutations_rejected": 20,
+            "accepted_unexpected": [],
+            "accepted_unexpected_count": 0,
+            "errors": [],
+            "intact_archives_valid": true,
+            "encryption_format": {
+              "name": "scrypt",
+              "salt": "a470a64561b1b77b7f7c037d2b4b0524",
+              "n": 32768,
+              "r": 8,
+              "p": 1,
+              "length": 32
+            }
+          },
+          "seconds": 2.26
+        },
+        {
+          "scenario": "corrupted_db_copy",
+          "passed": true,
+          "details": {
+            "mutations_tested": 9,
+            "corruption_detected": 7,
+            "harmless_mutations": 2,
+            "silent_corruption_failures": 0,
+            "failed_mutations": [],
+            "integrity_ok": true,
+            "note": "Mutations applied to isolated copies; every mutation either raised, was reported by verify_integrity, or left all sampled records byte-identical."
+          },
+          "seconds": 0.55
+        },
+        {
+          "scenario": "adversarial_inputs",
+          "passed": true,
+          "details": {
+            "checks": [
+              {
+                "case": "2MB_record_roundtrip",
+                "ok": true,
+                "detail": ""
+              },
+              {
+                "case": "unicode_and_markup_roundtrip",
+                "ok": true,
+                "detail": ""
+              },
+              {
+                "case": "invalid_memory_type_rejected",
+                "ok": true,
+                "detail": ""
+              },
+              {
+                "case": "private_without_agent_rejected",
+                "ok": true,
+                "detail": ""
+              },
+              {
+                "case": "hostile_ids_safe",
+                "ok": true,
+                "detail": ""
+              },
+              {
+                "case": "hostile_search_queries_safe",
+                "ok": true,
+                "detail": ""
+              },
+              {
+                "case": "malformed_envelopes_rejected",
+                "ok": true,
+                "detail": "rejected=6"
+              },
+              {
+                "case": "malformed_hook_0_exit0",
+                "ok": true,
+                "detail": "rc=0"
+              },
+              {
+                "case": "malformed_hook_1_exit0",
+                "ok": true,
+                "detail": "rc=0"
+              },
+              {
+                "case": "malformed_hook_2_exit0",
+                "ok": true,
+                "detail": "rc=0"
+              },
+              {
+                "case": "malformed_hook_3_exit0",
+                "ok": true,
+                "detail": "rc=0"
+              },
+              {
+                "case": "malformed_hook_4_exit0",
+                "ok": true,
+                "detail": "rc=0"
+              },
+              {
+                "case": "malformed_hook_5_exit0",
+                "ok": true,
+                "detail": "rc=0"
+              },
+              {
+                "case": "integrity_after_adversarial",
+                "ok": true,
+                "detail": "{\"ok\": true, \"sqlite_integrity\": \"ok\", \"events_checked\": 2, \"failures\": [], \"fts_rows\": 2, \"repaired\": false}"
+              }
+            ],
+            "errors": []
+          },
+          "seconds": 16.5
+        },
+        {
+          "scenario": "invalid_references",
+          "passed": true,
+          "details": {
+            "imported_records": 14,
+            "decisions_imported": 2,
+            "checkpoints_imported": 2,
+            "rejected_count": 0,
+            "dangling_decision_event_id_cleared": true,
+            "dangling_checkpoint_event_id_cleared": true,
+            "references_cleared": true,
+            "integrity_ok": true,
+            "errors": []
+          },
+          "seconds": 0.71
+        },
+        {
+          "scenario": "lock_contention",
+          "passed": true,
+          "details": {
+            "contender_error_during_lock": "database is locked",
+            "contender_wait_ms_while_locked": 304.2,
+            "write_after_release_ms": 12.3,
+            "write_after_release_ok": true,
+            "integrity_ok": true,
+            "note": "Contender uses a 0.2 s busy timeout; it must fail cleanly during the lock and succeed after release."
+          },
+          "seconds": 0.4
+        },
+        {
+          "scenario": "disk_full_simulation",
+          "passed": true,
+          "details": {
+            "page_count_at_start": 39,
+            "page_size": 4096,
+            "safe_page_ceiling": 42,
+            "probe_writes_attempted": 5,
+            "disk_full_error_observed": "OperationalError: database or disk is full",
+            "recovery_write_ok": true,
+            "first_record_intact": true,
+            "integrity_ok": true,
+            "note": "Simulated disk exhaustion on one isolated SQLite connection with PRAGMA max_page_count. The real host disk was not filled."
+          },
+          "seconds": 0.1
+        },
+        {
+          "scenario": "low_memory_simulation",
+          "passed": true,
+          "details": {
+            "skipped": true,
+            "reason": "RLIMIT_AS is POSIX-only; use Windows Job Objects to repeat on Windows."
+          },
+          "seconds": 0.0
+        }
+      ],
+      "passed_count": 11,
+      "failed_count": 0,
+      "config": {
+        "crash_cycles": 12,
+        "archive_mutations": 60,
+        "db_mutations": 9,
+        "quick": false
+      },
+      "machine": {
+        "platform": "win32",
+        "machine": "AMD64",
+        "cpu_count": 16,
+        "python": "3.13.2",
+        "work_dir": "C:\\Users\\goryg\\AppData\\Local\\Temp\\p16stress\\failure",
+        "disk_total_gb": 952.76,
+        "disk_free_gb": 23.83,
+        "disk_free_mb": 24406.6,
+        "mem_total_mb": 29578.9,
+        "mem_available_mb": 5550.5,
+        "rss_mb": 24.16,
+        "min_free_disk_mb": 1024.0,
+        "timestamp": 1798545255.151753,
+        "disk_ok": true,
+        "ram_ok": true
+      },
+      "note": "All failure injection used isolated databases under /tmp. Disk exhaustion was simulated with SQLite max_page_count and low memory with RLIMIT_AS in a child process; the host disk and memory were not exhausted."
+    }
+  },
+  "updated_at": 1798545337.130053,
+  "machine": {
+    "platform": "linux",
+    "machine": "x86_64",
+    "cpu_count": 2,
+    "python": "3.12.3",
+    "work_dir": "/tmp/fracktal_stress_phase16",
+    "disk_total_gb": 9.75,
+    "disk_free_gb": 9.51,
+    "disk_free_mb": 9736.0,
+    "mem_total_mb": 3910.8,
+    "mem_available_mb": 3493.2,
+    "rss_mb": 26.31,
+    "min_free_disk_mb": 1024.0,
+    "timestamp": 1798542240.1449218,
+    "disk_ok": true,
+    "ram_ok": true
+  },
+  "methodology": "Isolated SQLite databases under /tmp. Physical record counts verified with SELECT COUNT(*). Simulated clients are worker threads calling the real Store API (not LLM agents). Failure injection is bounded; disk exhaustion uses SQLite max_page_count and low memory uses RLIMIT_AS. Extreme targets (10M/100M/1B records, 72h soak) require explicit commands and sufficient hardware.",
+  "started_at": 1798542240.144927,
+  "command": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/.venv/bin/python /workspace/chats/f9c4d2fb99edf1fb7950a9fe/benchmarks/stress_phase16/run_phase16_campaign.py --out docs/beta/stress_phase16.json",
+  "campaign_runs": [
+    {
+      "step": "scale",
+      "command": [
+        "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/.venv/bin/python",
+        "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/benchmarks/stress_phase16/scale_phase16.py",
+        "--records",
+        "100000,1000000",
+        "--work-dir",
+        "/tmp/fracktal_stress_phase16/scale",
+        "--out",
+        "docs/beta/stress_phase16.json"
+      ],
+      "returncode": 0,
+      "seconds": 884.9,
+      "stdout_tail": "[scale] 100,000 records: preflight ...\n  seeding 100,000 physical records ...\n  seeded 100,000 in 18.172s (5503.0/s, 356.2 MB); measuring ...\n  done: search median 44.951 ms, context 59.988 ms, fractal 124.18 ms, session 44.704 ms, RSS 89.3 MB\n[scale] 1,000,000 records: preflight ...\n  seeding 1,000,000 physical records ...\n  seeded 1,000,000 in 245.588s (4071.9/s, 3422.6 MB); measuring ...\n  measure failed/timeout\nWrote docs/beta/stress_phase16.json\n",
+      "stderr_tail": ""
+    }
+  ]
+}

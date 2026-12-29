@@ -289,10 +289,11 @@ def test_transfer_roundtrip_encryption_tamper_and_conflict_policies(store, tmp_p
     s, p = store["store"], store["p"]
     passphrase = "correct horse battery staple"
     env = transfer.seal_working_set(s, p, passphrase=passphrase, machine="machine-a")
-    assert env["format"] == "fracktal-transfer" and env["version"] == 1
+    assert env["format"] == "fracktal-transfer" and env["version"] == transfer.TRANSFER_VERSION
     assert env["encrypted"] is True
     assert "content" not in json.dumps(env).lower() or "ciphertext" in env
-    assert env["ciphertext"] and env["mac"]
+    assert env["ciphertext"] and env.get("nonce") and env.get("kdf")
+    assert env["algorithm"] == "aes-256-gcm"
     # Wrong passphrase and tampering are rejected.
     with pytest.raises(transfer.TransferError):
         transfer.open_envelope(env, passphrase="wrong passphrase")

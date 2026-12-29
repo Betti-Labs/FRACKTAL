@@ -1,0 +1,324 @@
+{
+  "benchmark": "Phase 15 scalability",
+  "machine": {
+    "platform": "linux",
+    "python": "3.12.3",
+    "cpu_count": 2
+  },
+  "note": "Synthetic representative project. Each size ran in a fresh subprocess. Token counts are Fracktal estimates, not provider token usage. Atlas output is bounded by max_nodes/max_events. Full-history features such as compaction/fractal archive were not run at 100k because records are stored inline in this benchmark.",
+  "results": [
+    {
+      "requested_memories": 1000,
+      "stored_events_total": 1005,
+      "seed_seconds": 0.123,
+      "seed_records_per_second": 8130.1,
+      "search": {
+        "queries": 10,
+        "latency_ms": [
+          20.38,
+          9.51,
+          10.05,
+          7.9,
+          9.38,
+          8.93,
+          8.63,
+          8.49,
+          7.95,
+          8.39
+        ],
+        "median_ms": 8.93,
+        "p95_ms": 10.05,
+        "hits": [
+          10,
+          10,
+          10,
+          0,
+          10,
+          10,
+          10,
+          10,
+          0,
+          10
+        ]
+      },
+      "context_standard": {
+        "latency_ms": 27.46,
+        "used_tokens": 1498,
+        "items": 0
+      },
+      "context_fractal": {
+        "latency_ms": 74.45,
+        "used_tokens": 579,
+        "items": 5,
+        "latency_reported_ms": 56.47
+      },
+      "session_restoration": {
+        "latency_ms": 25.21,
+        "used_tokens": 1543,
+        "has_checkpoint_section": false
+      },
+      "atlas": {
+        "latency_ms": 27.57,
+        "nodes_returned": 441,
+        "edges_returned": 1307,
+        "truncated": true,
+        "counts": {
+          "nodes": 441,
+          "edges": 1307,
+          "by_kind": {
+            "project": 1,
+            "session": 20,
+            "agent": 3,
+            "event": 400,
+            "decision": 12,
+            "checkpoint": 5
+          },
+          "by_state": {
+            "active": 421,
+            "verified": 13,
+            "unresolved": 4,
+            "superseded": 3
+          },
+          "total_events": 1005
+        }
+      },
+      "sessions": {
+        "latency_ms": 7.3,
+        "returned": 20
+      },
+      "checkpoint_preview": {
+        "latency_ms": 7.49,
+        "is_latest": true,
+        "records_after_count": 1000
+      },
+      "background_maintenance": {
+        "memory_health_latency_ms": 751.06,
+        "retention_dry_run_latency_ms": 6.31,
+        "retention_candidate_count": 0
+      },
+      "pagination_note": "export_all_ms measures the full legacy export endpoint once for reference; the desktop Memories UI uses limit/offset pages, and Atlas is bounded by max_nodes.",
+      "export_all_latency_ms": 43.67,
+      "export_records": 1005,
+      "storage": {
+        "db_bytes": 2060288,
+        "wal_bytes": 0,
+        "total_bytes": 2060288
+      },
+      "memory": {
+        "peak_rss_mb_before_full_history_export": 84.7,
+        "peak_rss_mb": 86.5,
+        "note": "peak_rss_mb includes the optional full-history JSON export. Interactive operations (search, context, session, Atlas, health, retention) ran before it and stay near the first value."
+      },
+      "total_seconds": 1.22
+    },
+    {
+      "requested_memories": 10000,
+      "stored_events_total": 10005,
+      "seed_seconds": 0.989,
+      "seed_records_per_second": 10111.2,
+      "search": {
+        "queries": 10,
+        "latency_ms": [
+          89.41,
+          52.44,
+          45.53,
+          47.09,
+          54.0,
+          56.51,
+          50.07,
+          47.35,
+          41.24,
+          53.19
+        ],
+        "median_ms": 52.44,
+        "p95_ms": 56.51,
+        "hits": [
+          10,
+          10,
+          10,
+          0,
+          10,
+          10,
+          10,
+          10,
+          0,
+          10
+        ]
+      },
+      "context_standard": {
+        "latency_ms": 97.92,
+        "used_tokens": 1498,
+        "items": 0
+      },
+      "context_fractal": {
+        "latency_ms": 171.45,
+        "used_tokens": 582,
+        "items": 5,
+        "latency_reported_ms": 94.09
+      },
+      "session_restoration": {
+        "latency_ms": 23.28,
+        "used_tokens": 1543,
+        "has_checkpoint_section": false
+      },
+      "atlas": {
+        "latency_ms": 12.11,
+        "nodes_returned": 441,
+        "edges_returned": 1307,
+        "truncated": true,
+        "counts": {
+          "nodes": 441,
+          "edges": 1307,
+          "by_kind": {
+            "project": 1,
+            "session": 20,
+            "agent": 3,
+            "event": 400,
+            "decision": 12,
+            "checkpoint": 5
+          },
+          "by_state": {
+            "active": 421,
+            "verified": 13,
+            "unresolved": 4,
+            "superseded": 3
+          },
+          "total_events": 10005
+        }
+      },
+      "sessions": {
+        "latency_ms": 12.93,
+        "returned": 100
+      },
+      "checkpoint_preview": {
+        "latency_ms": 9.03,
+        "is_latest": true,
+        "records_after_count": 10000
+      },
+      "background_maintenance": {
+        "memory_health_latency_ms": 1348.94,
+        "retention_dry_run_latency_ms": 63.83,
+        "retention_candidate_count": 0
+      },
+      "pagination_note": "export_all_ms measures the full legacy export endpoint once for reference; the desktop Memories UI uses limit/offset pages, and Atlas is bounded by max_nodes.",
+      "export_all_latency_ms": 618.81,
+      "export_records": 10005,
+      "storage": {
+        "db_bytes": 19521536,
+        "wal_bytes": 0,
+        "total_bytes": 19521536
+      },
+      "memory": {
+        "peak_rss_mb_before_full_history_export": 97.2,
+        "peak_rss_mb": 115.1,
+        "note": "peak_rss_mb includes the optional full-history JSON export. Interactive operations (search, context, session, Atlas, health, retention) ran before it and stay near the first value."
+      },
+      "total_seconds": 3.9
+    },
+    {
+      "requested_memories": 100000,
+      "stored_events_total": 100005,
+      "seed_seconds": 9.784,
+      "seed_records_per_second": 10220.8,
+      "search": {
+        "queries": 10,
+        "latency_ms": [
+          128.65,
+          43.27,
+          38.06,
+          33.65,
+          128.68,
+          261.28,
+          44.9,
+          55.73,
+          49.67,
+          130.9
+        ],
+        "median_ms": 55.73,
+        "p95_ms": 130.9,
+        "hits": [
+          10,
+          10,
+          10,
+          0,
+          10,
+          10,
+          10,
+          10,
+          0,
+          10
+        ]
+      },
+      "context_standard": {
+        "latency_ms": 490.27,
+        "used_tokens": 1498,
+        "items": 0
+      },
+      "context_fractal": {
+        "latency_ms": 1496.56,
+        "used_tokens": 588,
+        "items": 5,
+        "latency_reported_ms": 748.84
+      },
+      "session_restoration": {
+        "latency_ms": 306.83,
+        "used_tokens": 1543,
+        "has_checkpoint_section": false
+      },
+      "atlas": {
+        "latency_ms": 34.24,
+        "nodes_returned": 441,
+        "edges_returned": 1307,
+        "truncated": true,
+        "counts": {
+          "nodes": 441,
+          "edges": 1307,
+          "by_kind": {
+            "project": 1,
+            "session": 20,
+            "agent": 3,
+            "event": 400,
+            "decision": 12,
+            "checkpoint": 5
+          },
+          "by_state": {
+            "active": 421,
+            "verified": 13,
+            "unresolved": 4,
+            "superseded": 3
+          },
+          "total_events": 100005
+        }
+      },
+      "sessions": {
+        "latency_ms": 282.12,
+        "returned": 100
+      },
+      "checkpoint_preview": {
+        "latency_ms": 114.15,
+        "is_latest": true,
+        "records_after_count": 100000
+      },
+      "background_maintenance": {
+        "memory_health_latency_ms": 3686.84,
+        "retention_dry_run_latency_ms": 528.91,
+        "retention_candidate_count": 0
+      },
+      "pagination_note": "export_all_ms measures the full legacy export endpoint once for reference; the desktop Memories UI uses limit/offset pages, and Atlas is bounded by max_nodes.",
+      "export_all_latency_ms": 4588.78,
+      "export_records": 100005,
+      "storage": {
+        "db_bytes": 194818048,
+        "wal_bytes": 0,
+        "total_bytes": 194818048
+      },
+      "memory": {
+        "peak_rss_mb_before_full_history_export": 177.1,
+        "peak_rss_mb": 391.0,
+        "note": "peak_rss_mb includes the optional full-history JSON export. Interactive operations (search, context, session, Atlas, health, retention) ran before it and stay near the first value."
+      },
+      "total_seconds": 22.26
+    }
+  ],
+  "generated_at": 1798525072.416499
+}

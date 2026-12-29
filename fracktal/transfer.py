@@ -8,10 +8,17 @@ Two integrity layers are available:
 
 * Without a passphrase: a SHA-256 manifest lets the receiver detect corruption
   and incomplete files. Transport security depends on the user's channel.
-* With a passphrase: the payload is encrypted and authenticated with
-  PBKDF2-HMAC-SHA256 (key derivation), an HMAC-SHA256 counter-mode stream
-  (encryption) and HMAC-SHA256 (encrypt-then-MAC). The receiver needs the
-  passphrase. A wrong passphrase or a modified file is rejected.
+* With a passphrase: the payload is encrypted and authenticated with AES-256-GCM
+  from the maintained ``cryptography`` library. The key comes from scrypt
+  (default, n=2^15, r=8, p=1) or PBKDF2-HMAC-SHA256 (600,000 iterations,
+  optional). Every archive uses a fresh random 96-bit nonce and binds the
+  envelope header as associated data (AAD). A wrong passphrase or a modified
+  file is rejected before any write.
+
+Archive format version 2 is written. Version 1 archives (the Phase 15
+PBKDF2/HMAC-SHA256 construction) are still accepted for reading only, in a
+clearly marked legacy code path, so users can import old bundles and re-export
+them as version 2.
 
 Imports are conflict aware. Each record carries a revision. When a machine
 receives an update for a record it imported earlier and did not change, the
@@ -35,15 +42,54 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
+
 from .codec import sha256_text
 from .store import MEMORY_STATUSES, MEMORY_TYPES, StoreError, FracktalStore
 
 TRANSFER_FORMAT = "fracktal-transfer"
-TRANSFER_VERSION = 1
-KDF_ITERATIONS = 200_000
+TRANSFER_VERSION = 2
+LEGACY_TRANSFER_VERSION = 1
+SUPPORTED_TRANSFER_VERSIONS = (LEGACY_TRANSFER_VERSION, TRANSFER_VERSION)
+ENCRYPTION_ALGORITHM = "aes-256-gcm"
+NONCE_BYTES = 12
 PBKDF2_SALT_BYTES = 16
-NONCE_BYTES = 16
+KEY_BYTES = 32
+KDF_SCRYPT = "scrypt"
+KDF_PBKDF2 = "pbkdf2-hmac-sha256"
+SCRYPT_N = 1 << 15
+SCRYPT_R = 8
+SCRYPT_P = 1
+KDF_ITERATIONS = 600_000  # PBKDF2-HMAC-SHA256 option (optional)
+SCRYPT_MIN_N = 1 << 14
+SCRYPT_MAX_N = 1 << 20
+SCRYPT_MAX_MEM_BYTES = 512 * 1024 * 1024
+PBKDF2_MIN_ITERATIONS = 100_000
+PBKDF2_MAX_ITERATIONS = 5_000_000
+MIN_SALT_BYTES = 16
+MAX_SALT_BYTES = 64
+
+# Legacy (version 1, read-only) constants.
+LEGACY_NONCE_BYTES = 16
+LEGACY_MIN_ITERATIONS = 10_000
+LEGACY_MAX_ITERATIONS = 5_000_000
 CONFLICT_POLICIES = ("skip", "keep-both", "fail")
+
+_ENVELOPE_V2_ENCRYPTED_KEYS = {
+    "format", "version", "encrypted", "algorithm", "kdf", "nonce", "ciphertext", "integrity",
+}
+_ENVELOPE_V2_PLAIN_KEYS = {
+    "format", "version", "encrypted", "created_at", "project_id", "source", "integrity", "payload",
+}
+_ENVELOPE_V1_ENCRYPTED_KEYS = {
+    "format", "version", "created_at", "project_id", "source", "encrypted", "kdf", "nonce",
+    "ciphertext", "mac", "integrity",
+}
+_ENVELOPE_V1_PLAIN_KEYS = {
+    "format", "version", "created_at", "project_id", "source", "encrypted", "integrity", "payload",
+}
 
 
 class TransferError(Exception):
@@ -136,6 +182,7 @@ def create_working_set(store: FracktalStore, project_id: str) -> Dict[str, Any]:
         "format": TRANSFER_FORMAT,
         "version": TRANSFER_VERSION,
         "kind": "working-set",
+        "bundle_id": str(uuid.uuid4()),
         "created_at": time.time(),
         "source": {
             "machine": socket.gethostname(),
@@ -158,12 +205,117 @@ def create_working_set(store: FracktalStore, project_id: str) -> Dict[str, Any]:
     return payload
 
 
-def _derive_keys(passphrase: str, salt: bytes, iterations: int) -> Tuple[bytes, bytes]:
+def _require_int(value: Any, field: str, minimum: int, maximum: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TransferError(f"Malformed encryption parameters in transfer archive: {field} must be an integer")
+    if value < minimum or value > maximum:
+        raise TransferError(f"Malformed encryption parameters in transfer archive: {field} is out of range")
+    return value
+
+
+def _hex_field(value: Any, field: str, *, min_bytes: int, max_bytes: Optional[int] = None) -> bytes:
+    if not isinstance(value, str) or not value:
+        raise TransferError(f"Malformed encryption parameters in transfer archive: {field} is missing")
+    try:
+        raw = bytes.fromhex(value)
+    except ValueError as exc:
+        raise TransferError(f"Malformed encryption parameters in transfer archive: {field} is not valid hex") from exc
+    if len(raw) < min_bytes or (max_bytes is not None and len(raw) > max_bytes):
+        raise TransferError(f"Malformed encryption parameters in transfer archive: {field} has an invalid length")
+    return raw
+
+
+def _derive_key_scrypt(passphrase: str, salt: bytes, *, n: int, r: int, p: int) -> bytes:
+    return Scrypt(salt=salt, length=KEY_BYTES, n=n, r=r, p=p).derive(passphrase.encode("utf-8"))
+
+
+def _derive_key_pbkdf2(passphrase: str, salt: bytes, *, iterations: int) -> bytes:
+    return hashlib.pbkdf2_hmac("sha256", passphrase.encode("utf-8"), salt, int(iterations), dklen=KEY_BYTES)
+
+
+def _validate_kdf(raw: Any) -> Dict[str, Any]:
+    """Validate KDF parameters from an envelope and return normalized metadata.
+
+    Bounds prevent a hostile archive from forcing excessive memory or CPU use.
+    Unknown fields are rejected so the associated data is unambiguous.
+    """
+    if not isinstance(raw, dict):
+        raise TransferError("Malformed transfer archive: key derivation parameters are missing")
+    name = raw.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise TransferError("Malformed transfer archive: key derivation name is missing")
+    name = name.strip().lower()
+    if name == KDF_SCRYPT:
+        allowed = {"name", "salt", "n", "r", "p", "length"}
+        extra = set(raw) - allowed
+        if extra:
+            raise TransferError("Malformed transfer archive: unexpected key derivation field(s): " + ", ".join(sorted(extra)))
+        salt = _hex_field(raw.get("salt"), "salt", min_bytes=MIN_SALT_BYTES, max_bytes=MAX_SALT_BYTES)
+        n = _require_int(raw.get("n"), "n", SCRYPT_MIN_N, SCRYPT_MAX_N)
+        if n & (n - 1):
+            raise TransferError("Malformed encryption parameters in transfer archive: n must be a power of two")
+        r = _require_int(raw.get("r"), "r", 1, 16)
+        p = _require_int(raw.get("p"), "p", 1, 4)
+        length = _require_int(raw.get("length"), "length", KEY_BYTES, KEY_BYTES)
+        if 128 * n * r > SCRYPT_MAX_MEM_BYTES:
+            raise TransferError("Malformed encryption parameters in transfer archive: scrypt memory cost is too large")
+        return {"name": KDF_SCRYPT, "salt": salt.hex(), "n": n, "r": r, "p": p, "length": length}
+    if name == KDF_PBKDF2:
+        allowed = {"name", "salt", "iterations", "length"}
+        extra = set(raw) - allowed
+        if extra:
+            raise TransferError("Malformed transfer archive: unexpected key derivation field(s): " + ", ".join(sorted(extra)))
+        salt = _hex_field(raw.get("salt"), "salt", min_bytes=MIN_SALT_BYTES, max_bytes=MAX_SALT_BYTES)
+        iterations = _require_int(raw.get("iterations"), "iterations", PBKDF2_MIN_ITERATIONS, PBKDF2_MAX_ITERATIONS)
+        length = _require_int(raw.get("length"), "length", KEY_BYTES, KEY_BYTES)
+        return {"name": KDF_PBKDF2, "salt": salt.hex(), "iterations": iterations, "length": length}
+    raise TransferError("Unsupported key derivation function in transfer archive: " + name)
+
+
+def _derive_key(passphrase: str, kdf_meta: Dict[str, Any]) -> bytes:
+    salt = bytes.fromhex(kdf_meta["salt"])
+    if kdf_meta["name"] == KDF_SCRYPT:
+        try:
+            return _derive_key_scrypt(passphrase, salt, n=kdf_meta["n"], r=kdf_meta["r"], p=kdf_meta["p"])
+        except (ValueError, MemoryError) as exc:
+            raise TransferError(f"Key derivation failed: {exc}") from exc
+    return _derive_key_pbkdf2(passphrase, salt, iterations=kdf_meta["iterations"])
+
+
+def _aad_v2(kdf_meta: Dict[str, Any]) -> bytes:
+    """Associated data binding the v2 envelope header fields to the ciphertext."""
+    return _canonical(
+        {
+            "format": TRANSFER_FORMAT,
+            "version": TRANSFER_VERSION,
+            "encrypted": True,
+            "algorithm": ENCRYPTION_ALGORITHM,
+            "kdf": kdf_meta,
+        }
+    )
+
+
+def _reject_extra_keys(envelope: Dict[str, Any], allowed: set, label: str) -> None:
+    extra = set(envelope) - allowed
+    if extra:
+        raise TransferError(
+            f"Transfer archive contains unexpected field(s) in {label}: " + ", ".join(sorted(extra))
+        )
+
+
+# ----------------------------------------------------------------------
+# Legacy version 1 (READ-ONLY) construction.
+# PBKDF2-HMAC-SHA256 + HMAC-SHA256 counter-mode XOR stream + HMAC-SHA256
+# tag (encrypt-then-MAC). This path is kept only so old Phase 15 bundles
+# can be imported. seal_working_set never creates version 1 archives.
+# ----------------------------------------------------------------------
+
+def _legacy_derive_keys(passphrase: str, salt: bytes, iterations: int) -> Tuple[bytes, bytes]:
     key = hashlib.pbkdf2_hmac("sha256", passphrase.encode("utf-8"), salt, int(iterations), dklen=64)
     return key[:32], key[32:]
 
 
-def _xor_stream(enc_key: bytes, nonce: bytes, data: bytes) -> bytes:
+def _legacy_xor_stream(enc_key: bytes, nonce: bytes, data: bytes) -> bytes:
     out = bytearray(len(data))
     counter = 0
     pos = 0
@@ -178,14 +330,142 @@ def _xor_stream(enc_key: bytes, nonce: bytes, data: bytes) -> bytes:
     return bytes(out)
 
 
-def _mac_input(header: Dict[str, Any], nonce: bytes, ciphertext: bytes) -> bytes:
+def _legacy_mac_input(header: Dict[str, Any], nonce: bytes, ciphertext: bytes) -> bytes:
     meta = {
         "format": TRANSFER_FORMAT,
-        "version": TRANSFER_VERSION,
+        "version": LEGACY_TRANSFER_VERSION,
         "created_at": header.get("created_at"),
         "project_id": header.get("project_id"),
     }
     return _canonical(meta) + b"\n" + nonce + ciphertext
+
+
+def _open_envelope_v1(envelope: Dict[str, Any], *, passphrase: Optional[str]) -> Dict[str, Any]:
+    """Open a legacy version 1 archive (read-only compatibility path)."""
+    encrypted = envelope.get("encrypted")
+    if not isinstance(encrypted, bool):
+        raise TransferError("Malformed legacy transfer archive: encrypted flag must be true or false")
+    if encrypted:
+        _reject_extra_keys(envelope, _ENVELOPE_V1_ENCRYPTED_KEYS, "legacy encrypted envelope")
+        if not passphrase:
+            raise TransferError("This transfer archive is encrypted. A passphrase is required.")
+        try:
+            kdf = envelope.get("kdf") or {}
+            if not isinstance(kdf, dict) or str(kdf.get("name") or "").lower() != KDF_PBKDF2:
+                raise TransferError("Malformed legacy transfer archive: unsupported key derivation")
+            salt = bytes.fromhex(kdf.get("salt") or "")
+            nonce = bytes.fromhex(envelope.get("nonce") or "")
+            ciphertext = base64.b64decode(envelope.get("ciphertext") or "", validate=True)
+            iterations = int(kdf.get("iterations") or 0)
+        except TransferError:
+            raise
+        except Exception as exc:
+            raise TransferError(f"Malformed legacy encrypted transfer archive: {exc}") from exc
+        if (
+            len(salt) < 8
+            or len(nonce) != LEGACY_NONCE_BYTES
+            or iterations < LEGACY_MIN_ITERATIONS
+            or iterations > LEGACY_MAX_ITERATIONS
+        ):
+            raise TransferError("Malformed encryption parameters in legacy transfer archive")
+        enc_key, mac_key = _legacy_derive_keys(passphrase, salt, iterations)
+        expected = hmac.new(mac_key, _legacy_mac_input(envelope, nonce, ciphertext), hashlib.sha256).hexdigest()
+        actual = str(envelope.get("mac") or "")
+        if not hmac.compare_digest(expected, actual):
+            raise TransferError("Transfer archive authentication failed: wrong passphrase or corrupted file.")
+        try:
+            payload_bytes = _legacy_xor_stream(enc_key, nonce, ciphertext)
+            payload = json.loads(payload_bytes.decode("utf-8"))
+        except Exception as exc:
+            raise TransferError(f"Legacy transfer payload could not be decoded: {exc}") from exc
+        integrity = envelope.get("integrity") or {}
+        if not isinstance(integrity, dict):
+            raise TransferError("Malformed legacy transfer archive: invalid integrity block")
+        if integrity.get("ciphertext_sha256") and integrity["ciphertext_sha256"] != _sha256_bytes(ciphertext):
+            raise TransferError("Transfer ciphertext checksum mismatch")
+        if integrity.get("plaintext_sha256") and integrity["plaintext_sha256"] != _sha256_bytes(payload_bytes):
+            raise TransferError("Transfer payload checksum mismatch")
+    else:
+        _reject_extra_keys(envelope, _ENVELOPE_V1_PLAIN_KEYS, "legacy envelope")
+        payload = envelope.get("payload")
+        if not isinstance(payload, dict):
+            raise TransferError("Transfer archive has no payload")
+        payload_bytes = _canonical(payload)
+        integrity = envelope.get("integrity") or {}
+        if not isinstance(integrity, dict):
+            raise TransferError("Malformed legacy transfer archive: invalid integrity block")
+        expected_sha = integrity.get("payload_sha256")
+        if not expected_sha:
+            raise TransferError("Transfer archive has no payload checksum")
+        if _sha256_bytes(payload_bytes) != expected_sha:
+            raise TransferError("Transfer payload checksum mismatch: the file is corrupted or incomplete.")
+    if not isinstance(payload, dict):
+        raise TransferError("Transfer archive payload is not a JSON object")
+    if payload.get("format") != TRANSFER_FORMAT or payload.get("version") != LEGACY_TRANSFER_VERSION:
+        raise TransferError("Transfer payload format or version mismatch")
+    return payload
+
+
+def _open_envelope_v2(envelope: Dict[str, Any], *, passphrase: Optional[str]) -> Dict[str, Any]:
+    encrypted = envelope.get("encrypted")
+    if not isinstance(encrypted, bool):
+        raise TransferError("Malformed transfer archive: encrypted flag must be true or false")
+    if encrypted:
+        _reject_extra_keys(envelope, _ENVELOPE_V2_ENCRYPTED_KEYS, "encrypted envelope")
+        if not passphrase:
+            raise TransferError("This transfer archive is encrypted. A passphrase is required.")
+        if envelope.get("algorithm") != ENCRYPTION_ALGORITHM:
+            raise TransferError(f"Unsupported transfer encryption algorithm: {envelope.get('algorithm')!r}")
+        kdf_meta = _validate_kdf(envelope.get("kdf"))
+        nonce = _hex_field(envelope.get("nonce"), "nonce", min_bytes=NONCE_BYTES, max_bytes=NONCE_BYTES)
+        raw_ciphertext = envelope.get("ciphertext")
+        if not isinstance(raw_ciphertext, str) or not raw_ciphertext:
+            raise TransferError("Malformed encrypted transfer archive: ciphertext is missing")
+        try:
+            ciphertext = base64.b64decode(raw_ciphertext, validate=True)
+        except Exception as exc:
+            raise TransferError("Malformed encrypted transfer archive: ciphertext is not valid base64") from exc
+        if len(ciphertext) < 16:
+            raise TransferError("Malformed encrypted transfer archive: ciphertext is too short")
+        integrity = envelope.get("integrity")
+        if not isinstance(integrity, dict) or not isinstance(integrity.get("ciphertext_sha256"), str):
+            raise TransferError("Malformed encrypted transfer archive: integrity block is missing or incomplete")
+        if not hmac.compare_digest(str(integrity["ciphertext_sha256"]), _sha256_bytes(ciphertext)):
+            raise TransferError("Transfer ciphertext checksum mismatch")
+        key = _derive_key(passphrase, kdf_meta)
+        try:
+            payload_bytes = AESGCM(key).decrypt(nonce, ciphertext, _aad_v2(kdf_meta))
+        except InvalidTag as exc:
+            raise TransferError("Transfer archive authentication failed: wrong passphrase or corrupted file.") from exc
+        except Exception as exc:
+            raise TransferError(f"Transfer archive could not be decrypted: {exc}") from exc
+        if integrity.get("payload_sha256") and not hmac.compare_digest(
+            str(integrity["payload_sha256"]), _sha256_bytes(payload_bytes)
+        ):
+            raise TransferError("Transfer payload checksum mismatch")
+        try:
+            payload = json.loads(payload_bytes.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise TransferError(f"Transfer payload could not be decoded: {exc}") from exc
+    else:
+        _reject_extra_keys(envelope, _ENVELOPE_V2_PLAIN_KEYS, "envelope")
+        payload = envelope.get("payload")
+        if not isinstance(payload, dict):
+            raise TransferError("Transfer archive has no payload")
+        payload_bytes = _canonical(payload)
+        integrity = envelope.get("integrity")
+        if not isinstance(integrity, dict):
+            raise TransferError("Malformed transfer archive: invalid integrity block")
+        expected_sha = integrity.get("payload_sha256")
+        if not expected_sha:
+            raise TransferError("Transfer archive has no payload checksum")
+        if not hmac.compare_digest(str(expected_sha), _sha256_bytes(payload_bytes)):
+            raise TransferError("Transfer payload checksum mismatch: the file is corrupted or incomplete.")
+    if not isinstance(payload, dict):
+        raise TransferError("Transfer archive payload is not a JSON object")
+    if payload.get("format") != TRANSFER_FORMAT or payload.get("version") != TRANSFER_VERSION:
+        raise TransferError("Transfer payload format or version mismatch")
+    return payload
 
 
 def seal_working_set(
@@ -194,95 +474,88 @@ def seal_working_set(
     *,
     passphrase: Optional[str] = None,
     machine: Optional[str] = None,
+    kdf: str = KDF_SCRYPT,
     iterations: int = KDF_ITERATIONS,
 ) -> Dict[str, Any]:
-    """Create a signed (and optionally encrypted) transfer envelope."""
+    """Create an authenticated (and optionally encrypted) version 2 transfer envelope.
+
+    With a passphrase, the payload is encrypted with AES-256-GCM. The key is
+    derived with scrypt by default (``kdf='scrypt'``) or PBKDF2-HMAC-SHA256
+    (``kdf='pbkdf2-hmac-sha256'``). A fresh random 96-bit nonce is generated
+    for every archive. The envelope header is bound as associated data.
+    """
     payload = create_working_set(store, project_id)
     if machine:
         payload["source"]["machine"] = str(machine)
     payload_bytes = _canonical(payload)
     payload_sha = _sha256_bytes(payload_bytes)
-    envelope: Dict[str, Any] = {
+    if not passphrase:
+        return {
+            "format": TRANSFER_FORMAT,
+            "version": TRANSFER_VERSION,
+            "created_at": payload["created_at"],
+            "project_id": project_id,
+            "source": payload["source"],
+            "encrypted": False,
+            "integrity": {"payload_sha256": payload_sha},
+            "payload": payload,
+        }
+    kdf_name = (kdf or KDF_SCRYPT).strip().lower()
+    salt = secrets.token_bytes(PBKDF2_SALT_BYTES)
+    if kdf_name == KDF_SCRYPT:
+        kdf_meta: Dict[str, Any] = {
+            "name": KDF_SCRYPT,
+            "salt": salt.hex(),
+            "n": SCRYPT_N,
+            "r": SCRYPT_R,
+            "p": SCRYPT_P,
+            "length": KEY_BYTES,
+        }
+    elif kdf_name == KDF_PBKDF2:
+        strong_iterations = max(PBKDF2_MIN_ITERATIONS, min(PBKDF2_MAX_ITERATIONS, int(iterations)))
+        kdf_meta = {
+            "name": KDF_PBKDF2,
+            "salt": salt.hex(),
+            "iterations": strong_iterations,
+            "length": KEY_BYTES,
+        }
+    else:
+        raise TransferError(f"Unsupported key derivation function: {kdf!r}")
+    key = _derive_key(passphrase, kdf_meta)
+    nonce = secrets.token_bytes(NONCE_BYTES)
+    ciphertext = AESGCM(key).encrypt(nonce, payload_bytes, _aad_v2(kdf_meta))
+    return {
         "format": TRANSFER_FORMAT,
         "version": TRANSFER_VERSION,
-        "created_at": payload["created_at"],
-        "project_id": project_id,
-        "source": payload["source"],
-        "encrypted": False,
-        "integrity": {"payload_sha256": payload_sha},
+        "encrypted": True,
+        "algorithm": ENCRYPTION_ALGORITHM,
+        "kdf": kdf_meta,
+        "nonce": nonce.hex(),
+        "ciphertext": base64.b64encode(ciphertext).decode("ascii"),
+        "integrity": {
+            "ciphertext_sha256": _sha256_bytes(ciphertext),
+            "payload_sha256": payload_sha,
+        },
     }
-    if passphrase:
-        salt = secrets.token_bytes(PBKDF2_SALT_BYTES)
-        nonce = secrets.token_bytes(NONCE_BYTES)
-        iterations = max(10_000, int(iterations))
-        enc_key, mac_key = _derive_keys(passphrase, salt, iterations)
-        ciphertext = _xor_stream(enc_key, nonce, payload_bytes)
-        mac = hmac.new(mac_key, _mac_input(envelope, nonce, ciphertext), hashlib.sha256).hexdigest()
-        envelope.update(
-            {
-                "encrypted": True,
-                "kdf": {"name": "pbkdf2-hmac-sha256", "salt": salt.hex(), "iterations": iterations},
-                "nonce": nonce.hex(),
-                "ciphertext": base64.b64encode(ciphertext).decode("ascii"),
-                "mac": mac,
-                "integrity": {"ciphertext_sha256": _sha256_bytes(ciphertext), "plaintext_sha256": payload_sha},
-            }
-        )
-    else:
-        envelope["payload"] = payload
-        envelope["integrity"] = {"payload_sha256": payload_sha}
-    return envelope
 
 
 def open_envelope(envelope: Dict[str, Any], *, passphrase: Optional[str] = None) -> Dict[str, Any]:
-    """Validate and open a transfer envelope. Raises TransferError on any problem."""
+    """Validate and open a transfer envelope. Raises TransferError on any problem.
+
+    Version 2 is authenticated with AES-256-GCM. Version 1 (legacy) is still
+    accepted for reading. The payload manifest is verified before returning.
+    """
     if not isinstance(envelope, dict):
         raise TransferError("Transfer archive is not a JSON object")
     if envelope.get("format") != TRANSFER_FORMAT:
         raise TransferError("Not a Fracktal transfer archive (format mismatch)")
-    if envelope.get("version") != TRANSFER_VERSION:
-        raise TransferError(f"Unsupported transfer archive version: {envelope.get('version')}")
-    if envelope.get("encrypted"):
-        if not passphrase:
-            raise TransferError("This transfer archive is encrypted. A passphrase is required.")
-        try:
-            kdf = envelope.get("kdf") or {}
-            salt = bytes.fromhex(kdf.get("salt") or "")
-            nonce = bytes.fromhex(envelope.get("nonce") or "")
-            ciphertext = base64.b64decode(envelope.get("ciphertext") or "", validate=True)
-            iterations = int(kdf.get("iterations") or 0)
-        except Exception as exc:
-            raise TransferError(f"Malformed encrypted transfer archive: {exc}") from exc
-        if len(salt) < 8 or len(nonce) != NONCE_BYTES or iterations < 10_000 or iterations > 5_000_000:
-            raise TransferError("Malformed encryption parameters in transfer archive")
-        enc_key, mac_key = _derive_keys(passphrase, salt, iterations)
-        expected = hmac.new(mac_key, _mac_input(envelope, nonce, ciphertext), hashlib.sha256).hexdigest()
-        actual = str(envelope.get("mac") or "")
-        if not hmac.compare_digest(expected, actual):
-            raise TransferError("Transfer archive authentication failed: wrong passphrase or corrupted file.")
-        try:
-            payload_bytes = _xor_stream(enc_key, nonce, ciphertext)
-            payload = json.loads(payload_bytes.decode("utf-8"))
-        except Exception as exc:
-            raise TransferError(f"Transfer payload could not be decoded: {exc}") from exc
-        integrity = envelope.get("integrity") or {}
-        if integrity.get("ciphertext_sha256") and integrity["ciphertext_sha256"] != _sha256_bytes(ciphertext):
-            raise TransferError("Transfer ciphertext checksum mismatch")
-        if integrity.get("plaintext_sha256") and integrity["plaintext_sha256"] != _sha256_bytes(payload_bytes):
-            raise TransferError("Transfer payload checksum mismatch")
+    version = envelope.get("version")
+    if isinstance(version, bool) or version not in SUPPORTED_TRANSFER_VERSIONS:
+        raise TransferError(f"Unsupported transfer archive version: {version}")
+    if version == LEGACY_TRANSFER_VERSION:
+        payload = _open_envelope_v1(envelope, passphrase=passphrase)
     else:
-        payload = envelope.get("payload")
-        if not isinstance(payload, dict):
-            raise TransferError("Transfer archive has no payload")
-        payload_bytes = _canonical(payload)
-        integrity = envelope.get("integrity") or {}
-        expected_sha = integrity.get("payload_sha256")
-        if not expected_sha:
-            raise TransferError("Transfer archive has no payload checksum")
-        if _sha256_bytes(payload_bytes) != expected_sha:
-            raise TransferError("Transfer payload checksum mismatch: the file is corrupted or incomplete.")
-    if payload.get("format") != TRANSFER_FORMAT or payload.get("version") != TRANSFER_VERSION:
-        raise TransferError("Transfer payload format or version mismatch")
+        payload = _open_envelope_v2(envelope, passphrase=passphrase)
     _verify_manifest(payload)
     return payload
 
@@ -324,11 +597,25 @@ def inspect_transfer(source: Dict[str, Any] | str | os.PathLike, *, passphrase: 
     records = payload.get("records") or []
     decisions = payload.get("decisions") or []
     checkpoints = payload.get("checkpoints") or []
+    encrypted = bool(envelope.get("encrypted"))
+    version = payload.get("version")
+    kdf_block = envelope.get("kdf")
+    integrity_block = envelope.get("integrity") or {}
     return {
         "valid": True,
         "format": TRANSFER_FORMAT,
-        "version": TRANSFER_VERSION,
-        "encrypted": bool(envelope.get("encrypted")),
+        "version": version,
+        "encrypted": encrypted,
+        "encryption": (
+            {
+                "algorithm": envelope.get("algorithm"),
+                "kdf": kdf_block.get("name") if isinstance(kdf_block, dict) else None,
+                "legacy": version == LEGACY_TRANSFER_VERSION,
+            }
+            if encrypted
+            else None
+        ),
+        "bundle_id": payload.get("bundle_id"),
         "created_at": payload.get("created_at"),
         "project_id": payload.get("project_id"),
         "source": payload.get("source") or {},
@@ -350,8 +637,9 @@ def inspect_transfer(source: Dict[str, Any] | str | os.PathLike, *, passphrase: 
         ],
         "integrity": {
             "verified": True,
-            "payload_sha256": (envelope.get("integrity") or {}).get("payload_sha256"),
+            "payload_sha256": integrity_block.get("payload_sha256"),
             "mac_present": bool(envelope.get("mac")),
+            "aead": bool(encrypted and envelope.get("algorithm") == ENCRYPTION_ALGORITHM),
         },
     }
 
@@ -858,7 +1146,17 @@ def export_to_file(
     return {
         "output": str(path),
         "bytes": len(raw),
+        "format": TRANSFER_FORMAT,
+        "version": TRANSFER_VERSION,
         "encrypted": bool(passphrase),
+        "encryption": (
+            {
+                "algorithm": envelope.get("algorithm"),
+                "kdf": (envelope.get("kdf") or {}).get("name") if isinstance(envelope.get("kdf"), dict) else None,
+            }
+            if passphrase
+            else None
+        ),
         "project_id": project_id,
         "file_sha256": _sha256_bytes(raw),
         "integrity": envelope.get("integrity"),

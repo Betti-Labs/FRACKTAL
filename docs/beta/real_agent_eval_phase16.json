@@ -1,0 +1,62 @@
+{
+  "harness": "scripts/run_real_agent_eval.py",
+  "scenario_source": "benchmarks/agent_eval/fixtures/tasks.json (not duplicated)",
+  "scenario_count": 24,
+  "held_out_count": 11,
+  "calibration_count": 13,
+  "split": "all",
+  "conditions": {
+    "no_memory": "A",
+    "baseline_memory": "B",
+    "session_memory": "S",
+    "full_fracktal": "C"
+  },
+  "selected_conditions": [
+    "no_memory",
+    "baseline_memory",
+    "session_memory",
+    "full_fracktal"
+  ],
+  "availability": {
+    "agent_clis": {
+      "freebuff": false,
+      "codex": false,
+      "claude": false,
+      "cursor": false,
+      "ollama": false
+    },
+    "provider_env_present": {
+      "OPENAI_API_KEY": false,
+      "ANTHROPIC_API_KEY": false,
+      "DEEPSEEK_API_KEY": false,
+      "OLLAMA_HOST": false
+    },
+    "any_agent_cli": false,
+    "any_provider": false,
+    "openai_compatible_ready": false
+  },
+  "prompt_pack": {
+    "path": "/tmp/p16/agent_pack/prompt_pack.json",
+    "prompts": 96,
+    "tokenizer_method": "estimate:ceil(chars/4)"
+  },
+  "agent_pack": {
+    "agent": "freebuff",
+    "project_id": "fracktal",
+    "db_path": "/workspace/homes/f9c4d2fb99edf1fb7950a9fe/.fracktal/memory.db",
+    "files": {
+      "AGENTS.md.fracktal-snippet.md": "/tmp/p16/agent_pack/agent_pack/AGENTS.md.fracktal-snippet.md",
+      "fracktal-memory.SKILL.md": "/tmp/p16/agent_pack/agent_pack/fracktal-memory.SKILL.md",
+      "AUTO_CAPTURE_POLICY.md": "/tmp/p16/agent_pack/agent_pack/AUTO_CAPTURE_POLICY.md",
+      "mcp.json": "/tmp/p16/agent_pack/agent_pack/mcp.json"
+    },
+    "note": "Add the AGENTS.md snippet to AGENTS.md, copy mcp.json to .agents/mcp.json, and register fracktal-memory.SKILL.md as an account or project skill."
+  },
+  "token_measurement_note": "Provider-reported token usage is used when the provider exposes it. Context token counts in the prompt pack are tokenizer estimates and are labelled as such.",
+  "started_at": "2026-12-29T11:04:26Z",
+  "status": "blocked",
+  "reason": "No supported real agent CLI (freebuff, codex, claude, cursor, ollama) and no provider API key environment variable is present in this environment.",
+  "measured_results": null,
+  "note": "No real agent run happened in this environment. Actual task success, tool calls and provider token usage are unknown. The prompt pack is ready to run.",
+  "finished_at": "2026-12-29T11:05:04Z"
+}

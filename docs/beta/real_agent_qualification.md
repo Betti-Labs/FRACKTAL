@@ -1,5 +1,34 @@
 # Real-Agent Qualification
 
+## Phase 16 real-agent runner and blocked report (2026-12-29)
+
+The VM still has no supported real agent CLI (`freebuff`, `codex`, `claude`,
+`cursor`, `ollama`) and no provider API-key environment variable.
+
+New in Phase 16:
+
+- `scripts/run_real_agent_eval.py` reuses the 24 scenarios (13 calibration,
+  11 held-out) and 4 memory conditions (`no_memory`, `baseline_memory`,
+  `session_memory`, `full_fracktal`). With an agent or provider key, run it with
+  `--execute`; it keeps provider-reported token usage only when the provider
+  returns it. Without an agent it writes `status: blocked` plus the full prompt
+  pack (`96 prompts` = 24 scenarios x 4 conditions).
+- Generated report: `docs/beta/real_agent_eval_phase16.json` with
+  `status: blocked`, `measured_results: null`, and no invented numbers.
+- `scripts/agent_pack/generate_pack.py` generates onboarding files for
+  Freebuff, Codex, Claude Code and Cursor (AGENTS.md snippet, MCP config,
+  auto-capture policy) and redacts obvious secrets before capture.
+- `scripts/build_qualification_bundle.py` puts the runner, scripts and docs
+  into one bundle for a machine that has a real agent.
+
+**Status: real-agent results are still NOT measured.** Any task success,
+provider token count or recovery metric below remains unverified until a real
+agent run is executed and its report is stored.
+
+---
+
+# Real-Agent Qualification
+
 **Status (Phase 15, 2026-12-29): STILL NOT RUN — blocked.** Checked in the Linux
 qualification VM: `which codex claude cursor freebuff ollama` returned nothing,
 and no provider API-key environment variables are present. No supported agent

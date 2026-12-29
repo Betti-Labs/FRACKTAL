@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Larity Labs corporate mark">
+  <!-- Larity Labs corporate mark: nested open frames resolving into a recursive L.
+       This is a corporate wordmark symbol for Larity Labs. It is not the LARI product glyph. -->
+  <rect x="6" y="6" width="116" height="116" rx="22" fill="#050908" stroke="#344039" stroke-width="2"/>
+  <path d="M30 30 H98 V44 H44 V98 H30 Z" fill="none" stroke="#00ff66" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M52 52 H76 V60 H60 V76 H52 Z" fill="none" stroke="#7bffae" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="76" y="76" width="10" height="10" fill="#00ff66"/>
+</svg>

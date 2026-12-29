@@ -16,18 +16,46 @@ The consumer-facing product name is **Fracktal**. Internal Python packages
 `fracktal` and the wheel name `fracktal_mcp` stay unchanged so existing MCP
 configurations do not break.
 
-## Visual direction
+## Official Larity Labs visual language (Phase 16)
 
-- Modern developer infrastructure.
-- Black and charcoal surfaces (`#0b0d11`, `#090b0e`, `#111a25`).
-- Restrained cool-blue accents (`#5aa9ff`, `#7cc4ff`, `#3b7fd4`).
-- Clean typography; system fonts only, no external font downloads.
-- Recursive geometric mark: an outer context frame with four cells, where the
-  active cell recursively contains a smaller four-cell frame and a seed.
-- No neon, no AI brain imagery, no crowns, no pink or purple.
+The identity follows the Larity Labs website (`https://whatslari.com/`):
+minimalist hacker meets independent scientific research laboratory.
 
-The mark reads as recursively reusable information: one frame contains four
-smaller frames, and one of those continues the recursion.
+| Token | Value | Use |
+| --- | --- | --- |
+| Primary background | `#050908` | App background, tiles, installer wizard |
+| Primary accent | `#00FF66` | Active states, primary buttons, graphs, marks, focus rings |
+| Primary text | `#F0F0E6` | Body and headings |
+| Border | `#344039` | Panels, inputs, dividers, secondary strokes |
+| Panel tints | `#0a120f`, `#0d1713`, `#12221b` | Cards, tables, hover |
+| Muted text | `#7c887f`, `#a9b2a4` | Labels, metadata, hints |
+| Status | amber `#e3b455`, red `#ff7f6e`, green `#35e58a` | Warnings, failures, verified states |
+
+Typography (system fonts only, no external downloads):
+
+- **Interface**: Aptos, then Segoe UI Variable / Segoe UI, then system UI.
+- **Editorial headings**: Georgia (page titles, hero headline, section titles,
+  modal titles).
+- **Technical labels, metrics, IDs and terminal output**: Cascadia Code, then
+  Cascadia Mono / Consolas / ui-monospace.
+
+The earlier blue-centric identity (`#4da3ff`, `#5aa9ff` and related values) is
+removed from the desktop stylesheet and brand artwork. No pink, purple, neon
+glow or AI-brain imagery is used. Animations are short and are disabled under
+`prefers-reduced-motion`.
+
+## Marks
+
+- **Fracktal mark** (`branding/fracktal-logo.svg`): an outer context frame with
+  four cells, where the active cell recursively contains a smaller four-cell
+  frame and a seed. This recursive geometric identity is preserved from earlier
+  phases and recoloured to the Larity Labs accent.
+- **Larity Labs corporate mark** (`branding/larity-labs-mark.svg`): nested open
+  frames resolving into a recursive "L" with a seed square. It is the corporate
+  publisher mark and is **not** the LARI product glyph. It appears in the social
+  preview and packaging artwork.
+- **Fracktal wordmark** (`branding/fracktal-wordmark.svg`): Georgia wordmark,
+  Cascadia Code tagline and `A LARITY LABS PRODUCT` line.
 
 ## Asset inventory
 
@@ -35,14 +63,16 @@ smaller frames, and one of those continues the recursion.
 | --- | --- | --- |
 | Canonical mark | `branding/fracktal-logo.svg` | Docs, desktop sidebar, source for all raster sizes |
 | Wordmark | `branding/fracktal-wordmark.svg` | README, slides, press |
+| Larity Labs corporate mark | `branding/larity-labs-mark.svg` | Publisher attribution; PNG 256/512 alongside |
 | Windows / app icon | `branding/fracktal-icon.ico` | Executable, installer, Start menu shortcut |
 | PNG icons | `branding/fracktal-icon-256.png`, `branding/fracktal-icon-512.png` | Store listings, docs |
 | Social preview | `branding/fracktal-social-preview.png` (1280×640) | GitHub repository social preview |
+| Installer wizard | `packaging/fracktal-wizard.bmp`, `packaging/fracktal-wizard-small.bmp` | Inno Setup wizard images |
 | Desktop mark | `fracktal/desktop_assets/logo.svg` | Desktop UI (offline asset) |
 | Favicon | `fracktal/desktop_assets/favicon.svg`, `fracktal/desktop_assets/favicon.ico` | Browser tab, desktop shell |
 
-Regenerate raster assets (development only; needs Pillow and Playwright with
-Chromium):
+Regenerate all artwork deterministically (development only; needs Pillow and
+Playwright with Chromium):
 
 ```bash
 python scripts/generate_brand_assets.py
@@ -53,13 +83,13 @@ calls and the test suite checks that CSS/JS contain no external URLs.
 
 ## In-product attribution
 
-- Desktop window title: `Fracktal Desktop — A Larity Labs product`.
-- Sidebar: `FRACKTAL`, tagline, and `A LARITY LABS PRODUCT`.
+- Desktop window title: `Fracktal — Intelligence Command Center · A Larity Labs product`.
+- Sidebar: `FRACKTAL` (editorial serif), tagline, and `A LARITY LABS PRODUCT`.
 - Settings → About: product, publisher, category, version, package name,
   research foundation, privacy and license.
 - Installer and Start menu shortcut: `Fracktal` (publisher `Larity Labs`).
-- CLI startup banner (Windows installer output) and `fracktal --help` keep
-  the technical command name `fracktal`.
+- CLI startup banner and `fracktal --help` keep the technical command name
+  `fracktal`.
 
 ## Historical attribution
 

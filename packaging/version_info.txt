@@ -19,12 +19,12 @@ VSVersionInfo(
           [
             StringStruct("CompanyName", "Larity Labs"),
             StringStruct("FileDescription", "Fracktal — Infinite projects. Finite context."),
-            StringStruct("FileVersion", "0.1.0-beta.2"),
+            StringStruct("FileVersion", "0.1.0-beta.3"),
             StringStruct("InternalName", "fracktal"),
             StringStruct("LegalCopyright", "Copyright (c) 2024 Gregory Betti - Betti Labs. Fracktal is a Larity Labs product. MIT License."),
             StringStruct("OriginalFilename", "fracktal.exe"),
             StringStruct("ProductName", "Fracktal"),
-            StringStruct("ProductVersion", "0.1.0-beta.2"),
+            StringStruct("ProductVersion", "0.1.0-beta.3"),
           ],
         )
       ]

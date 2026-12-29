@@ -53,6 +53,8 @@ STATIC_FILES = {
     "core.js": "application/javascript; charset=utf-8",
     "views-ops.js": "application/javascript; charset=utf-8",
     "views-intel.js": "application/javascript; charset=utf-8",
+    "views-diag.js": "application/javascript; charset=utf-8",
+    "diag.css": "text/css; charset=utf-8",
     "style.css": "text/css; charset=utf-8",
     "logo.svg": "image/svg+xml",
     "favicon.svg": "image/svg+xml",
@@ -873,11 +875,11 @@ class DesktopHandler(BaseHTTPRequestHandler):
         header = self.headers.get("X-Fracktal-Token") or ""
         return secrets.compare_digest(header, self.app.token)
 
-    def _send(self, status: int, body: bytes = b"", content_type: str = "application/json; charset=utf-8",
-              extra_headers: Optional[Dict[str, str]] = None) -> None:
+    def _send_headers(self, status: int, content_type: str, length: int,
+                      extra_headers: Optional[Dict[str, str]] = None) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Length", str(length))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
@@ -890,11 +892,30 @@ class DesktopHandler(BaseHTTPRequestHandler):
         for key, value in (extra_headers or {}).items():
             self.send_header(key, value)
         self.end_headers()
+
+    def _send(self, status: int, body: bytes = b"", content_type: str = "application/json; charset=utf-8",
+              extra_headers: Optional[Dict[str, str]] = None) -> None:
+        self._send_headers(status, content_type, len(body), extra_headers)
         if body:
             try:
                 self.wfile.write(body)
             except (BrokenPipeError, ConnectionResetError):
                 pass
+
+    def _send_file(self, status: int, path: str, content_type: str = "application/json; charset=utf-8",
+                   extra_headers: Optional[Dict[str, str]] = None) -> None:
+        """Send a file in fixed-size chunks so the handler never holds it in RAM."""
+        size = os.path.getsize(path)
+        self._send_headers(status, content_type, size, extra_headers)
+        try:
+            with open(path, "rb") as handle:
+                while True:
+                    chunk = handle.read(65536)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def _json(self, status: int, data: Any) -> None:
         body = json.dumps(data, ensure_ascii=False, default=str).encode("utf-8")
@@ -984,7 +1005,7 @@ class DesktopHandler(BaseHTTPRequestHandler):
         if not self._cookie_ok():
             body = (
                 "<!doctype html><html><head><meta charset='utf-8'><title>Fracktal Desktop</title></head>"
-                "<body style='background:#0d0f12;color:#e8eef7;font-family:system-ui,sans-serif;padding:48px'>"
+                "<body style='background:#050908;color:#F0F0E6;font-family:system-ui,sans-serif;padding:48px'>"
                 "<h1>Fracktal Desktop</h1><p>Authentication required. Open the URL printed by "
                 "<code>fracktal desktop</code> (it contains a one-time token).</p></body></html>"
             ).encode("utf-8")
@@ -1038,14 +1059,26 @@ class DesktopHandler(BaseHTTPRequestHandler):
             self._json(200, app.memories(query))
             return
         if method == "GET" and rest == ["memories", "export"]:
+            # Phase 16: stream the export through a temporary file so memory
+            # stays bounded even for very large projects.
+            import tempfile
+            from .lifecycle import write_export_json
+
             project_id = (query.get("project_id") or [None])[0] or None
-            payload = app.store().export_memories(project_id=project_id)
-            body = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
             filename = f"fracktal-export-{project_id or 'all'}.json".replace(" ", "_")
-            self._send(
-                200, body, content_type="application/json; charset=utf-8",
-                extra_headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-            )
+            fd, tmp_path = tempfile.mkstemp(prefix="fracktal-export-", suffix=".json")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    write_export_json(app.store(), handle, project_id=project_id)
+                self._send_file(
+                    200, tmp_path, content_type="application/json; charset=utf-8",
+                    extra_headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+                )
+            finally:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
             return
         if method == "POST" and rest == ["memories", "import"]:
             body = self._body_json()
@@ -1271,10 +1304,57 @@ class DesktopHandler(BaseHTTPRequestHandler):
             self._json(200, result)
             return
         if method == "GET" and rest == ["diagnostics"]:
-            payload = run_diagnostics(str(app.db_path()))
+            from . import diagnostics as diag_mod
+
+            payload = diag_mod.overview(app, installation=run_diagnostics(str(app.db_path())))
             # Report the actual desktop runtime status instead of a port probe.
             payload["desktop"] = {"running": True, "port": app.port, "version": __version__}
             self._json(200, payload)
+            return
+        if method == "POST" and rest == ["diagnostics", "run"]:
+            from . import diagnostics as diag_mod
+
+            body = self._body_json()
+            result = diag_mod.start_run(
+                app.store(),
+                preset=str(body.get("preset") or "quick"),
+                confirm=bool(body.get("confirm", False)),
+            )
+            self._json(200, result)
+            return
+        if method == "GET" and len(rest) == 3 and rest[:2] == ["diagnostics", "run"]:
+            from . import diagnostics as diag_mod
+
+            run = diag_mod.get_run(rest[2])
+            if run is None:
+                self._error(404, "Benchmark run not found")
+            else:
+                self._json(200, run)
+            return
+        if method == "POST" and len(rest) == 4 and rest[:2] == ["diagnostics", "run"] and rest[3] == "cancel":
+            from . import diagnostics as diag_mod
+
+            run = diag_mod.cancel_run(rest[2])
+            if run is None:
+                self._error(404, "Benchmark run not found")
+            else:
+                self._json(200, run)
+            return
+        if method == "GET" and rest == ["diagnostics", "history"]:
+            from . import diagnostics as diag_mod
+
+            self._json(200, {"history": diag_mod.history(app.store(), limit=50)})
+            return
+        if method == "GET" and rest == ["diagnostics", "report"]:
+            from . import diagnostics as diag_mod
+
+            report = diag_mod.diagnostic_report(app)
+            body = json.dumps(report, indent=2, ensure_ascii=False, default=str).encode("utf-8")
+            filename = "fracktal-diagnostic-report.json"
+            self._send(
+                200, body, content_type="application/json; charset=utf-8",
+                extra_headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+            )
             return
         if method == "GET" and rest == ["jobs"]:
             self._json(200, {"jobs": app.jobs()})

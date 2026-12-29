@@ -73,7 +73,7 @@
 
         var agentList = agents.length
           ? el("div", { class: "stack" }, agents.map(function (a) {
-              return el("div", { class: "row-between", style: { padding: "6px 0", borderBottom: "1px solid rgba(28,38,50,0.55)" } },
+              return el("div", { class: "row-between", style: { padding: "6px 0", borderBottom: "1px solid var(--line)" } },
                 el("div", {},
                   el("div", { style: { fontWeight: "600", fontSize: "12.8px" }, text: a.label }),
                   el("div", { class: "muted tiny mono", text: a.project_dir })
@@ -601,11 +601,11 @@
         var growth = store.growth || [];
         var builderCanvas = el("canvas", { style: { width: "100%", height: "150px" } });
         var builderPoints = Object.keys(builders).map(function (k, i) {
-          return { label: k.replace("build_", "").slice(0, 8), value: builders[k], color: i === 0 ? "#7cc0ff" : "#55d6a0" };
+          return { label: k.replace("build_", "").slice(0, 8), value: builders[k], color: i === 0 ? "#00ff66" : "#7bffae" };
         });
         var growthCanvas = el("canvas", { style: { width: "100%", height: "110px" } });
         var growthValues = growth.slice(-30).map(function (g) { return g.records; });
-        setTimeout(function () { if (builderCanvas.isConnected) FT.drawBars(builderCanvas, builderPoints); if (growthCanvas.isConnected) FT.drawSparkline(growthCanvas, growthValues, "#7cc0ff"); }, 30);
+        setTimeout(function () { if (builderCanvas.isConnected) FT.drawBars(builderCanvas, builderPoints); if (growthCanvas.isConnected) FT.drawSparkline(growthCanvas, growthValues, "#00ff66"); }, 30);
         var builderRows = Object.keys(builders).map(function (k) { return [k, fmtNum(builders[k])]; });
         var growthTable = growth.length ? FT.table(["Date (UTC)", "Records", "Raw bytes"], growth.slice(-30).reverse().map(function (g) { return [g.date, fmtNum(g.records), fmtBytes(g.raw_bytes)]; })) : FT.empty("No storage growth data yet.");
         FT.setView(el("div", {},
@@ -903,7 +903,7 @@
               ),
               el("div", { class: "row mt-12" }, exportBtn),
               exportOut,
-              el("div", { class: "hint mt-12", text: "With a passphrase the file is encrypted and authenticated (PBKDF2-HMAC-SHA256 key derivation, HMAC-SHA256 stream, HMAC tag). Without one, a SHA-256 manifest detects corruption but the file is readable. Transport security is your responsibility: use a trusted local channel." })
+              el("div", { class: "hint mt-12", text: "With a passphrase the file is encrypted and authenticated with AES-256-GCM and a scrypt key (memory-hard, N=32768). Without one, a SHA-256 manifest detects corruption but the file is readable. Transport security is your responsibility: use a trusted local channel." })
             ),
             el("div", { class: "card" },
               el("div", { class: "card-title" }, "2 · Import on the other machine"),

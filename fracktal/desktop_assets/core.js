@@ -24,8 +24,8 @@
     "idea", "question", "plan", "error_resolution", "constraint", "note", "checkpoint"
   ];
   var STATE_COLORS = FT.STATE_COLORS = {
-    active: "#4da3ff", archived: "#65758a", superseded: "#9aa8ba",
-    unresolved: "#f0bd5e", verified: "#55d6a0", rejected: "#ff8080"
+    active: "#00FF66", archived: "#7c887f", superseded: "#a9b2a4",
+    unresolved: "#e3b455", verified: "#35e58a", rejected: "#ff7f6e"
   };
 
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -364,12 +364,12 @@
     ctx.fill();
     ctx.beginPath();
     coords.forEach(function (p, i) { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
-    ctx.strokeStyle = color || "#4da3ff";
+    ctx.strokeStyle = color || "#00FF66";
     ctx.lineWidth = 1.6;
     ctx.lineJoin = "round";
     ctx.stroke();
     var last = coords[coords.length - 1];
-    ctx.beginPath(); ctx.arc(last.x, last.y, 2.2, 0, Math.PI * 2); ctx.fillStyle = color || "#4da3ff"; ctx.fill();
+    ctx.beginPath(); ctx.arc(last.x, last.y, 2.2, 0, Math.PI * 2); ctx.fillStyle = color || "#00FF66"; ctx.fill();
   }
   FT.drawSparkline = drawSparkline;
 
@@ -383,20 +383,20 @@
     ctx.strokeStyle = "rgba(255,255,255,0.07)";
     ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
     var pct = Math.max(0, Math.min(100, Number(value || 0))) / 100;
-    var color = pct >= 0.75 ? "#55d6a0" : (pct >= 0.5 ? "#4da3ff" : "#f0bd5e");
+    var color = pct >= 0.75 ? "#35e58a" : (pct >= 0.5 ? "#00FF66" : "#e3b455");
     if (pct > 0) {
       ctx.strokeStyle = color;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
       ctx.stroke();
     }
-    ctx.fillStyle = "#f4f9ff";
+    ctx.fillStyle = "#F0F0E6";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = "650 " + Math.round(size * 0.22) + "px " + (getComputedStyle(document.body).fontFamily || "sans-serif");
     ctx.fillText(Number(value || 0).toFixed(0), cx, cy - 4);
     ctx.font = "600 " + Math.round(size * 0.075) + "px sans-serif";
-    ctx.fillStyle = "#7f8ea3";
+    ctx.fillStyle = "#a9b2a4";
     ctx.fillText("HEALTH", cx, cy + size * 0.18);
   }
   FT.drawRing = drawRing;
@@ -407,7 +407,7 @@
     var ctx = s.ctx, w = s.width, h = s.height, pad = 14;
     ctx.clearRect(0, 0, w, h);
     if (!points.length) {
-      ctx.fillStyle = "#7f8ea3"; ctx.font = "12px sans-serif"; ctx.fillText("No measured values yet", 12, h / 2);
+      ctx.fillStyle = "#a9b2a4"; ctx.font = "12px sans-serif"; ctx.fillText("No measured values yet", 12, h / 2);
       return;
     }
     var max = Math.max.apply(null, points.map(function (p) { return Number(p.value) || 0; })) || 1;
@@ -418,13 +418,13 @@
       var x = pad + i * slot + (slot - barW) / 2;
       var y = h - 20 - bh;
       var grad = ctx.createLinearGradient(0, y, 0, h - 20);
-      grad.addColorStop(0, p.color || "#6bb6ff");
+      grad.addColorStop(0, p.color || "#00FF66");
       grad.addColorStop(1, "rgba(45,127,212,0.35)");
       ctx.fillStyle = grad;
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(x, y, barW, bh, 3); else ctx.rect(x, y, barW, bh);
       ctx.fill();
-      ctx.fillStyle = "#7f8ea3";
+      ctx.fillStyle = "#a9b2a4";
       ctx.font = "9.5px sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(String(p.label || "").slice(0, 8), x + barW / 2, h - 6);

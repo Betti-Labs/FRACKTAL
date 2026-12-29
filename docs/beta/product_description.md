@@ -46,7 +46,7 @@ Fracktal is developer infrastructure, not a chatbot and not a cloud memory
 service. It is for developers and teams who run AI agents daily on real
 projects and want the project memory to stay private, local and durable.
 
-## Honest limits in the 0.1.0-beta.2 private beta
+## Honest limits in the 0.1.0-beta.3 private beta
 
 - Real-agent task-completion and token-savings measurements are not complete.
   Context-size reduction is estimated (for example 17,786 estimated tokens of

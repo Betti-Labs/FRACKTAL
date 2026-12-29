@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 15 cross-machine continuity demonstration (simulated two-node local demo).
+"""Cross-machine continuity demonstration (simulated two-node local demo, Phase 16 format v2).
 
 IMPORTANT: This runs two completely independent SQLite stores on this Linux
 qualification VM (store A and store B). It demonstrates the real export,
@@ -260,7 +260,13 @@ def main() -> int:
         "finished_at": time.time(),
         "project_id": PROJECT,
         "stores": {"store_a": str(a_db), "store_b": str(b_db)},
-        "transfer_format": {"format": "fracktal-transfer", "version": 1, "encryption": "PBKDF2-HMAC-SHA256 + HMAC-SHA256 stream, encrypt-then-MAC", "passphrase_used": "demo passphrase (not a secret)"},
+        "transfer_format": {
+            "format": "fracktal-transfer",
+            "version": 2,
+            "encryption": "AES-256-GCM (96-bit random nonce, envelope header bound as AAD) with scrypt KDF (n=2^15, r=8, p=1)",
+            "legacy_read_support": "version 1 archives (Phase 15 PBKDF2 + HMAC stream) open read-only and are re-exported as version 2",
+            "passphrase_used": "demo passphrase (not a secret)",
+        },
         "artifacts": {"a_to_b": str(bundle_ab), "b_to_a": str(bundle_ba), "b_to_a_conflict": str(bundle_conflict), "interrupted": str(truncated), "corrupted": str(corrupted)},
         "steps": steps,
         "all_ok": all(s["ok"] for s in steps),

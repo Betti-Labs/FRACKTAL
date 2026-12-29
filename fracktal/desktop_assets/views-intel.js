@@ -70,7 +70,7 @@
     return pos;
   }
 
-  function atlasColor(node) { return FT.STATE_COLORS[node.state] || "#4da3ff"; }
+  function atlasColor(node) { return FT.STATE_COLORS[node.state] || "#00FF66"; }
 
   function atlasDraw() {
     var canvas = atlasState.canvas;
@@ -142,7 +142,7 @@
         ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
       }
       if (n.kind === "agent") {
-        ctx.fillStyle = "#0b1118";
+        ctx.fillStyle = "#050908";
         ctx.fill();
         ctx.strokeStyle = color;
         ctx.lineWidth = Math.max(1.4, r * 0.28);
@@ -156,7 +156,7 @@
       } else {
         ctx.fillStyle = color;
         ctx.fill();
-        if (isSel || isHover) { ctx.strokeStyle = "#f2f9ff"; ctx.lineWidth = 1.4; ctx.stroke(); }
+        if (isSel || isHover) { ctx.strokeStyle = "#F0F0E6"; ctx.lineWidth = 1.4; ctx.stroke(); }
       }
       var always = isSel || isHover || isMatch;
       if ((!dim || always) && view.scale > 0.55) {
@@ -183,7 +183,7 @@
       }
       placed.push({ x: lx, y: ly, w: lw, h: lh });
       ctx.globalAlpha = job.always ? 1 : 0.88;
-      ctx.fillStyle = n.kind === "project" ? "#f2f8ff" : "#c3d2e3";
+      ctx.fillStyle = n.kind === "project" ? "#F0F0E6" : "#a9b2a4";
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       ctx.fillText(label, s.x, ly);
@@ -202,7 +202,7 @@
       var bw = tw + 16, bx = 12, by = 44;
       ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx, by, bw, 24, 6); else ctx.rect(bx, by, bw, 24);
       ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#d8e7f7"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#d6d9cc"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
       ctx.fillText(text, bx + 8, by + 12.5);
     }
   }
@@ -253,7 +253,7 @@
       el("div", { class: "eyebrow", text: node.kind }),
       stateBadge(node.state)
     ));
-    box.appendChild(el("div", { style: { fontSize: "15px", fontWeight: "650", margin: "8px 0 4px", color: "#f3f9ff" }, text: node.label }));
+    box.appendChild(el("div", { style: { fontSize: "15px", fontWeight: "650", margin: "8px 0 4px", color: "#F0F0E6" }, text: node.label }));
     if (node.summary && node.summary !== node.label) {
       box.appendChild(el("div", { class: "dim small", style: { marginBottom: "10px" }, text: node.summary }));
     }
@@ -916,9 +916,9 @@
     var structureCard = el("div", { class: "card" },
       el("div", { class: "card-title" }, "Structure", badge(fmtNum(s.unique_chunks) + " unique chunks · " + fmtNum(s.rules) + " rules", "accent")),
       el("div", { class: "rule-bars" },
-        repRow("graph", rep.graph || 0, "linear-gradient(90deg,#2d7fd4,#82c2ff)"),
-        repRow("template", rep.template || 0, "linear-gradient(90deg,#2c8f8f,#6bd6c9)"),
-        repRow("inline", rep.inline || 0, "linear-gradient(90deg,#6b7a8e,#a8b6c7)")
+        repRow("graph", rep.graph || 0, "linear-gradient(90deg,#00a844,#7bffae)"),
+        repRow("template", rep.template || 0, "linear-gradient(90deg,#1f5a3a,#35e58a)"),
+        repRow("inline", rep.inline || 0, "linear-gradient(90deg,#344039,#a9b2a4)")
       ),
       el("dl", { class: "kv mt-12" },
         el("dt", { text: "Grammar rules" }), el("dd", { text: fmtNum(s.rules) + " · max depth " + fmtNum(s.max_rule_depth) + " · rule→rule refs " + fmtNum(s.rules_referencing_rules) }),

@@ -485,7 +485,7 @@ def test_cli_product_workflow(tmp_path, isolated_home):
     assert restored.get_stats()["total_memories"] >= 1
     diag = json.loads(run("diagnostics", "--db", str(db)))
     assert diag["ok"] is True
-    assert run("version").strip() == "0.1.0b2"
+    assert run("version").strip() == "0.1.0b3"
     # Connection test command exits 0 with connected True.
     conn = json.loads(run("test-connection", "--db", str(db)))
     assert conn["connected"] is True

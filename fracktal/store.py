@@ -267,6 +267,23 @@ CREATE TABLE IF NOT EXISTS context_stats (
     created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_context_stats_time ON context_stats(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS memory_health_cache (
+    cache_key TEXT PRIMARY KEY,
+    generation INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    created_at REAL NOT NULL
+);
+"""
+
+# Phase 16 indexes. They are applied after column migrations so older databases
+# (created before memory_type/status existed) still open without errors.
+INDEX_MIGRATIONS = """
+CREATE INDEX IF NOT EXISTS idx_events_project_memtype_status_time ON events(project_id, memory_type, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_events_project_status_time ON events(project_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_events_status_time ON events(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_events_project_sha ON events(project_id, content_sha256);
+CREATE INDEX IF NOT EXISTS idx_events_project_eventtype_status_time ON events(project_id, event_type, status, created_at DESC);
 """
 
 FTS_SCHEMA = """
@@ -291,6 +308,10 @@ class FracktalStore:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.busy_timeout = busy_timeout
         self._fts_available = True
+        self._retrieval_cache: Dict[Any, Tuple[int, List["SearchResult"]]] = {}
+        self._retrieval_cache_max = 128
+        self._retrieval_cache_hits = 0
+        self._retrieval_cache_misses = 0
         self._embedding_model = None
         self.enable_embeddings = self._should_enable_embeddings(enable_embeddings)
         self._init_schema()
@@ -335,11 +356,67 @@ class FracktalStore:
         return conn
 
     @contextmanager
-    def _write(self) -> Iterator[sqlite3.Connection]:
-        """Run a write transaction with retry on lock contention."""
+    def _write(self, bump: bool = True, durable: bool = True) -> Iterator[sqlite3.Connection]:
+        """Run a write transaction with retry on lock contention.
+
+        A committed transaction that changed rows bumps the ``write_generation``
+        counter in ``meta``. Retrieval and health caches compare this counter so
+        they stay correct across processes. Internal cache writes pass
+        ``bump=False``.
+
+        Memory writes keep ``synchronous=FULL`` (durable). Telemetry and cache
+        writes pass ``durable=False``: in WAL mode ``synchronous=NORMAL`` skips
+        the per-commit fsync but stays safe against process crashes.
+        """
         deadline = time.monotonic() + self.busy_timeout
         while True:
             conn = self._connect()
+            try:
+                if not durable:
+                    conn.execute("PRAGMA synchronous = NORMAL")
+                conn.execute("BEGIN IMMEDIATE")
+                yield conn
+                if bump and conn.total_changes:
+                    conn.execute(
+                        "UPDATE meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'write_generation'"
+                    )
+                conn.execute("COMMIT")
+                return
+            except sqlite3.OperationalError as exc:
+                try:
+                    conn.execute("ROLLBACK")
+                except sqlite3.Error:
+                    pass
+                message = str(exc).lower()
+                if ("locked" in message or "busy" in message) and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                    continue
+                raise
+            except BaseException:
+                try:
+                    conn.execute("ROLLBACK")
+                except sqlite3.Error:
+                    pass
+                raise
+            finally:
+                conn.close()
+
+    @contextmanager
+    def _telemetry_write(self) -> Iterator[sqlite3.Connection]:
+        """Write telemetry (context stats) on one persistent WAL connection.
+
+        Memory writes stay ``synchronous=FULL``. Telemetry uses
+        ``synchronous=NORMAL`` on a kept-open connection, which avoids a WAL
+        checkpoint fsync on every close (about 65 ms on slow disks) while still
+        keeping the database consistent after a process crash.
+        """
+        deadline = time.monotonic() + self.busy_timeout
+        conn = getattr(self, "_telemetry_conn", None)
+        if conn is None:
+            conn = self._connect()
+            conn.execute("PRAGMA synchronous = NORMAL")
+            self._telemetry_conn = conn
+        while True:
             try:
                 conn.execute("BEGIN IMMEDIATE")
                 yield conn
@@ -361,8 +438,15 @@ class FracktalStore:
                 except sqlite3.Error:
                     pass
                 raise
-            finally:
+
+    def close(self) -> None:
+        conn = getattr(self, "_telemetry_conn", None)
+        if conn is not None:
+            try:
                 conn.close()
+            except sqlite3.Error:
+                pass
+            self._telemetry_conn = None
 
     @contextmanager
     def _read(self) -> Iterator[sqlite3.Connection]:
@@ -408,8 +492,46 @@ class FracktalStore:
                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
                 (str(SCHEMA_VERSION),),
             )
+            conn.execute(
+                "INSERT OR IGNORE INTO meta(key, value) VALUES ('write_generation', '0')"
+            )
+            try:
+                conn.executescript(INDEX_MIGRATIONS)
+            except sqlite3.OperationalError:
+                pass
+            conn.execute("PRAGMA optimize")
         finally:
             conn.close()
+
+    @staticmethod
+    def _generation(conn: sqlite3.Connection) -> int:
+        """Return the current database write generation."""
+        row = conn.execute("SELECT value FROM meta WHERE key = 'write_generation'").fetchone()
+        if row is None:
+            return 0
+        try:
+            return int(row[0])
+        except (TypeError, ValueError):
+            return 0
+
+    def write_generation(self) -> int:
+        with self._read() as conn:
+            return self._generation(conn)
+
+    def cache_stats(self) -> Dict[str, Any]:
+        """Report in-process retrieval cache statistics (measured, not estimated)."""
+        total = self._retrieval_cache_hits + self._retrieval_cache_misses
+        return {
+            "entries": len(self._retrieval_cache),
+            "max_entries": self._retrieval_cache_max,
+            "hits": self._retrieval_cache_hits,
+            "misses": self._retrieval_cache_misses,
+            "hit_rate": round(self._retrieval_cache_hits / total, 3) if total else 0.0,
+            "note": "In-process retrieval result cache keyed by database write generation.",
+        }
+
+    def clear_cache(self) -> None:
+        self._retrieval_cache.clear()
 
     # ------------------------------------------------------------------
     # Small helpers
@@ -880,6 +1002,24 @@ class FracktalStore:
         include_private: bool = True,
         max_candidates: int = 5000,
     ) -> List[SearchResult]:
+        """Search memories with planned candidate selection (Phase 16).
+
+        The planner chooses a small candidate set with SQLite FTS5 instead of
+        loading ``max_candidates`` full rows:
+
+        * tokens are counted in the FTS index first;
+        * when every token is selective, an implicit-AND bm25 query returns the
+          best candidates. When it returns fewer than the candidate cap, the
+          OR-ranked candidates are merged in as well;
+        * tokens with zero matches are ignored, and when no token matches, only
+          structural (symbol) matches are returned;
+        * structural scoring runs on the candidate rows (plus a recent window
+          when the query contains code symbols);
+        * results are cached in process and keyed by the database write
+          generation, so repeated queries return from cache and any write
+          invalidates old entries.
+        """
+        limit = max(1, int(limit))
         where, params = self._build_filters(
             project_id=project_id,
             session_id=session_id,
@@ -890,19 +1030,41 @@ class FracktalStore:
             agent_id=agent_id,
             include_private=include_private,
         )
+        restricted = any(
+            item is not None
+            for item in (project_id, session_id, kinds, event_types, tags, path)
+        ) or (bool(agent_id) and not include_private)
+        cache_key = (
+            query,
+            limit,
+            project_id,
+            session_id,
+            tuple(kinds) if kinds else None,
+            tuple(event_types) if event_types else None,
+            tuple(tags) if tags else None,
+            path,
+            agent_id,
+            include_private,
+            max_candidates,
+        )
         with self._read() as conn:
-            rows = conn.execute(
-                f"SELECT * FROM events WHERE {where} ORDER BY created_at DESC LIMIT ?",
-                (*params, max_candidates),
-            ).fetchall()
-            if not rows:
-                return []
+            generation = self._generation(conn)
+            cached = self._retrieval_cache.get(cache_key)
+            if cached is not None and cached[0] == generation:
+                self._retrieval_cache_hits += 1
+                return [self._copy_result(item) for item in cached[1]]
+            self._retrieval_cache_misses += 1
             if not query or not query.strip():
-                return [self._event_to_result(row, 1.0) for row in rows[:limit]]
-
-            allowed = {row["id"] for row in rows}
-            lexical = self._fts_scores(conn, query, allowed)
-            query_symbols = symbol_set(query)
+                rows = conn.execute(
+                    f"SELECT * FROM events WHERE {where} ORDER BY created_at DESC LIMIT ?",
+                    (*params, limit),
+                ).fetchall()
+                results = [self._event_to_result(row, 1.0) for row in rows]
+                self._store_cached(cache_key, generation, results)
+                return results
+            rows, lexical, query_symbols = self._select_search_candidates(
+                conn, query, where, params, limit, max_candidates, restricted
+            )
 
         structural: Dict[str, float] = {}
         if query_symbols:
@@ -933,7 +1095,117 @@ class FracktalStore:
             if score > 0:
                 scored.append((score, row))
         scored.sort(key=lambda item: (item[0], item[1]["created_at"]), reverse=True)
-        return [self._event_to_result(row, score) for score, row in scored[:limit]]
+        results = [self._event_to_result(row, score) for score, row in scored[:limit]]
+        self._store_cached(cache_key, generation, results)
+        return results
+
+    @staticmethod
+    def _copy_result(item: "SearchResult") -> "SearchResult":
+        return SearchResult(
+            id=item.id, preview=item.preview, score=item.score, tags=list(item.tags),
+            session_id=item.session_id, project_id=item.project_id, kind=item.kind,
+            event_type=item.event_type, path=item.path, summary=item.summary,
+            agent_id=item.agent_id, created_at=item.created_at, scope=item.scope,
+        )
+
+    def _store_cached(self, key: Any, generation: int, results: List["SearchResult"]) -> None:
+        if len(self._retrieval_cache) >= self._retrieval_cache_max:
+            self._retrieval_cache.pop(next(iter(self._retrieval_cache)))
+        self._retrieval_cache[key] = (generation, [self._copy_result(item) for item in results])
+
+    @staticmethod
+    def _fts_phrase(token: str) -> str:
+        return '"' + token.replace('"', '""') + '"'
+
+    def _fts_ranked(
+        self, conn: sqlite3.Connection, match: str, cap: int
+    ) -> Dict[str, float]:
+        """Return raw (positive) bm25 weights for the top ``cap`` FTS matches."""
+        try:
+            rows = conn.execute(
+                "SELECT event_id, bm25(events_fts) AS rank FROM events_fts "
+                "WHERE events_fts MATCH ? ORDER BY rank LIMIT ?",
+                (match, cap),
+            ).fetchall()
+        except sqlite3.OperationalError:
+            return {}
+        scores: Dict[str, float] = {}
+        for row in rows:
+            # bm25() in SQLite is negative; more negative means better.
+            scores[row["event_id"]] = -float(row["rank"])
+        return scores
+
+    def _select_search_candidates(
+        self,
+        conn: sqlite3.Connection,
+        query: str,
+        where: str,
+        params: Sequence[Any],
+        limit: int,
+        max_candidates: int,
+        restricted: bool,
+    ) -> Tuple[List[sqlite3.Row], Dict[str, float], set]:
+        """Choose candidate rows and lexical scores for a search query."""
+        query_symbols = symbol_set(query)
+        tokens = list(dict.fromkeys(t for t in self._tokenize_query(query) if t))
+        lexical: Dict[str, float] = {}
+        candidate_ids: List[str] = []
+
+        if self._fts_available and tokens:
+            counts: Dict[str, int] = {}
+            for token in tokens[:12]:
+                try:
+                    counts[token] = conn.execute(
+                        "SELECT COUNT(*) FROM events_fts WHERE events_fts MATCH ?",
+                        (self._fts_phrase(token),),
+                    ).fetchone()[0]
+                except sqlite3.OperationalError:
+                    counts[token] = 0
+            active_tokens = [t for t in tokens if counts.get(t, 0) > 0]
+            if active_tokens:
+                cap = 800 if restricted else max(100, min(300, limit * 10))
+                and_match = " ".join(self._fts_phrase(t) for t in active_tokens)
+                and_scores = self._fts_ranked(conn, and_match, cap)
+                if len(active_tokens) == 1:
+                    lexical = and_scores
+                elif len(and_scores) >= cap:
+                    lexical = and_scores
+                else:
+                    or_match = " OR ".join(self._fts_phrase(t) for t in active_tokens)
+                    or_scores = self._fts_ranked(conn, or_match, cap)
+                    lexical = dict(or_scores)
+                    for mid, value in and_scores.items():
+                        if value > lexical.get(mid, 0.0):
+                            lexical[mid] = value
+                best = max(lexical.values(), default=0.0)
+                if best > 0:
+                    lexical = {k: v / best for k, v in lexical.items()}
+                else:
+                    lexical = {}
+                candidate_ids = list(lexical.keys())
+
+        recent_cap = 500 if query_symbols else (min(200, max(limit * 10, 50)) if not self._fts_available else 0)
+        if recent_cap:
+            window = conn.execute(
+                f"SELECT id FROM events WHERE {where} ORDER BY created_at DESC LIMIT ?",
+                (*params, min(recent_cap, max_candidates)),
+            ).fetchall()
+            seen = set(candidate_ids)
+            for row in window:
+                if row["id"] not in seen:
+                    candidate_ids.append(row["id"])
+        if not candidate_ids:
+            return [], lexical, query_symbols
+        placeholders = ",".join("?" for _ in candidate_ids)
+        # Fetch candidates by primary key first (fast), then apply the remaining
+        # filters. Without the materialized subquery, SQLite can pick a broad
+        # status index scan for the whole table (~70 ms at 100k rows).
+        rows = conn.execute(
+            f"SELECT * FROM (SELECT * FROM events WHERE id IN ({placeholders}) LIMIT -1) AS cand "
+            f"WHERE {where}",
+            (*candidate_ids, *params),
+        ).fetchall()
+        return rows, lexical, query_symbols
 
     def list_recent_memories(
         self,
@@ -1642,6 +1914,14 @@ class FracktalStore:
                 include_private=include_private,
             )
             added_relevant_header = False
+            prefetched_results: Optional[Dict[str, Dict[str, Any]]] = None
+            if results:
+                try:
+                    prefetched_results = self.retrieve_memories(
+                        [result.id for result in results], agent_id=agent_id
+                    )
+                except IntegrityError:
+                    prefetched_results = None
             for result in results:
                 if result.id in included_ids:
                     continue
@@ -1649,7 +1929,11 @@ class FracktalStore:
                     omitted += 1
                     continue
                 try:
-                    record = self.retrieve_memory(result.id, agent_id=agent_id)
+                    record = (
+                        prefetched_results.get(result.id)
+                        if prefetched_results is not None
+                        else self.retrieve_memory(result.id, agent_id=agent_id)
+                    )
                 except IntegrityError:
                     continue
                 if record is None:
@@ -1968,9 +2252,13 @@ class FracktalStore:
         tokens: int = 0,
         latency_ms: float = 0.0,
     ) -> None:
-        """Write the context stat and the session_start audit row in one transaction."""
+        """Write the context stat and the session_start audit row in one transaction.
+
+        These are activity metrics, not memory content, so they use the
+        telemetry connection (WAL NORMAL, no per-commit fsync).
+        """
         now = self._now()
-        with self._write() as conn:
+        with self._telemetry_write() as conn:
             conn.execute(
                 "INSERT INTO context_stats(project_id, agent_id, session_id, builder, tokens, latency_ms, created_at) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -2001,7 +2289,7 @@ class FracktalStore:
     ) -> None:
         """Record one context build for the measured analytics view."""
         try:
-            with self._write() as conn:
+            with self._telemetry_write() as conn:
                 conn.execute(
                     "INSERT INTO context_stats(project_id, agent_id, session_id, builder, tokens, latency_ms, created_at) "
                     "VALUES (?, ?, ?, ?, ?, ?, ?)",

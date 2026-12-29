@@ -1,3 +1,22 @@
+# Physical hardware qualification — Phase 16 (beta.3)
+
+**Status: BLOCKED from the qualification VM. No physical CyberGeek or KAMRUI
+results are claimed.**
+
+## Phase 16 changes
+
+- Scripts now target `0.1.0b3` / `0.1.0-beta.3` / installer `0.1.0.3`.
+- `scripts/build_qualification_bundle.py` builds a near-one-click bundle from
+  `dist/` (scripts, docs, artifacts, checksums, `README_QUALIFY.md`).
+  Build it on a machine that has the release artifacts:
+  `python scripts/build_qualification_bundle.py`.
+- Results are still produced only on the physical machines. CI runs are not
+  physical hardware evidence. Neither `docs/beta/physical_cybergeek_result.json`
+  nor `docs/beta/physical_kamrui_result.json` exists until the scripts actually
+  run there; do not create them by hand.
+
+---
+
 # Physical hardware qualification — Phase 15
 
 **Status: BLOCKED from the qualification VM. No physical CyberGeek or KAMRUI

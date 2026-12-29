@@ -33,6 +33,7 @@ ROUTES = [
     ("project-detail", "#/projects/fracktal", 1400),
     ("memories", "#/memories", 900),
     ("analytics", "#/analytics", 1200),
+    ("diagnostics", "#/diag", 1600),
     ("settings", "#/settings", 1000),
 ]
 

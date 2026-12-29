@@ -2,7 +2,7 @@
 # Run this ON CYBERGEEK from an elevated or normal PowerShell in the repository root:
 #   powershell -ExecutionPolicy Bypass -File .\scripts\qualify_cybergeek.ps1
 # Optional:
-#   -InstallerPath .\dist\Fracktal-Setup-0.1.0-beta.2.exe -ChecksumsPath .\dist\SHA256SUMS.txt
+#   -InstallerPath .\dist\Fracktal-Setup-0.1.0-beta.3.exe -ChecksumsPath .\dist\SHA256SUMS.txt
 # It verifies the real installer/checksums, installs without Python, checks shortcuts,
 # exercises the standalone exe, desktop UI and MCP connection, tests upgrade while
 # preserving memory, measures startup time/RAM/CPU/storage and tests the uninstaller.
@@ -26,8 +26,8 @@ if (-not $ProjectDir) { $ProjectDir = Join-Path $env:USERPROFILE "FracktalQualif
 if (-not $OutFile) { $OutFile = Join-Path $RepoDir "docs\beta\physical_cybergeek_result.json" }
 if (-not $InstallerPath) {
     $candidates = @(
-        (Join-Path $RepoDir "dist\Fracktal-Setup-0.1.0-beta.2.exe"),
-        (Join-Path $RepoDir "packaging\output\Fracktal-Setup-0.1.0-beta.2.exe")
+        (Join-Path $RepoDir "dist\Fracktal-Setup-0.1.0-beta.3.exe"),
+        (Join-Path $RepoDir "packaging\output\Fracktal-Setup-0.1.0-beta.3.exe")
     )
     $InstallerPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
@@ -171,7 +171,7 @@ if (-not (Test-Path $exe)) {
 # ---- Standalone exe checks (no Python on PATH) -----------------------------
 $versionRun = Invoke-Exe $exe @("version") $InstallDir
 $version = ($versionRun.out.Trim() -split "`r?`n" | Select-Object -Last 1).Trim()
-Add-Check "standalone_version" ($versionRun.code -eq 0 -and $version -eq "0.1.0b2") ("version=" + $version + " exit=" + $versionRun.code)
+Add-Check "standalone_version" ($versionRun.code -eq 0 -and $version -eq "0.1.0b3") ("version=" + $version + " exit=" + $versionRun.code)
 $Report.metrics["startup_version_seconds"] = $null
 
 if (-not (Test-Path $ProjectDir)) { New-Item -ItemType Directory -Force -Path $ProjectDir | Out-Null }
@@ -273,7 +273,7 @@ $verAfter = Invoke-Exe $exe @("version") $InstallDir
 $versionAfter = ($verAfter.out.Trim() -split "`r?`n" | Select-Object -Last 1).Trim()
 $desktopAfter = Get-OverviewViaDesktop $exe $db (Join-Path $ProjectDir "desktop_after_upgrade.log")
 $memAfter = if ($desktopAfter.ok) { [int]$desktopAfter.overview.total_memories } else { $null }
-$upgradeOk = ($upgradeInst.ExitCode -eq 0) -and ($versionAfter -eq "0.1.0b2") -and $desktopAfter.ok -and ($memBefore -ne $null) -and ($memAfter -eq $memBefore)
+$upgradeOk = ($upgradeInst.ExitCode -eq 0) -and ($versionAfter -eq "0.1.0b3") -and $desktopAfter.ok -and ($memBefore -ne $null) -and ($memAfter -eq $memBefore)
 Add-Check "upgrade_preserves_memory" $upgradeOk ("before=" + $memBefore + " after=" + $memAfter + " version=" + $versionAfter)
 $Report.metrics["upgrade"] = [ordered]@{ exit_code = $upgradeInst.ExitCode; version_after = $versionAfter; memories_before = $memBefore; memories_after = $memAfter }
 $dbSize = if (Test-Path $db) { (Get-Item $db).Length } else { 0 }

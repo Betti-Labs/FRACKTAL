@@ -21,7 +21,7 @@ def read_requirements():
 
 setup(
     name="fracktal-mcp",
-    version="0.1.0b2",
+    version="0.1.0b3",
     author="Larity Labs",
     maintainer="Larity Labs",
     author_email="gorygrey@protonmail.com",

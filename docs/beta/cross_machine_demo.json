@@ -2,8 +2,8 @@
   "demo_kind": "simulated two-node local demo (two independent SQLite stores on the qualification Linux VM)",
   "physical_machines_used": false,
   "note": "This demonstrates the real transfer, integrity and conflict workflow with two independent databases. It is NOT physical CyberGeek or KAMRUI execution. Physical results must come from scripts/qualify_cybergeek.ps1 and scripts/qualify_kamrui.sh on those machines.",
-  "started_at": 1798521102.2643578,
-  "finished_at": 1798521103.4115388,
+  "started_at": 1798526708.441708,
+  "finished_at": 1798526710.0104227,
   "project_id": "fracktal-demo",
   "stores": {
     "store_a": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/docs/beta/cross_machine_demo_artifacts/machine_a.sqlite",
@@ -11,8 +11,9 @@
   },
   "transfer_format": {
     "format": "fracktal-transfer",
-    "version": 1,
-    "encryption": "PBKDF2-HMAC-SHA256 + HMAC-SHA256 stream, encrypt-then-MAC",
+    "version": 2,
+    "encryption": "AES-256-GCM (96-bit random nonce, envelope header bound as AAD) with scrypt KDF (n=2^15, r=8, p=1)",
+    "legacy_read_support": "version 1 archives (Phase 15 PBKDF2 + HMAC stream) open read-only and are re-exported as version 2",
     "passphrase_used": "demo passphrase (not a secret)"
   },
   "artifacts": {
@@ -31,14 +32,14 @@
         "project_id": "fracktal-demo",
         "records": 6,
         "record_hashes": {
-          "af40970c-6eb8-4142-8f8c-4157941774c6": "0af293c6e87645c73a9cfed6e6279aea6e368bb7782ed1ec9d695d50166e9550",
-          "37f1cfc4-c5ec-4291-ae75-8e26d321c5ef": "3640e389b7424970c8b4348423b93cdaf8c96dab66d6d90071851327e6f7226d",
-          "f506e692-7b5d-471f-8937-54a3d68af67a": "6ffd1f639e85f0feae393d291d8045cc7a3f566fd30f98d2edf738409dfe9548",
-          "a49bf253-9996-4e26-b9ab-557d6ede38dd": "0a4dc3796915658982995266bf16078d364a9431befd27d24660fe22773c8466",
-          "516671c3-1423-4973-90c4-644d8c73b32d": "9fe967bc84b072094a8260eb75ef19732e09fe4d90580f73450b4552feee4cb2",
-          "1b9e5a1c-79bd-427a-9bde-81b30eab5307": "345d28ee7cf1707f57db20814739fad0aa86a2fd5ba301b9b1fdf470d092f886"
+          "a137b6ff-6bbf-4590-8133-f267dd7f02f7": "0af293c6e87645c73a9cfed6e6279aea6e368bb7782ed1ec9d695d50166e9550",
+          "ff16f34b-a41b-48db-9bad-be62eddb44a2": "3640e389b7424970c8b4348423b93cdaf8c96dab66d6d90071851327e6f7226d",
+          "f9f5d163-e477-44e7-a13e-e31874bf5eb8": "6ffd1f639e85f0feae393d291d8045cc7a3f566fd30f98d2edf738409dfe9548",
+          "18ca326b-fbaa-4f41-a46f-77d15c2955ca": "0a4dc3796915658982995266bf16078d364a9431befd27d24660fe22773c8466",
+          "966a8d52-3ad7-4a11-a54d-d701fdded1b1": "9fe967bc84b072094a8260eb75ef19732e09fe4d90580f73450b4552feee4cb2",
+          "473e278b-988a-4a5e-952b-7f360f59a9d5": "345d28ee7cf1707f57db20814739fad0aa86a2fd5ba301b9b1fdf470d092f886"
         },
-        "checkpoint_id": "234dca52-9aa7-42e6-b0fa-173436405021",
+        "checkpoint_id": "a9147ebe-f4ec-455b-844a-32a8b070d47a",
         "source": "simulated machine A (CyberGeek role)"
       }
     },
@@ -48,11 +49,11 @@
       "detail": {
         "summary": "Encrypted transfer archive exported and inspected; manifest verified",
         "archive": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/docs/beta/cross_machine_demo_artifacts/a_to_b.transfer.json",
-        "bytes": 9370,
+        "bytes": 9236,
         "encrypted": true,
         "integrity": {
-          "ciphertext_sha256": "78c03ac7a450fe9f8efc5b830a60a06b0abbaf8748b6e769feb351e3d14c7e81",
-          "plaintext_sha256": "822e4d74448f5d69d4bc130796bfddf2a26eee14c13a214b9721f5f7b8980b47"
+          "ciphertext_sha256": "f1eae292e81729e5e57a566d08ebcb6acf3f5915bbb44d421494b93fdce7e447",
+          "payload_sha256": "45fb373fbeea797d453373aca1d93da56247db559d6685f8217c4f0b21ebd78a"
         },
         "counts": {
           "records": 6,
@@ -89,12 +90,12 @@
         "b_record_count": 6,
         "matched_hashes": 6,
         "record_hashes_b": {
-          "af40970c-6eb8-4142-8f8c-4157941774c6": "0af293c6e87645c73a9cfed6e6279aea6e368bb7782ed1ec9d695d50166e9550",
-          "37f1cfc4-c5ec-4291-ae75-8e26d321c5ef": "3640e389b7424970c8b4348423b93cdaf8c96dab66d6d90071851327e6f7226d",
-          "f506e692-7b5d-471f-8937-54a3d68af67a": "6ffd1f639e85f0feae393d291d8045cc7a3f566fd30f98d2edf738409dfe9548",
-          "a49bf253-9996-4e26-b9ab-557d6ede38dd": "0a4dc3796915658982995266bf16078d364a9431befd27d24660fe22773c8466",
-          "516671c3-1423-4973-90c4-644d8c73b32d": "9fe967bc84b072094a8260eb75ef19732e09fe4d90580f73450b4552feee4cb2",
-          "1b9e5a1c-79bd-427a-9bde-81b30eab5307": "345d28ee7cf1707f57db20814739fad0aa86a2fd5ba301b9b1fdf470d092f886"
+          "a137b6ff-6bbf-4590-8133-f267dd7f02f7": "0af293c6e87645c73a9cfed6e6279aea6e368bb7782ed1ec9d695d50166e9550",
+          "ff16f34b-a41b-48db-9bad-be62eddb44a2": "3640e389b7424970c8b4348423b93cdaf8c96dab66d6d90071851327e6f7226d",
+          "f9f5d163-e477-44e7-a13e-e31874bf5eb8": "6ffd1f639e85f0feae393d291d8045cc7a3f566fd30f98d2edf738409dfe9548",
+          "18ca326b-fbaa-4f41-a46f-77d15c2955ca": "0a4dc3796915658982995266bf16078d364a9431befd27d24660fe22773c8466",
+          "966a8d52-3ad7-4a11-a54d-d701fdded1b1": "9fe967bc84b072094a8260eb75ef19732e09fe4d90580f73450b4552feee4cb2",
+          "473e278b-988a-4a5e-952b-7f360f59a9d5": "345d28ee7cf1707f57db20814739fad0aa86a2fd5ba301b9b1fdf470d092f886"
         }
       }
     },
@@ -110,7 +111,7 @@
               "project_id": "fracktal-demo",
               "source_project_id": "fracktal-demo",
               "source_machine": "simulated-cybergeek-A",
-              "bundle_created_at": 1798521102.310103,
+              "bundle_created_at": 1798526708.546868,
               "on_conflict": "skip",
               "imported": 0,
               "fast_forwarded": 0,
@@ -132,11 +133,11 @@
           },
           "interrupted_transfer": {
             "raised": true,
-            "error": "Transfer archive is not valid JSON (interrupted or corrupted file): Unterminated string starting at: line 22 column 17 (char 645)"
+            "error": "Transfer archive is not valid JSON (interrupted or corrupted file): Unterminated string starting at: line 15 column 17 (char 300)"
           },
           "corrupted_archive": {
             "raised": true,
-            "error": "Transfer archive authentication failed: wrong passphrase or corrupted file."
+            "error": "Transfer ciphertext checksum mismatch"
           },
           "wrong_passphrase": {
             "raised": true,
@@ -151,7 +152,7 @@
       "detail": {
         "summary": "New verified progress, decision and checkpoint recorded on store B",
         "records_after_B": 9,
-        "new_checkpoint_id": "90393943-6a8f-4ba1-9ef1-ae4cc3358454",
+        "new_checkpoint_id": "65527899-b70e-445a-9c77-86a4cc9cf626",
         "decisions_on_B": 2,
         "checkpoints_on_B": 2
       }

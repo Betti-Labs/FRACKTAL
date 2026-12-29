@@ -40,12 +40,12 @@ STATUS_LEGEND = {
     "rejected": "Decision that was explicitly rejected.",
 }
 STATUS_COLORS = {
-    "active": "#4da3ff",
-    "archived": "#65758a",
-    "superseded": "#9aa8ba",
-    "unresolved": "#f0b85a",
-    "verified": "#55d6a0",
-    "rejected": "#ff7b7b",
+    "active": "#00FF66",
+    "archived": "#7c887f",
+    "superseded": "#a9b2a4",
+    "unresolved": "#e3b455",
+    "verified": "#35e58a",
+    "rejected": "#ff7f6e",
 }
 
 

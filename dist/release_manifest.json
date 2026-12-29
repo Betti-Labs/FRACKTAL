@@ -4,35 +4,35 @@
   "tagline": "Infinite projects. Finite context.",
   "category": "Local-first persistent memory infrastructure for AI agents.",
   "package": "fracktal-mcp",
-  "version": "0.1.0b2",
-  "display_version": "0.1.0-beta.2",
-  "built_at": "2026-12-29T05:27:27Z",
-  "platform": "linux",
-  "python": "3.12.3",
-  "bundle": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/dist/fracktal-mcp-0.1.0-beta.2-bundle.zip",
-  "linux_package": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/dist/fracktal-0.1.0-beta.2-linux-x86_64.tar.gz",
+  "version": "0.1.0b3",
+  "display_version": "0.1.0-beta.3",
+  "built_at": "2026-12-29T11:59:39Z",
+  "platform": "win32",
+  "python": "3.13.2",
+  "bundle": "C:\\Users\\goryg\\.freebuff\\worktrees\\e651910e\\72225e9bf78818de3b11a7951b2e67527974d6c90620c281\\dist\\fracktal-mcp-0.1.0-beta.3-bundle.zip",
+  "linux_package": "C:\\Users\\goryg\\.freebuff\\worktrees\\e651910e\\72225e9bf78818de3b11a7951b2e67527974d6c90620c281\\dist\\fracktal-0.1.0-beta.3-linux-x86_64.tar.gz",
   "standalone_executable": null,
-  "checksums_file": "/workspace/chats/f9c4d2fb99edf1fb7950a9fe/dist/SHA256SUMS.txt",
+  "checksums_file": "C:\\Users\\goryg\\.freebuff\\worktrees\\e651910e\\72225e9bf78818de3b11a7951b2e67527974d6c90620c281\\dist\\SHA256SUMS.txt",
   "artifacts": [
     {
-      "file": "fracktal-0.1.0-beta.2-linux-x86_64.tar.gz",
-      "bytes": 265239,
-      "sha256": "340abd11e160ae1fe8c65d4189d3402278fed61854a07f806146726e5203dc18"
+      "file": "fracktal-0.1.0-beta.3-linux-x86_64.tar.gz",
+      "bytes": 297231,
+      "sha256": "77037eb2b2a8f34b422627d158e1e7bc1be63381bbc15851c5935529c5e116ce"
     },
     {
-      "file": "fracktal-mcp-0.1.0-beta.2-bundle.zip",
-      "bytes": 10382917,
-      "sha256": "aec420803f446442f526f43d8562d8a84f3ee3a22dfd06abe1378c390abdb507"
+      "file": "fracktal-mcp-0.1.0-beta.3-bundle.zip",
+      "bytes": 10406544,
+      "sha256": "93dfb335472106568c20051877acb2241326f53de05c6b6fe00867ecae3396b5"
     },
     {
-      "file": "fracktal_mcp-0.1.0b2-py3-none-any.whl",
-      "bytes": 239785,
-      "sha256": "00f182f55233f93141228adc475eb5b7d722d51255ffadb94f1b8df7a58893c5"
+      "file": "fracktal_mcp-0.1.0b3-py3-none-any.whl",
+      "bytes": 269736,
+      "sha256": "ee06f7a9285cc188a214cc5342c04532a4f01a346bbfc3c2431307dba2a260ff"
     },
     {
-      "file": "fracktal_mcp-0.1.0b2.tar.gz",
-      "bytes": 2565335,
-      "sha256": "675296661bafd9940a93a75cbabd239b82f0007c53d15ec8865b44551e794393"
+      "file": "fracktal_mcp-0.1.0b3.tar.gz",
+      "bytes": 2608520,
+      "sha256": "fd214b3c04d2a33c6f14e8ab162b18d803acacb3099cbf3dfda4bc6d5b2adbb4"
     }
   ]
 }

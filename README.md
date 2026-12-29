@@ -21,7 +21,7 @@ sessions and across agents.
   with Memory Atlas, Context Inspector, Fractal Explorer, Project Briefing,
   Session Replay, Memory Time Machine, Agent Command Center and Continuity.
   Served offline by a small Python server (no Electron, no external assets).
-- **Private beta 0.1.0-beta.2** (`0.1.0b2`). The repository MIT license is
+- **Private beta 0.1.0-beta.3** (`0.1.0b3`). The repository MIT license is
   unchanged.
 
 | Product identity | |
@@ -33,9 +33,9 @@ sessions and across agents.
 | Research foundation | Recursive fractal information representation and efficient context retrieval |
 | Technical package | `fracktal-mcp` (Fracktal MCP) |
 
-![Fracktal Intelligence Command Center dashboard](docs/screenshots/phase15/dashboard.png)
+![Fracktal Intelligence Command Center dashboard (Phase 15 screenshot, blue theme; Phase 16 palette not recaptured)](docs/screenshots/phase15/dashboard.png)
 
-More actual screenshots: [Memory Atlas](docs/screenshots/phase15/atlas.png),
+Phase 15 screenshots: [Memory Atlas](docs/screenshots/phase15/atlas.png),
 [Context Inspector](docs/screenshots/phase15/context.png),
 [Fractal Explorer](docs/screenshots/phase15/fractal.png),
 [Project Briefing](docs/screenshots/phase15/briefing.png),
@@ -64,12 +64,12 @@ git checkout freebuff/f9c4d2fb99edf1fb7950a9fe
 ./scripts/install.sh ~/src/my-project claude_code
 ```
 
-Or from the beta wheel (`fracktal_mcp-0.1.0b2-py3-none-any.whl`):
+Or from the beta wheel (`fracktal_mcp-0.1.0b3-py3-none-any.whl`):
 
 ```bash
 python -m venv ~/.fracktal/venv
 PY=~/.fracktal/venv/bin/python
-$PY -m pip install ./fracktal_mcp-0.1.0b2-py3-none-any.whl zstandard brotli
+$PY -m pip install ./fracktal_mcp-0.1.0b3-py3-none-any.whl zstandard brotli
 $PY -m fracktal.cli setup --project-dir ~/src/my-project --project-id my-project --agent claude_code
 $PY -m fracktal.cli test-connection
 ```
@@ -143,55 +143,46 @@ Resources: `fracktal://projects`,
 `fracktal://project/{project_id}/working-set`,
 `fracktal://project/{project_id}/context`.
 
-## Measured status (0.1.0-beta.2, Phase 15)
+## Measured status (0.1.0-beta.3, Phase 16)
 
-- **Tests**: 155 passed, 1 skipped locally on Python 3.12 (the skip is the
-  original optional plotly notebook test; brotli/zstandard installed as in
-  CI). Phase 15 adds `tests/test_phase15_intelligence.py` (10 tests) covering
-  Atlas real relationships and filters, Context Inspector budgets/reasons/
-  side effects, Fractal Explorer SHA-256 reconstruction, deterministic
-  briefing with evidence links, session replay, checkpoint preview/restore
-  backup, agent status truthfulness, transfer encryption/conflicts and new
-  desktop routes/offline assets.
-- **Command Center**: all 14 views inspected in running headless Chromium at
-  1440×980 and mobile 430×900 with 0 console or page errors; 15 actual
-  screenshots in `docs/screenshots/phase15/`. Iterations fixed brand clipping,
-  Atlas label collisions and legend alignment, honest agent statuses, default
-  project selection, fractal inline SHA verification and timeline compare.
-- **Scalability** (`benchmarks/scale_phase15.py`, 1k/10k/100k synthetic
-  memories, fresh subprocess each): 100k search median **61.6 ms** / p95
-  **92.2 ms**; Atlas **15.5 ms** and bounded to 441 nodes (truncated);
-  session restoration **104.8 ms**; standard/fractal context **367.9 / 582.2
-  ms**; health **1.95 s**; retention dry run **564.4 ms**; DB 185.8 MB. Found
-  and fixed a real bottleneck: `memory_health` at 1,000 records dropped from
-  about 17 s to **0.51 s** by computing token sets once per record instead of
-  per pair.
-- **Cross-machine continuity**: `scripts/demo_cross_machine.py` passed 9/9
-  steps with two independent local stores (labelled simulated two-node demo,
-  **not** physical CyberGeek/KAMRUI): encrypted export, inspect, import,
-  hash match, progress on B, transfer back, duplicate/interrupted/corrupted/
-  wrong-passphrase rejection and conflict policies skip/keep-both/fail.
-- **Physical hardware**: **blocked from this VM**. CyberGeek and KAMRUI are
-  unreachable (no SSH keys, no host resolution, no remote env). Executable
-  scripts `scripts/qualify_cybergeek.ps1` and `scripts/qualify_kamrui.sh` are
-  provided; see `docs/beta/physical_qualification.md`. CI is not substituted
-  for physical results.
-- **Real-agent evaluation**: **not run**. No Freebuff CLI, Codex, Claude Code,
-  Cursor, Ollama or model API keys exist here. No task success or measured
-  end-to-end token savings are claimed; token values remain estimates.
-- **Daily-driver**: Phase 15 decisions, progress, failures, benchmarks, tests
-  and a checkpoint were recorded in Fracktal; recovery was verified in a fresh
-  Python process (`docs/beta/daily_driver_demo.json`).
-- **Packages**: beta.2 wheel, sdist, docs bundle and Linux package in `dist/`
-  with `SHA256SUMS.txt`; Windows beta.2 exe, installer and portable zip are
-  built by CI `windows-standalone`.
-- **Not measured**: physical CyberGeek/KAMRUI results, real-agent task success
-  and actual input/output tokens, end-to-end video recording (no screen
-  recorder here; actual screenshots are provided), signed Windows binaries.
+- **Performance** (`benchmarks/phase16_perf.py`, 1k/10k/100k synthetic
+  records, fresh process per size; raw data in
+  `docs/beta/phase16_performance.json`, report in
+  `docs/beta/phase16_performance.md`): at 100k, search median **14.18 ms**
+  cold / **0.88 ms** warm (p95 56.83 ms — misses the 20 ms goal on common
+  single-token queries); standard context **27.99 ms**; fractal context
+  **32.75 ms**; session restore **1.81 ms**; cached memory health **0.65 ms**
+  (cold 766.5 ms — misses the 100 ms goal); retention dry run 98.9 ms;
+  interactive RSS **96.8 MB**; streaming export 100,005 records with **0.0 MB**
+  RSS growth (3.97 s, slower than the old 2.57 s in-memory export).
+  Phase 15 baseline in `docs/beta/performance_scalability.json`.
+- **Transfer security**: format v2 encrypts with AES-256-GCM + scrypt
+  (PBKDF2 option), random 96-bit nonce, header AAD, no plaintext metadata in
+  encrypted envelopes; legacy v1 files still decrypt; see
+  `docs/beta/security_phase16.md` and `tests/test_phase16_transfer_security.py`.
+- **Diagnostics Center**: Quick / Standard / Advanced presets, explicit
+  confirmation for heavy tests, resource estimates, cancel, history and
+  report export (`fracktal/diagnostics.py`, `tests/test_phase16_diagnostics.py`).
+- **Stress testing**: `benchmarks/stress_phase16/` toolkit and
+  `docs/beta/stress_phase16.md` (largest completed scale and limits are listed
+  there; 10M records did not fit on this VM disk).
+- **Branding**: Larity Labs palette and typography in `style.css`, charts and
+  assets. Phase 16 browser screenshots were **not recaptured** in this VM
+  because the headless Chromium system libraries were unavailable; the
+  screenshots in `docs/screenshots/phase15/` show the Phase 15 (blue) theme.
+- **Physical hardware and real agents**: still **blocked** from this VM. No
+  physical CyberGeek/KAMRUI results and no measured real-agent task success or
+  token counts are claimed. `scripts/run_real_agent_eval.py` wrote
+  `docs/beta/real_agent_eval_phase16.json` with `status: blocked`.
+- **Repository transfer**: still under `Betti-Labs/FRACKTAL`;
+  `laritylabs/FRACKTAL` returns 404 and no admin authorization is available.
+- **Packages**: beta.3 wheel, sdist, docs bundle, Linux package and
+  qualification bundle in `dist/` with `SHA256SUMS.txt`; Windows beta.3
+  installer and portable zip are built by CI `windows-standalone`.
 
-Details and raw data: [acceptance report](docs/beta/acceptance_report.md),
-[validation_results.json](docs/validation_results.json),
-[agent_eval_dryrun.json](docs/agent_eval_dryrun.json).
+Details and raw data: [Phase 16 acceptance report](docs/beta/phase16_acceptance_report.md),
+[performance_scalability.json](docs/beta/performance_scalability.json),
+[phase16_performance.json](docs/beta/phase16_performance.json).
 
 ## Brand and attribution
 

@@ -214,6 +214,24 @@ Branch `freebuff/f9c4d2fb99edf1fb7950a9fe`; `main` untouched. Package `0.1.0b2`.
 | Final report | done | Highlights-first `docs/beta/phase15_acceptance_report.md` with actual screenshots, results, blockers. |
 | Push to main / public release | **not done** | Physical hardware and real-agent qualification remain; beta branch only. |
 
+## Phase 16 — Performance, Diagnostics Center, transfer security and beta.3
+
+Branch `freebuff/f9c4d2fb99edf1fb7950a9fe`; `main` untouched. Package `0.1.0b3`.
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| Larity Labs identity | done (screens not re-reviewed by a human) | `style.css` rewritten to `#050908` / `#00FF66` / `#F0F0E6` / `#344039`; Aptos/Segoe UI, Georgia headings, Cascadia Code labels; blue JS/chart colors replaced; branding assets and installer wizard bitmaps regenerated; `docs/beta/branding.md`; tests `test_desktop.py`, `test_phase14_product.py` pass. |
+| Repository transfer | **blocked (admin)** | 2026-12-29 re-check: `laritylabs/FRACKTAL` 404 (no duplicate), `Betti-Labs/FRACKTAL` 200, `gh` missing, no admin auth. Steps in `docs/beta/repository_transfer.md`. |
+| Performance freeze + optimization | done (partial targets) | Baseline reproduced in `docs/beta/phase16_baseline_reproduced.json`; optimized results in `docs/beta/phase16_performance.json` and `docs/beta/phase16_performance.md`: 100k search cold median 14.18 ms (p95 56.83 ms, **fail** on common single token), warm 0.88 ms; standard context 27.99 ms; fractal 32.75 ms; session restore 1.81 ms; cached health 0.65 ms (cold 766.5 ms, **not <100 ms**); interactive RSS 96.8 MB; streaming export RSS delta 0.0 MB. |
+| Performance tests | done | `tests/test_phase16_perf.py` (9 tests): indexes, planner behavior, filters/visibility/archive, cache generation invalidation, no-FTS fallback, health cache, duplicate/stale contract, export equivalence. |
+| Extreme stress testing | in progress / see `stress_phase16.md` | Toolkit `benchmarks/stress_phase16/` + `tests/test_phase16_stress_runner.py`; campaign output `docs/beta/stress_phase16.json`. |
+| Physical hardware qualification | **blocked** | No SSH/DNS/remote env in VM. Version bump to `0.1.0b3` in both scripts; `scripts/build_qualification_bundle.py`; no physical result JSON exists or is claimed. |
+| Real-agent qualification | **blocked** | `scripts/run_real_agent_eval.py` wrote `docs/beta/real_agent_eval_phase16.json` with `status: blocked` + 96-prompt pack; `scripts/agent_pack/` with secret redaction; no measured task success or tokens claimed. |
+| Transfer security audit | done (internal) | AES-256-GCM + scrypt v2 envelope, legacy v1 read path, bounds, AAD, atomic writes; `tests/test_phase16_transfer_security.py` (12 tests); `docs/beta/security_phase16.md`; cross-machine demo 9/9. |
+| Diagnostics Center | done | `fracktal/diagnostics.py`, `views-diag.js`, `diag.css`, desktop routes; Quick/Standard/Advanced presets, confirmation for heavy run, cancel, history, report; `tests/test_phase16_diagnostics.py` (9 tests). Browser review pending. |
+| Daily-driver / screenshots / acceptance report | see `docs/beta/phase16_acceptance_report.md` | Final status recorded there. |
+| Push to main / public release | **not done** | Physical hardware, real-agent and repo transfer remain; beta branch only. |
+
 ---
 
 *Fracktal is a Larity Labs product. Infinite projects. Finite context.*

@@ -5,6 +5,47 @@ All notable changes to FRACKTAL will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0-beta.3] - 2026-12-29
+
+### Phase 16 — Performance, Diagnostics Center, transfer security and Larity Labs identity
+- **Larity Labs identity**: new palette (`#050908` background, `#00FF66`
+  accent, `#F0F0E6` text, `#344039` borders), Aptos/Segoe UI interface font,
+  Georgia editorial headings, Cascadia Code technical labels; blue interface
+  colors removed from desktop JS/CSS and charts; regenerated branding assets
+  and new `branding/larity-labs-mark.svg`;
+  installer wizard bitmaps; `docs/beta/branding.md` updated.
+- **Performance core**: planned FTS5 search (implicit-AND bm25 with OR merge,
+  candidates fetched by primary key), write-generation retrieval cache, five
+  new SQLite indexes, batched context retrieval, SQL-pushdown duplicate/stale
+  checks, persistent memory health cache, bounded streaming export with
+  keyset pagination, and telemetry writes on a persistent WAL connection.
+  100k search median 61.6 ms → **14.2 ms** cold / **0.88 ms** warm; standard
+  context 367.9 ms → **28.0 ms**; fractal context 582.2 ms → **32.8 ms**;
+  session restore 104.8 ms → **1.8 ms**; cached health **0.65 ms**; export
+  RSS growth **0 MB** (peak 96.8 MB). Cold p95 search (common single token
+  56.8 ms) and cold health (766 ms) do not meet their targets. Details:
+  `docs/beta/phase16_performance.md`.
+- **Diagnostics Center**: new `fracktal/diagnostics.py` and Desktop
+  Diagnostics view with Quick / Standard / Advanced presets, explicit
+  confirmation for the heavy preset, resource estimates, cancellation,
+  history, report export and real measured results only.
+- **Transfer security**: `fracktal/transfer.py` format v2 uses AES-256-GCM
+  with scrypt (default; PBKDF2-SHA256 option), random 96-bit nonce, header as
+  associated data, no plaintext metadata in encrypted envelopes, bounded KDF
+  parameters, atomic writes and a read-only legacy v1 decrypt path.
+  See `docs/beta/security_phase16.md`.
+- **Extreme stress toolkit**: `benchmarks/stress_phase16/` (record scale,
+  simulated concurrent clients, resumable soak, bounded failure injection,
+  resource preflight and limits) with results in
+  `docs/beta/stress_phase16.json` and `docs/beta/stress_phase16.md`.
+- **Qualification runners**: `scripts/run_real_agent_eval.py` (24 scenarios,
+  11 held-out, 4 conditions, provider-reported tokens only; writes a
+  `blocked` report when no agent exists), `scripts/agent_pack/` with secret
+  redaction, and `scripts/build_qualification_bundle.py`.
+- **Not done / blocked**: physical CyberGeek and KAMRUI runs, real-agent
+  runs, repository transfer to `laritylabs/FRACKTAL`, Windows installer build
+  (CI only), code signing, screen recording.
+
 ## [0.1.0-beta.2] - 2026-12-29
 
 ### Phase 15 — Intelligence Command Center, continuity and beta.2

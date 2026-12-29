@@ -125,50 +125,91 @@ def _near_similarity_prepared(a: str, b: str, ta: set, tb: set, threshold: float
 
 
 def find_duplicates(store, project_id: Optional[str] = None, near_threshold: float = 0.9) -> Dict[str, Any]:
-    """Find exact and near-duplicate active memories. Report only; never deletes."""
+    """Find exact and near-duplicate active memories. Report only; never deletes.
+
+    Phase 16: exact duplicate groups use SQL GROUP BY on
+    ``(project_id, content_sha256)``. Near-duplicate comparison loads only the
+    latest 400 records per project with one batched content query instead of
+    reading every record and opening one connection per record.
+    """
+    status_where = "status = 'active'"
+    base_params: List[Any] = []
+    if project_id:
+        status_where += " AND project_id = ?"
+        base_params.append(project_id)
     with store._read() as conn:
+        exact_groups_rows = conn.execute(
+            f"SELECT COALESCE(project_id, '') AS project_key, content_sha256, "
+            f"COUNT(*) AS c, MIN(created_at) AS first_at FROM events "
+            f"WHERE {status_where} GROUP BY COALESCE(project_id, ''), content_sha256 "
+            f"HAVING COUNT(*) > 1 ORDER BY project_key, first_at",
+            base_params,
+        ).fetchall()
+        exact: List[Dict[str, Any]] = []
+        for group in exact_groups_rows:
+            ids = [
+                row["id"]
+                for row in conn.execute(
+                    "SELECT id FROM events WHERE status = 'active' "
+                    "AND COALESCE(project_id, '') = ? AND content_sha256 = ? "
+                    "ORDER BY created_at, rowid",
+                    (group["project_key"], group["content_sha256"]),
+                ).fetchall()
+            ]
+            exact.append(
+                {
+                    "project_id": group["project_key"],
+                    "sha256": group["content_sha256"],
+                    "ids": ids,
+                    "count": len(ids),
+                }
+            )
+        # Latest 400 records per project via the project/status/time index.
+        # This replaces a window function over every row (~0.9 s at 100k rows).
+        near_rows: List[Any] = []
         if project_id:
-            rows = conn.execute(
-                "SELECT id, project_id, summary, memory_type, content_sha256, created_at, tags "
-                "FROM events WHERE status = 'active' AND project_id = ? ORDER BY created_at",
-                (project_id,),
-            ).fetchall()
+            project_keys = [project_id]
         else:
-            rows = conn.execute(
-                "SELECT id, project_id, summary, memory_type, content_sha256, created_at, tags "
-                "FROM events WHERE status = 'active' ORDER BY project_id, created_at"
-            ).fetchall()
-    exact_groups: Dict[Tuple[str, str], List[str]] = defaultdict(list)
-    by_id: Dict[str, Any] = {}
-    for row in rows:
-        key = (row["project_id"] or "", row["content_sha256"])
-        exact_groups[key].append(row["id"])
-        by_id[row["id"]] = row
-    exact = [
-        {"project_id": key[0], "sha256": key[1], "ids": ids, "count": len(ids)}
-        for key, ids in exact_groups.items()
-        if len(ids) > 1
-    ]
+            project_keys = [
+                row["project_id"]
+                for row in conn.execute(
+                    "SELECT DISTINCT project_id FROM events WHERE status = 'active'"
+                ).fetchall()
+            ]
+        for project_key in project_keys:
+            if project_key is None:
+                project_rows = conn.execute(
+                    "SELECT id, project_id, summary, content_sha256, created_at, tags "
+                    "FROM events WHERE status = 'active' AND project_id IS NULL "
+                    "ORDER BY created_at DESC, rowid DESC LIMIT 400"
+                ).fetchall()
+            else:
+                project_rows = conn.execute(
+                    "SELECT id, project_id, summary, content_sha256, created_at, tags "
+                    "FROM events WHERE status = 'active' AND project_id = ? "
+                    "ORDER BY created_at DESC, rowid DESC LIMIT 400",
+                    (project_key,),
+                ).fetchall()
+            near_rows.extend(reversed(project_rows))
+        near_rows.sort(key=lambda row: (row["project_id"] or "", row["created_at"]))
+
+    by_project: Dict[str, List[Any]] = defaultdict(list)
+    for row in near_rows:
+        by_project[row["project_id"] or ""].append(row)
+    all_items = [row for items in by_project.values() for row in items]
+    try:
+        records = store.retrieve_memories([row["id"] for row in all_items]) if all_items else {}
+    except Exception:
+        records = {}
 
     near: List[Dict[str, Any]] = []
     seen_exact_pairs = set()
-    by_project: Dict[str, List[Any]] = defaultdict(list)
-    for row in rows:
-        by_project[row["project_id"] or ""].append(row)
     for project, items in by_project.items():
-        # Bound the pairwise work on very large projects.
-        if len(items) > 400:
-            items = items[-400:]
         texts = {}
         token_sets = {}
-        normalized: Dict[str, str] = {}
         for row in items:
-            try:
-                record = store.retrieve_memory(row["id"])
-                text = _normalize(record["content"]) if record else ""
-            except Exception:
-                text = ""
-            normalized[row["id"]] = text
+            record = records.get(row["id"])
+            text = _normalize(record["content"]) if record else ""
             text = text[:4000]
             texts[row["id"]] = text
             token_sets[row["id"]] = _tokens(text)
@@ -323,16 +364,30 @@ def find_stale(store, project_id: Optional[str] = None, policy: Optional[Dict[st
     low_deadline = now - float(pol.get("archive_low_importance_days", 180)) * 86400
 
     findings: List[Dict[str, Any]] = []
+    last_expr = "MAX(created_at, COALESCE(updated_at, 0))"
     with store._read() as conn:
         where = "status = 'active'"
         params: List[Any] = []
         if project_id:
             where += " AND project_id = ?"
             params.append(project_id)
+        # Phase 16 pushdown: only rows that can produce a finding are loaded.
+        candidate_conditions = [
+            f"(memory_type = 'question' AND {last_expr} < ?)",
+            f"({last_expr} < ? AND (tags LIKE ? OR tags LIKE ? OR tags LIKE ? OR tags LIKE ?))",
+            f"(importance < ? AND {last_expr} < ?)",
+            "(path IS NOT NULL AND event_type NOT IN ('file_diff', 'checkpoint'))",
+        ]
+        candidate_params: List[Any] = [
+            question_deadline,
+            noise_deadline, '%"noise"%', '%"ci"%', '%"log"%', '%"logs"%',
+            min_keep, low_deadline,
+        ]
         rows = conn.execute(
             f"SELECT id, project_id, event_type, memory_type, importance, tags, path, "
-            f"summary, created_at, updated_at FROM events WHERE {where}",
-            params,
+            f"summary, created_at, updated_at FROM events WHERE {where} AND ({' OR '.join(candidate_conditions)}) "
+            f"ORDER BY rowid",
+            (*params, *candidate_params),
         ).fetchall()
         changed_paths: Dict[Tuple[str, str], float] = {}
         for row in conn.execute(
@@ -420,6 +475,56 @@ def find_stale(store, project_id: Optional[str] = None, policy: Optional[Dict[st
 
 
 def memory_health(store, project_id: Optional[str] = None, policy: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Compute the memory health summary.
+
+    Phase 16 adds a persistent cache keyed by the database write generation and
+    the retention policy. Any committed write changes the generation, so the
+    cache is correct across processes. A cache hit is reported with
+    ``cached: true`` plus measured ``latency_ms``.
+    """
+    started = time.perf_counter()
+    pol = _retention_policy(store, policy)
+    policy_key = json.dumps(pol, sort_keys=True, default=str)
+    cache_key = (project_id or "") + "|" + sha256_text(policy_key)[:16]
+    with store._read() as conn:
+        generation = store._generation(conn)
+        try:
+            row = conn.execute(
+                "SELECT generation, payload FROM memory_health_cache WHERE cache_key = ?",
+                (cache_key,),
+            ).fetchone()
+        except Exception:
+            row = None
+    if row is not None and int(row["generation"]) == generation:
+        try:
+            cached = json.loads(row["payload"])
+            cached["cached"] = True
+            cached["cache_generation"] = generation
+            cached["latency_ms"] = round((time.perf_counter() - started) * 1000.0, 3)
+            return cached
+        except ValueError:
+            pass
+    result = _compute_memory_health(store, project_id, policy)
+    result["cached"] = False
+    result["cache_generation"] = generation
+    result["latency_ms"] = round((time.perf_counter() - started) * 1000.0, 3)
+    try:
+        payload = json.dumps(
+            {k: v for k, v in result.items() if k not in {"cached", "cache_generation", "latency_ms"}}
+        )
+        with store._telemetry_write() as conn:
+            conn.execute(
+                "INSERT INTO memory_health_cache(cache_key, generation, payload, created_at) "
+                "VALUES (?, ?, ?, ?) ON CONFLICT(cache_key) DO UPDATE SET "
+                "generation = excluded.generation, payload = excluded.payload, created_at = excluded.created_at",
+                (cache_key, generation, payload, time.time()),
+            )
+    except Exception:
+        pass
+    return result
+
+
+def _compute_memory_health(store, project_id: Optional[str] = None, policy: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     with store._read() as conn:
         where = ""
         params: List[Any] = []
@@ -645,9 +750,7 @@ def apply_retention(store, project_id: Optional[str] = None, policy: Optional[Di
 # Export / import
 # ----------------------------------------------------------------------
 
-def export_memories(store, project_id: Optional[str] = None, include_private: bool = True,
-                    agent_id: Optional[str] = None) -> Dict[str, Any]:
-    """Export records, decisions and checkpoints as one JSON-serialisable payload."""
+def _export_where(store, project_id: Optional[str], include_private: bool, agent_id: Optional[str]) -> Tuple[str, List[Any]]:
     clauses = ["1=1"]
     params: List[Any] = []
     if project_id:
@@ -661,69 +764,143 @@ def export_memories(store, project_id: Optional[str] = None, include_private: bo
         clauses.append(vis_sql)
         params.extend(vis_params)
     # Without agent_id, an explicit export includes private records too (owner export).
-    where = " AND ".join(clauses)
-    records: List[Dict[str, Any]] = []
+    return " AND ".join(clauses), params
+
+
+def _export_record(store, row: Any) -> Dict[str, Any]:
+    content = store._decode_text_row(row)
+    meta = store._event_to_metadata(row)
+    return {
+        "id": row["id"],
+        "content": content,
+        "sha256": row["content_sha256"],
+        "session_id": row["session_id"],
+        "kind": row["kind"],
+        "event_type": row["event_type"],
+        "memory_type": row["memory_type"],
+        "importance": row["importance"],
+        "status": row["status"],
+        "tags": meta["tags"],
+        "source": row["source"],
+        "path": row["path"],
+        "summary": row["summary"],
+        "agent_id": row["agent_id"],
+        "scope": row["scope"],
+        "extra": meta["extra"],
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+def _export_decisions_and_checkpoints(store, project_id: Optional[str]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     with store._read() as conn:
-        rows = conn.execute(f"SELECT * FROM events WHERE {where} ORDER BY created_at", params).fetchall()
-        for row in rows:
-            content = store._decode_text_row(row)
-            meta = store._event_to_metadata(row)
-            records.append(
-                {
-                    "id": row["id"],
-                    "content": content,
-                    "sha256": row["content_sha256"],
-                    "session_id": row["session_id"],
-                    "kind": row["kind"],
-                    "event_type": row["event_type"],
-                    "memory_type": row["memory_type"],
-                    "importance": row["importance"],
-                    "status": row["status"],
-                    "tags": meta["tags"],
-                    "source": row["source"],
-                    "path": row["path"],
-                    "summary": row["summary"],
-                    "agent_id": row["agent_id"],
-                    "scope": row["scope"],
-                    "extra": meta["extra"],
-                    "created_at": row["created_at"],
-                    "updated_at": row["updated_at"],
-                }
-            )
         decision_rows = conn.execute(
-            f"SELECT * FROM decisions WHERE 1=1"
+            "SELECT * FROM decisions WHERE 1=1"
             + (" AND project_id = ?" if project_id else "")
             + " ORDER BY created_at",
             ([project_id] if project_id else []),
         ).fetchall()
         checkpoint_rows = conn.execute(
-            f"SELECT * FROM checkpoints WHERE 1=1"
+            "SELECT * FROM checkpoints WHERE 1=1"
             + (" AND project_id = ?" if project_id else "")
             + " ORDER BY created_at",
             ([project_id] if project_id else []),
         ).fetchall()
+    decisions = [store._decision_row(row) for row in decision_rows]
+    checkpoints = [
+        {
+            "id": row["id"],
+            "project_id": row["project_id"],
+            "session_id": row["session_id"],
+            "agent_id": row["agent_id"],
+            "summary": row["summary"],
+            "plan": row["plan"],
+            "state": store._decode_json(row["state"], {}),
+            "content_event_id": row["content_event_id"],
+            "parent_id": row["parent_id"],
+            "created_at": row["created_at"],
+        }
+        for row in checkpoint_rows
+    ]
+    return decisions, checkpoints
+
+
+def iter_export_records(store, project_id: Optional[str] = None, include_private: bool = True,
+                        agent_id: Optional[str] = None, batch_size: int = 500):
+    """Yield exported record dicts in keyset-paginated batches.
+
+    Only ``batch_size`` rows and one decoded record are in memory at a time, so
+    export memory stays bounded for any database size.
+    """
+    where, params = _export_where(store, project_id, include_private, agent_id)
+    conn = store._connect()
+    try:
+        last_rowid = 0
+        while True:
+            rows = conn.execute(
+                f"SELECT rowid AS _rowid, * FROM events WHERE rowid > ? AND {where} "
+                f"ORDER BY rowid LIMIT ?",
+                (last_rowid, *params, batch_size),
+            ).fetchall()
+            if not rows:
+                break
+            for row in rows:
+                yield _export_record(store, row)
+            last_rowid = int(rows[-1]["_rowid"])
+            if len(rows) < batch_size:
+                break
+    finally:
+        conn.close()
+
+
+def write_export_json(store, out, project_id: Optional[str] = None, include_private: bool = True,
+                      agent_id: Optional[str] = None) -> int:
+    """Write the full ``fracktal-export`` JSON payload to a text stream.
+
+    Memory stays bounded: records are written one at a time through
+    :func:`iter_export_records` and never collected in a list. Returns the
+    number of records written.
+    """
+    out.write(
+        '{"format": "fracktal-export", "version": 1, "exported_at": '
+        + json.dumps(time.time())
+        + ', "project_id": '
+        + json.dumps(project_id)
+        + ', "records": ['
+    )
+    count = 0
+    for record in iter_export_records(
+        store, project_id=project_id, include_private=include_private, agent_id=agent_id
+    ):
+        if count:
+            out.write(", ")
+        out.write(json.dumps(record, ensure_ascii=False, default=str))
+        count += 1
+    decisions, checkpoints = _export_decisions_and_checkpoints(store, project_id)
+    out.write('], "count": ' + str(count))
+    out.write(', "decisions": ' + json.dumps(decisions, ensure_ascii=False, default=str))
+    out.write(', "checkpoints": ' + json.dumps(checkpoints, ensure_ascii=False, default=str))
+    out.write("}")
+    return count
+
+
+def export_memories(store, project_id: Optional[str] = None, include_private: bool = True,
+                    agent_id: Optional[str] = None) -> Dict[str, Any]:
+    """Export records, decisions and checkpoints as one JSON-serialisable payload."""
+    records = list(
+        iter_export_records(
+            store, project_id=project_id, include_private=include_private, agent_id=agent_id
+        )
+    )
+    decisions, checkpoints = _export_decisions_and_checkpoints(store, project_id)
     return {
         "format": "fracktal-export",
         "version": 1,
         "exported_at": time.time(),
         "project_id": project_id,
         "records": records,
-        "decisions": [store._decision_row(row) for row in decision_rows],
-        "checkpoints": [
-            {
-                "id": row["id"],
-                "project_id": row["project_id"],
-                "session_id": row["session_id"],
-                "agent_id": row["agent_id"],
-                "summary": row["summary"],
-                "plan": row["plan"],
-                "state": store._decode_json(row["state"], {}),
-                "content_event_id": row["content_event_id"],
-                "parent_id": row["parent_id"],
-                "created_at": row["created_at"],
-            }
-            for row in checkpoint_rows
-        ],
+        "decisions": decisions,
+        "checkpoints": checkpoints,
         "count": len(records),
     }
 

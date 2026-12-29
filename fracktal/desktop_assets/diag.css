@@ -1,0 +1,103 @@
+/* Fracktal Diagnostics and Performance Center styles.
+   Uses the Larity Labs palette with fallbacks so it renders with any theme. */
+:root {
+  --diag-accent: var(--accent, #00FF66);
+  --diag-text: var(--text, #F0F0E6);
+  --diag-line: var(--line-strong, #344039);
+  --diag-bg: var(--panel, #0b1210);
+  --diag-dim: var(--muted, #8fa39a);
+}
+.nav-glyph.g-diag::after {
+  inset: 3px;
+  border: 0;
+  background:
+    linear-gradient(currentColor, currentColor) 0 100% / 100% 1.5px no-repeat,
+    linear-gradient(currentColor, currentColor) 0 55% / 70% 1.5px no-repeat,
+    linear-gradient(currentColor, currentColor) 0 10% / 40% 1.5px no-repeat;
+  opacity: 0.75;
+}
+.diag-stat-note { font-size: 11px; color: var(--diag-dim); margin-top: 4px; }
+.diag-bar-list { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+.diag-bar-row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) 96px;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+}
+.diag-bar-label { color: var(--diag-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.diag-bar-track {
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--diag-line);
+  overflow: hidden;
+}
+.diag-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(0, 255, 102, 0.45), var(--diag-accent));
+  transition: width 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.diag-bar-value { font-family: var(--mono, ui-monospace, monospace); font-size: 11.5px; color: var(--diag-dim); text-align: right; white-space: nowrap; }
+.diag-progress {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--diag-line);
+  overflow: hidden;
+  margin: 10px 0 6px;
+}
+.diag-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, rgba(0, 255, 102, 0.4), var(--diag-accent));
+  transition: width 0.35s ease;
+}
+.diag-preset { display: flex; flex-direction: column; gap: 8px; }
+.diag-preset-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.diag-preset-name { font-family: Georgia, "Times New Roman", serif; font-size: 17px; font-weight: 600; color: var(--diag-text); letter-spacing: 0.01em; }
+.diag-preset-desc { font-size: 12px; color: var(--diag-dim); min-height: 34px; }
+.diag-preset-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.diag-preset-meta .diag-meta-cell {
+  border: 1px solid var(--diag-line);
+  border-radius: 8px;
+  padding: 6px 8px;
+  background: rgba(0, 0, 0, 0.18);
+}
+.diag-meta-label { font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--diag-dim); }
+.diag-meta-value { font-size: 12.5px; color: var(--diag-text); font-weight: 600; margin-top: 2px; }
+.diag-run-panel { margin-top: 14px; border: 1px solid var(--diag-line); border-radius: 12px; padding: 14px 16px; background: rgba(0, 0, 0, 0.16); }
+.diag-run-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.diag-run-title { font-size: 13px; font-weight: 600; color: var(--diag-text); }
+.diag-run-stage { font-size: 12px; color: var(--diag-dim); margin-top: 4px; }
+.diag-history-chart { width: 100%; height: 46px; display: block; margin-top: 8px; }
+.diag-kv-compact { grid-template-columns: 132px minmax(0, 1fr); font-size: 12px; }
+.diag-chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.diag-code {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  word-break: break-all;
+  color: var(--diag-text);
+}
+.diag-explanation { margin: 8px 0 0; padding-left: 18px; font-size: 12.3px; color: var(--diag-dim); line-height: 1.55; }
+.diag-explanation li { margin-bottom: 3px; }
+.diag-section-note { font-size: 11.5px; color: var(--diag-dim); margin-top: 6px; }
+.diag-inline-badge { display: inline-flex; align-items: center; gap: 6px; }
+.diag-heartbeat {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--diag-accent);
+  box-shadow: 0 0 8px rgba(0, 255, 102, 0.7);
+  animation: diagPulse 1.2s ease-in-out infinite;
+  margin-right: 6px;
+}
+@keyframes diagPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@media (max-width: 780px) {
+  .diag-bar-row { grid-template-columns: 100px minmax(0, 1fr) 78px; font-size: 11px; }
+  .diag-kv-compact { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .diag-heartbeat, .diag-progress-fill, .diag-bar-fill { animation: none !important; transition: none !important; }
+}
