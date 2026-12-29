@@ -218,6 +218,31 @@ transfer was attempted and no repository was created.
 - Phase 16 UI and Diagnostics view were **not** reviewed in a browser in this
   session (Chromium system libraries unavailable on the Linux VM).
 
+## 9a. GitHub Actions CI
+
+Pushed branch: `freebuff/fracktal-mcp-production-revival-plan` on
+`Betti-Labs/FRACKTAL` (not merged to `main`).
+
+- Workflow update `.github/workflows/ci.yml` (version `0.1.0b3`, artifact
+  names `0.1.0-beta.3`) is committed locally but **could not be pushed**: the
+  GitHub OAuth token in use has no `workflow` scope. GitHub rejects any push
+  that changes a workflow file. The remote branch runs the Phase 15 workflow.
+- First CI run `52516185037` (commit `d1593bb`):
+  - `ubuntu-latest / Python 3.11` and `ubuntu-latest / Python 3.12`: **pass**.
+  - `windows-latest / Python 3.11` and `windows-latest / Python 3.12`:
+    **fail**, 1 of 196 tests failed. `test_phase16_qualification.py` called
+    `bash -n scripts/qualify_kamrui.sh`; on the Windows runner `bash` in PATH
+    was the WSL stub, not Git Bash. Fixed by selecting Git Bash explicitly.
+    All other Windows tests passed (195 passed, 1 skipped).
+  - `Windows standalone build (exe + installer)`: **fail** in `Smoke test
+    standalone exe`. The exe printed `0.1.0b3`; the remote Phase 15 workflow
+    checks for `0.1.0b2`. The wheel, bundle and exe build steps passed, so
+    `cryptography` bundled correctly.
+- To finish: run `gh auth refresh -s workflow`, then push the local
+  `.github/workflows/ci.yml` change (or let the PR branch include it) and
+  re-run CI. The Windows installer and portable zip artifacts are produced by
+  that job and are not in the local `dist/`.
+
 ## 10. Packages and checksums
 
 Built on the Windows desktop host (Python 3.13.2) with
@@ -246,8 +271,11 @@ Code signing is not available.
 2. Real-agent evaluation: no agent CLI or model key here. No task success or
    provider token numbers exist.
 3. Repository transfer: no admin authorization.
-4. Windows binary, installer and portable zip: built by CI only; not verified
-   on Windows in this session.
+4. Windows binary, installer and portable zip: built by CI only. The Windows
+   standalone build step passed in CI, but the installer and portable zip did
+   not run because the remote workflow still checks for `0.1.0b2`; pushing the
+   updated workflow needs a token with `workflow` scope. Not verified on
+   Windows by a full installer run in this session.
 5. Phase 16 screenshots: not recaptured; headless Chromium failed to start
    because `libglib-2.0.so.0` and other system libraries are missing in the VM
    and apt is not permitted. Visual review of the new palette is pending.

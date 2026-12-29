@@ -24,7 +24,21 @@ def test_phase16_version_and_scripts_are_consistent():
     cyber = (SCRIPTS / "qualify_cybergeek.ps1").read_text(encoding="utf-8")
     assert "0.1.0b3" in kamrui and "0.1.0-beta.3" in cyber.replace("0.1.0-beta.2", "0.1.0-beta.2")
     assert "0.1.0b3" in cyber
-    syntax = subprocess.run(["bash", "-n", str(SCRIPTS / "qualify_kamrui.sh")], capture_output=True, text=True)
+    import shutil
+
+    bash = shutil.which("bash")
+    if sys.platform == "win32":
+        # On Windows, `bash` in PATH can be the WSL stub, not Git Bash.
+        git = shutil.which("git")
+        if git:
+            candidate = Path(git).resolve().parent.parent / "bin" / "bash.exe"
+            if candidate.is_file():
+                bash = str(candidate)
+    if not bash or (sys.platform == "win32" and not bash.lower().endswith("bash.exe")):
+        pytest.skip("No usable bash for a shell syntax check on this platform")
+    if sys.platform == "win32" and "git" not in bash.lower():
+        pytest.skip("Only Git Bash is a valid bash for this check on Windows")
+    syntax = subprocess.run([bash, "-n", str(SCRIPTS / "qualify_kamrui.sh")], capture_output=True, text=True)
     assert syntax.returncode == 0, syntax.stderr
 
 
