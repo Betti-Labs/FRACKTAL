@@ -84,6 +84,37 @@ After (fixed source):
   detail says `declared in MCP initialize, not authenticated; exact project scope`.
   This test harness is not a real Codex process.
 
+## Final build verification
+
+Code/build commit: `72510acd6a639e5fb57f85e51ff1f553d1bcf034`
+
+CI run `52703631647`: all five jobs success. Windows 3.11/3.12: `269 passed,
+1 skipped`; Ubuntu 3.11/3.12: `268 passed, 2 skipped`; Windows standalone build
+(exe + installer) success.
+
+Downloaded `fracktal-windows-standalone` hashes matched
+`dist/SHA256SUMS-windows.txt`:
+
+```
+2c7aa5b8345e69e28f07e0b01f6d0bbe6378104e043caec55b744f892eee2113  fracktal.exe
+bda06f013c79d8a69453fe1b221361ab1b46e0f59396c12d20abe28ed1951911  Fracktal-Setup-0.1.0-beta.3.exe
+a3625829bfb4b2555ac86d39811bbe30cabae6ec401a68fdcbfe6ae7e3861e35  Fracktal-0.1.0-beta.3-windows-x64-portable.zip
+```
+
+Packaged `fracktal.exe` (`2c7aa5b8...`) verification:
+
+- `python scripts/repro_codex_provenance.py --exe <downloaded>/dist/fracktal.exe --work-dir <empty> --expect-fixed`
+  exited 0: CLI-only handoff stayed `verified_end_to_end=false` and
+  `actual_agent_calls_observed=false` with 1 claimed identity row; real MCP
+  stdio `restore_session` and `assess_work` calls with declared Codex
+  clientInfo recorded as verified interactions for `QA-no-client`.
+- `python scripts/verify_packaged_operational.py --exe <downloaded>/dist/fracktal.exe --work-dir <empty>`
+  exited 0: prior malformed-digest rejection, evidence-backed blocker
+  resolution, actionable restore evidence with dependency invalidation, and
+  project-scoped client approval checks still pass.
+- Local full suite: `268 passed, 2 failed`; the two failures are host
+  environment only (missing `plotly`, missing `brotli`). CI installs both.
+
 ## Regression coverage
 
 `tests/test_beta3_client_provenance.py` covers:
