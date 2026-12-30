@@ -74,7 +74,7 @@ def test_integrate_preview_confirmation_idempotency_preserves_config_and_removes
     ends = [h for g in hooks_doc["hooks"]["SessionEnd"] for h in g.get("hooks", []) if "fracktal.hooks session-end --client codex" in h.get("command", "")]
     assert len(starts) == 1 and len(ends) == 1
 
-    status = integrations.integrations_status(project_dir=project, project_id="p")
+    status = integrations.integrations_status(project_dir=project, project_id="p", home=tmp_path / "empty-home")
     assert status["clients"]["codex"]["configured"] is True
     assert status["clients"]["codex"]["state"] == "configured"
     assert status["clients"]["codex"]["tool_invocation_verified"] is False

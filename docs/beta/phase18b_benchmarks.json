@@ -1,18 +1,18 @@
 {
   "phase": "18B",
-  "generated_at": 1798603573.1108146,
+  "generated_at": 1798604437.657127,
   "context_compiler": {
     "fixture": {
       "capabilities": 4,
       "files": 8,
       "token_estimator": "fracktal.codec.estimate_tokens"
     },
-    "cold_ms": 48.29,
-    "warm_median_ms": 1.2,
-    "warm_p95_ms": 1.87,
-    "other_task_uncached_median_ms": 44.14,
-    "standard_context_median_ms": 13.85,
-    "warm_vs_standard_speedup": 11.53,
+    "cold_ms": 74.8,
+    "warm_median_ms": 1.65,
+    "warm_p95_ms": 1.89,
+    "other_task_uncached_median_ms": 50.39,
+    "standard_context_median_ms": 15.08,
+    "warm_vs_standard_speedup": 9.12,
     "estimated_tokens": 254,
     "standard_estimated_tokens": 155,
     "critical_items": {
@@ -68,7 +68,7 @@
     "cache_hit": true,
     "prediction_accuracy": 0.5,
     "wasted_preparations": 1,
-    "elapsed_ms": 92.43,
+    "elapsed_ms": 114.83,
     "db_bytes_before": 1238616,
     "db_bytes_after": 1238616,
     "bounded": true,
@@ -80,7 +80,7 @@
     "real_muse_connector": false,
     "mechanism": "scripted multi-session workflow through Fracktal CLI/MCP APIs; no Muse installation or supported connector was found",
     "session_1_handoff_created": true,
-    "session_2_restored_checkpoint": false,
+    "session_2_restored_checkpoint": true,
     "session_2_context_tokens": 187,
     "repeated_instructions_avoided_in_script": [
       "agent received approved script and captions from mission/evidence",
@@ -167,7 +167,7 @@
       },
       "generic": {
         "installed": false,
-        "state": "not_installed",
+        "state": "supported",
         "auto_configurable": true
       }
     }

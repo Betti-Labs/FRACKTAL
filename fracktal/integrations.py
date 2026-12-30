@@ -301,10 +301,12 @@ def discover_clients(
         supported = bool(spec.get("auto_configurable"))
         if client == "generic":
             state = "configured" if cfg_state["configured"] else "supported"
+        elif cfg_state["configured"]:
+            # A project-level config can exist even when the executable is not on
+            # this host's PATH; report the generated configuration honestly.
+            state = "configured"
         elif not installed:
             state = "not_installed"
-        elif cfg_state["configured"]:
-            state = "configured"
         elif supported:
             state = "supported"
         else:
