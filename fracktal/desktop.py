@@ -888,6 +888,7 @@ class DesktopApp:
                 client, project_dir=root_path, project_id=pid, db_path=db_path, store=store,
                 hooks=bool(body.get("hooks", True)), instructions=bool(body.get("instructions", True)),
                 dry_run=bool(body.get("dry_run", False)), confirm=bool(body.get("confirm", False)),
+                import_artifacts=bool(body.get("import_artifacts", True)),
             )
             if result.get("ok") and not body.get("dry_run"):
                 from .config import save_config
@@ -900,6 +901,7 @@ class DesktopApp:
             return integrations_mod.repair_client(
                 client, project_dir=root_path, project_id=pid, db_path=db_path, store=store,
                 dry_run=bool(body.get("dry_run", False)), confirm=bool(body.get("confirm", False)),
+                import_artifacts=bool(body.get("import_artifacts", True)),
             )
         if action == "doctor":
             return integrations_mod.integration_doctor(

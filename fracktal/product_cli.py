@@ -25,8 +25,42 @@ from .config import (
 from .store import FracktalStore
 
 
+def configure_utf8_stdio() -> None:
+    """Make standard streams use UTF-8 so redirected Windows stdout never fails on Unicode."""
+    for name in ("stdout", "stderr"):
+        stream = getattr(sys, name, None)
+        if stream is None or not hasattr(stream, "reconfigure"):
+            continue
+        try:
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+        except (AttributeError, OSError, ValueError):
+            pass
+
+
+def _write_utf8(text: str, stream: Any = None) -> None:
+    """Write UTF-8 bytes directly so output does not depend on the console code page."""
+    target = sys.stdout if stream is None else stream
+    if target is None:
+        return
+    data = text.encode("utf-8", errors="backslashreplace")
+    buffer = getattr(target, "buffer", None)
+    if buffer is not None:
+        try:
+            target.flush()
+        except Exception:
+            pass
+        buffer.write(data)
+        buffer.flush()
+        return
+    target.write(data.decode("utf-8"))
+
+
 def _dump(data: Any) -> None:
-    print(json.dumps(data, indent=2, default=str, ensure_ascii=False))
+    _write_utf8(json.dumps(data, indent=2, default=str, ensure_ascii=False) + "\n")
+
+
+def _dump_error(data: Any) -> None:
+    _write_utf8(json.dumps(data, default=str, ensure_ascii=False) + "\n", sys.stderr)
 
 
 def _open_store(db: Optional[str]) -> FracktalStore:
@@ -166,9 +200,9 @@ def cmd_export(args: argparse.Namespace) -> int:
         out = Path(args.output).expanduser()
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-        print(json.dumps({"exported": payload["count"], "output": str(out), "project_id": args.project_id}))
+        _dump({"exported": payload["count"], "output": str(out), "project_id": args.project_id})
     else:
-        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        _dump(payload)
     return 0
 
 
@@ -180,12 +214,12 @@ def cmd_import(args: argparse.Namespace) -> int:
         else:
             payload = json.loads(Path(args.input).expanduser().read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        print(json.dumps({"error": f"Cannot read export file: {exc}"}), file=sys.stderr)
+        _dump_error({"error": f"Cannot read export file: {exc}"})
         return 1
     try:
         result = store.import_memories(payload, project_id=args.project_id, dedupe=not args.no_dedupe)
     except Exception as exc:
-        print(json.dumps({"error": str(exc)}), file=sys.stderr)
+        _dump_error({"error": str(exc)})
         return 1
     _dump(result)
     return 0
@@ -207,7 +241,7 @@ def cmd_backup(args: argparse.Namespace) -> int:
     cfg = load_config()
     db_path = resolve_db_path(cfg, explicit=args.db)
     if not db_path.exists():
-        print(json.dumps({"error": f"Database not found: {db_path}"}), file=sys.stderr)
+        _dump_error({"error": f"Database not found: {db_path}"})
         return 1
     store = FracktalStore(db_path=db_path, enable_embeddings=False)
     if args.output:
@@ -234,7 +268,7 @@ def cmd_restore(args: argparse.Namespace) -> int:
     db_path = resolve_db_path(cfg, explicit=args.db)
     source = Path(args.backup).expanduser()
     if not source.exists():
-        print(json.dumps({"error": f"Backup not found: {source}"}), file=sys.stderr)
+        _dump_error({"error": f"Backup not found: {source}"})
         return 1
     # Validate the backup before replacing anything.
     try:
@@ -242,16 +276,13 @@ def cmd_restore(args: argparse.Namespace) -> int:
             check = conn.execute("PRAGMA integrity_check").fetchone()[0]
             events = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
     except sqlite3.Error as exc:
-        print(json.dumps({"error": f"Backup is not a valid Fracktal database: {exc}"}), file=sys.stderr)
+        _dump_error({"error": f"Backup is not a valid Fracktal database: {exc}"})
         return 1
     if check != "ok":
-        print(json.dumps({"error": f"Backup failed integrity check: {check}"}), file=sys.stderr)
+        _dump_error({"error": f"Backup failed integrity check: {check}"})
         return 1
     if db_path.exists() and not args.force:
-        print(
-            json.dumps({"error": f"{db_path} exists. Pass --force to replace it (a safety copy is made first)."}),
-            file=sys.stderr,
-        )
+        _dump_error({"error": f"{db_path} exists. Pass --force to replace it (a safety copy is made first)."})
         return 1
     safety = None
     if db_path.exists():
@@ -376,7 +407,7 @@ def cmd_transfer(args: argparse.Namespace) -> int:
             _dump(result)
             return 0 if not result.get("rejected_count") else 1
     except TransferError as exc:
-        print(json.dumps({"error": str(exc)}), file=sys.stderr)
+        _dump_error({"error": str(exc)})
         return 2
     return 0
 
@@ -445,6 +476,7 @@ def cmd_integrate(args: argparse.Namespace) -> int:
             dry_run=bool(args.dry_run), confirm=bool(getattr(args, "yes", False)),
             clients=client_list, hooks=not bool(getattr(args, "no_hooks", False)),
             instructions=not bool(getattr(args, "no_instructions", False)),
+            import_artifacts=not bool(getattr(args, "no_import", False)),
         )
         _dump(result)
         return 0 if result.get("ok") else 1
@@ -459,7 +491,7 @@ def cmd_integrate(args: argparse.Namespace) -> int:
             return 0
         store = _open_store(args.db)
         db = _resolve_store_path(args.db)
-        reports = [integrations.repair_client(c, project_dir=root, project_id=project_id, db_path=db, store=store, dry_run=False, confirm=True) for c in clients]
+        reports = [integrations.repair_client(c, project_dir=root, project_id=project_id, db_path=db, store=store, dry_run=False, confirm=True, import_artifacts=not bool(getattr(args, "no_import", False))) for c in clients]
         _dump({"ok": all(r.get("ok") for r in reports), "reports": reports})
         return 0 if all(r.get("ok") for r in reports) else 1
     if target in integrations.CLIENT_SPECS and target != "aiwg":
@@ -473,6 +505,7 @@ def cmd_integrate(args: argparse.Namespace) -> int:
             dry_run=bool(args.dry_run), confirm=bool(getattr(args, "yes", False)),
             hooks=not bool(getattr(args, "no_hooks", False)),
             instructions=not bool(getattr(args, "no_instructions", False)),
+            import_artifacts=not bool(getattr(args, "no_import", False)),
         )
         _dump(result)
         return 0 if (result.get("ok") or result.get("requires_confirmation") or result.get("dry_run")) else 1

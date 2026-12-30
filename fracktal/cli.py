@@ -305,6 +305,9 @@ def doctor(db_path: Optional[str] = None):
 
 def main():
     """Main CLI entry point."""
+    from .product_cli import configure_utf8_stdio
+
+    configure_utf8_stdio()
     parser = argparse.ArgumentParser(
         description="FRACKTAL: Advanced semantic compression and persistent memory for AI agents",
         formatter_class=argparse.RawDescriptionHelpFormatter,

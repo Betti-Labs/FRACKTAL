@@ -61,7 +61,7 @@ def _resolve_project(payload: Dict[str, Any], explicit: Optional[str], cfg: Dict
 
 def _format_start_output(client: str, text: str) -> str:
     if client == "cursor":
-        return json.dumps({"additional_context": text})
+        return json.dumps({"additional_context": text}, ensure_ascii=False)
     if client in {"claude", "codex"}:
         return json.dumps(
             {
@@ -69,12 +69,19 @@ def _format_start_output(client: str, text: str) -> str:
                     "hookEventName": "SessionStart",
                     "additionalContext": text,
                 }
-            }
+            },
+            ensure_ascii=False,
         )
     return text
 
 
 def main(argv: Optional[list] = None) -> int:
+    try:
+        from .product_cli import configure_utf8_stdio
+
+        configure_utf8_stdio()
+    except Exception:
+        pass
     parser = argparse.ArgumentParser(prog="fracktal.hooks", description="Fracktal agent hook bridge")
     sub = parser.add_subparsers(dest="command", required=True)
 

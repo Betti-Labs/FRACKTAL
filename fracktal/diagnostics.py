@@ -1075,6 +1075,12 @@ def worker_main(argv: List[str]) -> int:
     """Hidden CLI mode for running a benchmark in a separate process (used by runners)."""
     import argparse
 
+    try:
+        from .product_cli import configure_utf8_stdio
+
+        configure_utf8_stdio()
+    except Exception:
+        pass
     parser = argparse.ArgumentParser()
     parser.add_argument("--preset", default="quick")
     parser.add_argument("--output", default=None)
@@ -1104,7 +1110,9 @@ def worker_main(argv: List[str]) -> int:
     if args.output:
         Path(args.output).write_text(text, encoding="utf-8")
     else:
-        print(text)
+        from .product_cli import _write_utf8
+
+        _write_utf8(text + "\n")
     return 0 if final.get("status") == "complete" else 1
 
 

@@ -331,7 +331,8 @@ def discover_clients(
             "config_details": cfg_state["details"],
             "last_observed_interaction": cfg_state["last_observed_interaction"],
             "reachable": None,
-            "tool_invocation_verified": False,
+            "client_observed_interaction": cfg_state["last_observed_interaction"] is not None,
+            "tool_invocation_verified": cfg_state["last_observed_interaction"] is not None,
             "status_note": spec.get("status_note", ""),
             "limitation": spec.get("limitation", "") or (
                 "" if supported else "Automatic configuration is disabled because the format is not verified for this installation. Use the generic MCP entry or diagnostics."
@@ -374,6 +375,7 @@ def integrate_client(
     instructions: bool = True,
     dry_run: bool = False,
     confirm: bool = True,
+    import_artifacts: bool = True,
 ) -> Dict[str, Any]:
     """Configure one client. Requires confirm for any configuration write."""
     if client not in CLIENT_SPECS:
@@ -392,13 +394,14 @@ def integrate_client(
                 "capabilities": spec.get("capabilities") or [],
                 "hooks": bool(spec.get("auto_configurable") and client not in {"aiwg", "muse", "generic"}),
                 "instructions": bool(spec.get("onboarding")),
+                "import_artifacts": bool(import_artifacts) if client == "aiwg" else None,
             },
             "note": "Preview only. Re-run with --yes or confirm=true to write configuration." if not dry_run else "Dry run only.",
         }
     if client == "aiwg":
         result = aiwg.integrate(
             store, project_id, root, dry_run=False,
-            import_artifacts=True, export_working_set=True,
+            import_artifacts=bool(import_artifacts), export_working_set=True,
         )
         result["client"] = "aiwg"
         if result.get("ok"):
@@ -519,17 +522,33 @@ def integration_doctor(
             results[client] = {"ok": False, "error": "Unknown client"}
             continue
         spec = CLIENT_SPECS[client]
+        probe_connected = bool(mcp_probe and mcp_probe.get("connected"))
+        probe_tools = int(mcp_probe.get("tool_count") or 0) if probe_connected else 0
+        if mcp_probe is None:
+            reachable_detail = "not probed; pass --probe to run the generic MCP server probe"
+        elif probe_connected:
+            reachable_detail = f"generic MCP server probe connected; {probe_tools} tools listed"
+        else:
+            reachable_detail = str(mcp_probe.get("error") or "generic MCP server probe failed")
+        observed = info["last_observed_interaction"]
+        observed_detail = (
+            f"{client} activity recorded for this project at "
+            f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(observed))}"
+            if observed is not None else
+            f"no {client} call or activity recorded for this project"
+        )
         checks = [
             {"name": "application_installed", "ok": bool(info["installed"]), "detail": info["executable"] or "no executable/config dir found"},
             {"name": "version_detected", "ok": bool(info["version"]), "detail": f"{info['version'] or 'unknown'} ({info['version_source']})"},
             {"name": "project_detected", "ok": Path(discovered["project_dir"]).is_dir(), "detail": discovered["project_dir"]},
             {"name": "configuration_generated", "ok": bool(info["configured"]), "detail": "; ".join(info["config_details"]) or "no Fracktal config found in project"},
-            {"name": "mcp_reachable", "ok": bool(mcp_probe and mcp_probe.get("connected")), "detail": (mcp_probe or {}).get("error", "not probed; pass --probe") if mcp_probe else "not probed"},
-            {"name": "tool_invocation_verified", "ok": bool(mcp_probe and mcp_probe.get("connected") and mcp_probe.get("tool_count")), "detail": f"tools: {mcp_probe.get('tool_count')}" if mcp_probe else "not verified"},
+            {"name": "mcp_reachable", "ok": probe_connected, "detail": reachable_detail},
+            {"name": "generic_probe_invocation", "ok": bool(probe_connected and probe_tools > 0), "detail": (f"generic server probe listed {probe_tools} tools and called get_memory_stats; this is not evidence that {client} invoked a tool" if probe_connected else "not probed")},
+            {"name": "tool_invocation_verified", "ok": observed is not None, "detail": observed_detail if observed is not None else observed_detail + "; a generic server probe is not client evidence"},
             {"name": "instructions_installed", "ok": bool(spec.get("onboarding") and any("AGENTS.md" in d or "CLAUDE.md" in d or "fracktal.mdc" in d or "FRACKTAL_AGENT_INSTRUCTIONS.md" in d or "references fracktal" in d for d in info["config_details"])), "detail": "; ".join(info["config_details"]) or "not installed"},
             {"name": "skills_installed", "ok": False, "detail": "No client-specific skill installation in this release; agent_packs exist separately."},
             {"name": "lifecycle_hooks", "ok": bool(spec.get("hooks") and info["configured"] and any("hooks" in d for d in info["config_details"])), "detail": spec.get("hooks") or ""},
-            {"name": "actual_agent_calls_observed", "ok": info["last_observed_interaction"] is not None, "detail": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(info["last_observed_interaction"])) if info["last_observed_interaction"] else "none recorded"},
+            {"name": "actual_agent_calls_observed", "ok": observed is not None, "detail": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(observed)) if observed is not None else "none recorded"},
         ]
         if client == "aiwg":
             aiwg_status = aiwg.integration_status(store, project_id, project_dir)
@@ -550,15 +569,15 @@ def integration_doctor(
             ])
         results[client] = {
             "client": client, "label": spec["label"], "state": info["state"],
-            "checks": checks, "ok": all(c["ok"] for c in checks if c["name"] not in {"skills_installed", "mcp_reachable", "tool_invocation_verified", "actual_agent_calls_observed"}),
-            "verified_end_to_end": all(c["ok"] for c in checks if c["name"] in {"application_installed", "configuration_generated", "mcp_reachable", "tool_invocation_verified"}),
+            "checks": checks, "ok": all(c["ok"] for c in checks if c["name"] not in {"skills_installed", "mcp_reachable", "generic_probe_invocation", "tool_invocation_verified", "actual_agent_calls_observed"}),
+            "verified_end_to_end": all(c["ok"] for c in checks if c["name"] in {"application_installed", "configuration_generated", "actual_agent_calls_observed"}),
             "limitations": [c["detail"] for c in checks if not c["ok"] and c["name"] in {"application_installed", "mcp_reachable", "tool_invocation_verified", "skills_installed", "actual_agent_calls_observed"}],
         }
     return {
         "project_dir": discovered["project_dir"], "project_id": project_id,
         "mcp_probe": mcp_probe, "clients": results,
         "ok": all(v.get("ok") for v in results.values()),
-        "note": "Configuration generation, reachability, tool invocation and observed agent calls are separate checks.",
+        "note": "Discovery, generated configuration, generic server reachability, generic probe invocation and client-observed calls are separate checks. verified_end_to_end is true only when the client application and configuration exist and that client has recorded activity for this project.",
     }
 
 
@@ -574,6 +593,7 @@ def integrate_all(
     hooks: bool = True,
     instructions: bool = True,
     home: Optional[os.PathLike | str] = None,
+    import_artifacts: bool = True,
 ) -> Dict[str, Any]:
     discovered = discover_clients(project_dir=project_dir, home=home, store=store, project_id=project_id)
     selected = clients or [
@@ -593,6 +613,7 @@ def integrate_all(
             reports.append(integrate_client(
                 client, project_dir=project_dir, project_id=project_id, db_path=db_path,
                 store=store, hooks=hooks, instructions=instructions, dry_run=False, confirm=True,
+                import_artifacts=import_artifacts,
             ))
         except Exception as exc:
             reports.append({"client": client, "ok": False, "error": str(exc)})
@@ -608,10 +629,11 @@ def repair_client(
     store=None,
     dry_run: bool = False,
     confirm: bool = True,
+    import_artifacts: bool = True,
 ) -> Dict[str, Any]:
     return integrate_client(
         client, project_dir=project_dir, project_id=project_id, db_path=db_path,
-        store=store, dry_run=dry_run, confirm=confirm,
+        store=store, dry_run=dry_run, confirm=confirm, import_artifacts=import_artifacts,
     )
 
 

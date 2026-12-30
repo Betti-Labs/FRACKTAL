@@ -146,6 +146,99 @@ def _checkpoint_revision(checkpoint: Dict[str, Any]) -> str:
     )
 
 
+# Structured convergence intelligence carried with a working set.
+CONVERGENCE_TRANSFER_VERSION = 1
+_CONV_JSON_COLUMNS: Dict[str, Tuple[str, ...]] = {
+    "project_missions": ("acceptance_criteria", "deferred", "blockers", "scope_changes", "acceptance_policy"),
+    "capabilities": ("requirements", "limitations", "dependencies", "metadata"),
+    "evidence": ("files", "modules", "dependencies", "config", "environment", "acceptance_criteria"),
+    "project_snapshots": ("files", "modules", "dependencies", "config", "environment"),
+    "snapshot_history": ("files", "modules", "dependencies", "config", "environment"),
+    "failed_approaches": ("evidence", "conditions", "alternatives"),
+    "loop_interventions": ("evidence",),
+}
+_CONV_COLUMNS: Dict[str, Tuple[str, ...]] = {
+    "project_missions": (
+        "project_id", "objective", "milestone", "acceptance_criteria", "deferred", "blockers",
+        "scope_changes", "acceptance_policy", "created_at", "updated_at",
+    ),
+    "capabilities": (
+        "id", "project_id", "name", "description", "state", "requirements", "limitations",
+        "dependencies", "metadata", "created_at", "updated_at",
+    ),
+    "evidence": (
+        "id", "project_id", "capability_id", "kind", "summary", "result", "source_revision",
+        "test_name", "files", "modules", "dependencies", "config", "environment",
+        "acceptance_criteria", "content_sha256", "provenance", "status", "invalidated_at",
+        "invalidated_reason", "created_at",
+    ),
+    "project_snapshots": (
+        "project_id", "source_revision", "files", "modules", "dependencies", "config",
+        "environment", "updated_at", "created_at",
+    ),
+    "snapshot_history": (
+        "id", "project_id", "source_revision", "files", "modules", "dependencies", "config",
+        "environment", "created_at",
+    ),
+    "failed_approaches": (
+        "id", "project_id", "objective", "approach", "implementation", "observed_failure",
+        "evidence", "root_cause", "conditions", "alternatives", "viable_if", "confidence",
+        "status", "created_at",
+    ),
+    "loop_interventions": (
+        "id", "project_id", "loop_key", "kind", "subject", "occurrences", "evidence",
+        "diagnosis", "recommendation", "what_changed", "confidence", "status", "override_note",
+        "created_at", "updated_at",
+    ),
+}
+
+
+def _normalize_conv_row(table: str, raw: Dict[str, Any]) -> Dict[str, Any]:
+    row: Dict[str, Any] = {}
+    for col in _CONV_COLUMNS[table]:
+        value = raw.get(col)
+        if col in _CONV_JSON_COLUMNS[table]:
+            default: Any = {} if col in {"files", "modules", "dependencies", "config", "environment", "conditions", "acceptance_policy", "metadata"} else []
+            value = _json_value(value, default)
+        row[col] = value
+    return row
+
+
+def _conv_revision(item: Dict[str, Any]) -> str:
+    body = {k: v for k, v in item.items() if k not in {"revision", "project_id"}}
+    return _sha256_bytes(_canonical(body))
+
+
+def _export_convergence(store: FracktalStore, project_id: str) -> Dict[str, Any]:
+    with store._read() as conn:
+        mission_row = conn.execute("SELECT * FROM project_missions WHERE project_id = ?", (project_id,)).fetchone()
+        snapshot_row = conn.execute("SELECT * FROM project_snapshots WHERE project_id = ?", (project_id,)).fetchone()
+        tables = {
+            table: [dict(r) for r in conn.execute(
+                f"SELECT * FROM {table} WHERE project_id = ? ORDER BY created_at, id" if table not in {"project_missions", "project_snapshots"}
+                else f"SELECT * FROM {table} WHERE project_id = ?",
+                (project_id,),
+            ).fetchall()]
+            for table in ("capabilities", "evidence", "snapshot_history", "failed_approaches", "loop_interventions")
+        }
+
+    def stamped(table: str, row: Dict[str, Any]) -> Dict[str, Any]:
+        item = _normalize_conv_row(table, row)
+        item["revision"] = _conv_revision(item)
+        return item
+
+    return {
+        "version": CONVERGENCE_TRANSFER_VERSION,
+        "mission": stamped("project_missions", dict(mission_row)) if mission_row is not None else None,
+        "capabilities": [stamped("capabilities", r) for r in tables["capabilities"]],
+        "evidence": [stamped("evidence", r) for r in tables["evidence"]],
+        "snapshot": stamped("project_snapshots", dict(snapshot_row)) if snapshot_row is not None else None,
+        "snapshot_history": [stamped("snapshot_history", r) for r in tables["snapshot_history"]],
+        "failed_approaches": [stamped("failed_approaches", r) for r in tables["failed_approaches"]],
+        "interventions": [stamped("loop_interventions", r) for r in tables["loop_interventions"]],
+    }
+
+
 def create_working_set(store: FracktalStore, project_id: str) -> Dict[str, Any]:
     """Build a versioned, integrity-hashed working set from one project."""
     exported = store.export_memories(project_id=project_id, include_private=True)
@@ -178,6 +271,7 @@ def create_working_set(store: FracktalStore, project_id: str) -> Dict[str, Any]:
         checkpoint = dict(raw)
         checkpoint["revision"] = _checkpoint_revision(checkpoint)
         checkpoints.append(checkpoint)
+    convergence = _export_convergence(store, project_id)
     payload = {
         "format": TRANSFER_FORMAT,
         "version": TRANSFER_VERSION,
@@ -193,6 +287,7 @@ def create_working_set(store: FracktalStore, project_id: str) -> Dict[str, Any]:
         "records": records,
         "decisions": decisions,
         "checkpoints": checkpoints,
+        "convergence": convergence,
         "manifest": {
             "records": len(records),
             "decisions": len(decisions),
@@ -200,6 +295,17 @@ def create_working_set(store: FracktalStore, project_id: str) -> Dict[str, Any]:
             "records_sha256": _sha256_bytes(_canonical(records)),
             "decisions_sha256": _sha256_bytes(_canonical(decisions)),
             "checkpoints_sha256": _sha256_bytes(_canonical(checkpoints)),
+            "convergence": {
+                "version": convergence["version"],
+                "mission": 1 if convergence["mission"] else 0,
+                "capabilities": len(convergence["capabilities"]),
+                "evidence": len(convergence["evidence"]),
+                "snapshot": 1 if convergence["snapshot"] else 0,
+                "snapshot_history": len(convergence["snapshot_history"]),
+                "failed_approaches": len(convergence["failed_approaches"]),
+                "interventions": len(convergence["interventions"]),
+                "sha256": _sha256_bytes(_canonical(convergence)),
+            },
         },
     }
     return payload
@@ -589,6 +695,34 @@ def _verify_manifest(payload: Dict[str, Any]) -> None:
         digest = record.get("sha256")
         if digest and digest != sha256_text(record["content"]):
             raise TransferError(f"Transfer record {index} content SHA-256 mismatch")
+    convergence = payload.get("convergence")
+    manifest_conv = manifest.get("convergence")
+    if convergence is not None:
+        if not isinstance(convergence, dict):
+            raise TransferError("Transfer convergence section is malformed")
+        if not isinstance(manifest_conv, dict):
+            raise TransferError("Transfer manifest is missing convergence metadata")
+        if convergence.get("version") != CONVERGENCE_TRANSFER_VERSION:
+            raise TransferError("Unsupported transfer convergence version")
+        for key in ("capabilities", "evidence", "snapshot_history", "failed_approaches", "interventions"):
+            items = convergence.get(key)
+            if not isinstance(items, list):
+                raise TransferError(f"Transfer convergence section is missing {key}")
+            expected = manifest_conv.get(key)
+            if expected is not None and int(expected) != len(items):
+                raise TransferError(f"Transfer manifest count mismatch for convergence {key}")
+        for key in ("mission", "snapshot"):
+            value = convergence.get(key)
+            if value is not None and not isinstance(value, dict):
+                raise TransferError(f"Transfer convergence {key} is malformed")
+            expected = manifest_conv.get(key)
+            if expected is not None and int(expected) != (1 if value is not None else 0):
+                raise TransferError(f"Transfer manifest count mismatch for convergence {key}")
+        expected_sha = manifest_conv.get("sha256")
+        if not expected_sha or _sha256_bytes(_canonical(convergence)) != expected_sha:
+            raise TransferError("Transfer manifest checksum mismatch for convergence")
+    elif manifest_conv is not None:
+        raise TransferError("Transfer manifest lists convergence data that is missing from the payload")
 
 
 def inspect_transfer(source: Dict[str, Any] | str | os.PathLike, *, passphrase: Optional[str] = None) -> Dict[str, Any]:
@@ -597,6 +731,7 @@ def inspect_transfer(source: Dict[str, Any] | str | os.PathLike, *, passphrase: 
     records = payload.get("records") or []
     decisions = payload.get("decisions") or []
     checkpoints = payload.get("checkpoints") or []
+    convergence = payload.get("convergence") if isinstance(payload.get("convergence"), dict) else {}
     encrypted = bool(envelope.get("encrypted"))
     version = payload.get("version")
     kdf_block = envelope.get("kdf")
@@ -624,7 +759,15 @@ def inspect_transfer(source: Dict[str, Any] | str | os.PathLike, *, passphrase: 
             "records": len(records),
             "decisions": len(decisions),
             "checkpoints": len(checkpoints),
+            "capabilities": len(convergence.get("capabilities") or []),
+            "evidence": len(convergence.get("evidence") or []),
+            "snapshot_history": len(convergence.get("snapshot_history") or []),
+            "failed_approaches": len(convergence.get("failed_approaches") or []),
+            "interventions": len(convergence.get("interventions") or []),
+            "mission": 1 if convergence.get("mission") else 0,
+            "snapshot": 1 if convergence.get("snapshot") else 0,
         },
+        "structured_intelligence_included": bool(convergence),
         "sample_records": [
             {
                 "id": r.get("id"),
@@ -853,6 +996,99 @@ def import_working_set(
                     }
                 )
                 checkpoint_plans.append({"action": "conflict", "checkpoint": checkpoint, "revision": revision})
+
+    convergence_payload = payload.get("convergence")
+    convergence_included = isinstance(convergence_payload, dict)
+    conv_plans: Dict[str, List[Dict[str, Any]]] = {}
+    conv_mission_plan: Optional[Dict[str, Any]] = None
+    conv_snapshot_plan: Optional[Dict[str, Any]] = None
+    if convergence_included:
+        if convergence_payload.get("version") != CONVERGENCE_TRANSFER_VERSION:
+            raise TransferError("Unsupported transfer convergence version")
+        with store._read() as conn:
+            existing_tables = {
+                table: {
+                    r["id"]: _normalize_conv_row(table, dict(r))
+                    for r in conn.execute(f"SELECT * FROM {table}").fetchall()
+                }
+                for table in ("capabilities", "evidence", "snapshot_history", "failed_approaches", "loop_interventions")
+            }
+            mission_row = conn.execute(
+                "SELECT * FROM project_missions WHERE project_id = ?", (target_project,)
+            ).fetchone()
+            snapshot_row = conn.execute(
+                "SELECT * FROM project_snapshots WHERE project_id = ?", (target_project,)
+            ).fetchone()
+        existing_mission = _normalize_conv_row("project_missions", dict(mission_row)) if mission_row else None
+        existing_snapshot = _normalize_conv_row("project_snapshots", dict(snapshot_row)) if snapshot_row else None
+        existing_cap_names = {
+            (row["project_id"], row["name"]): rid for rid, row in existing_tables["capabilities"].items()
+        }
+
+        def _plan_table(table: str, items: Any) -> List[Dict[str, Any]]:
+            plans: List[Dict[str, Any]] = []
+            for raw in items if isinstance(items, list) else []:
+                if not isinstance(raw, dict) or not isinstance(raw.get("id"), str) or not raw.get("id"):
+                    rejected.append({"index": f"convergence:{table}", "error": "malformed row"})
+                    continue
+                norm = _normalize_conv_row(table, raw)
+                rid = norm["id"]
+                incoming_rev = raw.get("revision") if isinstance(raw.get("revision"), str) and raw.get("revision") else _conv_revision(norm)
+                existing = existing_tables[table].get(rid)
+                if existing is None and table == "capabilities":
+                    name_id = existing_cap_names.get((target_project, norm.get("name")))
+                    if name_id:
+                        existing = existing_tables[table].get(name_id)
+                if existing is None:
+                    plans.append({"action": "insert", "row": norm, "revision": incoming_rev})
+                elif existing["project_id"] != target_project:
+                    # The same id belongs to another project: keep that project untouched and remap.
+                    plans.append({"action": "remap", "row": norm, "revision": incoming_rev})
+                else:
+                    local_rev = _conv_revision(existing)
+                    if local_rev == incoming_rev:
+                        plans.append({"action": "duplicate", "row": norm, "existing": existing, "revision": incoming_rev})
+                    else:
+                        conflicts.append({
+                            "kind": table, "id": rid,
+                            "summary": str(norm.get("summary") or norm.get("name") or norm.get("approach") or norm.get("loop_key") or ""),
+                            "local_revision": local_rev, "incoming_revision": incoming_rev,
+                            "reason": f"{table} record exists in this project with different content.",
+                        })
+                        plans.append({"action": "conflict", "row": norm, "existing": existing, "revision": incoming_rev})
+            return plans
+
+        conv_plans = {
+            table: _plan_table(table, convergence_payload.get(key) or [])
+            for table, key in (
+                ("capabilities", "capabilities"), ("evidence", "evidence"),
+                ("snapshot_history", "snapshot_history"), ("failed_approaches", "failed_approaches"),
+                ("loop_interventions", "interventions"),
+            )
+        }
+
+        def _plan_singleton(table: str, raw: Any, existing_row: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+            if raw is None:
+                return None
+            if not isinstance(raw, dict):
+                raise TransferError(f"Transfer convergence section has a malformed {table} record")
+            norm = _normalize_conv_row(table, raw)
+            incoming_rev = raw.get("revision") if isinstance(raw.get("revision"), str) and raw.get("revision") else _conv_revision(norm)
+            if existing_row is None:
+                return {"action": "insert", "row": norm, "revision": incoming_rev}
+            local_rev = _conv_revision(existing_row)
+            if local_rev == incoming_rev:
+                return {"action": "duplicate", "row": norm, "existing": existing_row, "revision": incoming_rev}
+            conflicts.append({
+                "kind": table, "id": str(norm.get("project_id") or target_project),
+                "summary": str(norm.get("objective") or norm.get("source_revision") or table),
+                "local_revision": local_rev, "incoming_revision": incoming_rev,
+                "reason": f"{table} exists in this project with different content.",
+            })
+            return {"action": "conflict", "row": norm, "existing": existing_row, "revision": incoming_rev}
+
+        conv_mission_plan = _plan_singleton("project_missions", convergence_payload.get("mission"), existing_mission)
+        conv_snapshot_plan = _plan_singleton("project_snapshots", convergence_payload.get("snapshot"), existing_snapshot)
 
     if conflicts and on_conflict == "fail":
         raise TransferError(
@@ -1083,6 +1319,113 @@ def import_working_set(
             rejected.append({"index": f"checkpoint:{cid}", "error": str(exc)})
             rejected_count += 1
 
+    conv_report: Dict[str, Any] = {
+        "included": convergence_included,
+        "version": convergence_payload.get("version") if convergence_included else None,
+        "mission_imported": 0, "mission_duplicates_skipped": 0, "mission_conflict_kept_local": 0,
+        "snapshot_imported": 0, "snapshot_duplicates_skipped": 0, "snapshot_conflict_kept_local": 0,
+        "capabilities_imported": 0, "capabilities_duplicates_skipped": 0, "capabilities_keep_both": 0,
+        "evidence_imported": 0, "evidence_duplicates_skipped": 0, "evidence_keep_both": 0,
+        "snapshot_history_imported": 0, "snapshot_history_duplicates_skipped": 0, "snapshot_history_keep_both": 0,
+        "failed_approaches_imported": 0, "failed_approaches_duplicates_skipped": 0, "failed_approaches_keep_both": 0,
+        "interventions_imported": 0, "interventions_duplicates_skipped": 0, "interventions_keep_both": 0,
+    }
+    if convergence_included:
+        transient_json_cols = {"files", "modules", "dependencies", "config", "environment", "conditions", "acceptance_policy", "metadata"}
+
+        def _conv_db_value(table: str, col: str, value: Any) -> Any:
+            if col in _CONV_JSON_COLUMNS[table]:
+                if value is None:
+                    value = {} if col in transient_json_cols else []
+                return json.dumps(value, default=str)
+            return value
+
+        def _apply_conv_table(table: str, key: str, plans: List[Dict[str, Any]], id_map_local: Dict[str, str]) -> None:
+            nonlocal rejected_count
+            columns = _CONV_COLUMNS[table]
+            placeholders = ",".join("?" for _ in columns)
+            for plan in plans:
+                action = plan["action"]
+                row = dict(plan["row"])
+                rid = row["id"]
+                if action == "duplicate":
+                    conv_report[f"{key}_duplicates_skipped"] += 1
+                    id_map_local[rid] = plan["existing"]["id"]
+                    continue
+                if action == "conflict" and on_conflict == "skip":
+                    id_map_local[rid] = rid
+                    continue
+                new_id = rid
+                if action == "remap" or (action == "conflict" and on_conflict == "keep-both"):
+                    new_id = str(uuid.uuid4())
+                    if action == "conflict":
+                        conv_report[f"{key}_keep_both"] += 1
+                row["id"] = new_id
+                row["project_id"] = target_project
+                if table == "evidence":
+                    cap_id = row.get("capability_id")
+                    mapped_cap = cap_id_map_.get(cap_id, cap_id)
+                    if mapped_cap not in target_cap_ids:
+                        rejected.append({"index": f"evidence:{rid}", "error": "missing capability for evidence"})
+                        rejected_count += 1
+                        continue
+                    row["capability_id"] = mapped_cap
+                if table == "failed_approaches":
+                    row["evidence"] = [
+                        ev_map.get(item, item) if isinstance(item, str) else item
+                        for item in (row.get("evidence") or [])
+                    ]
+                values = [_conv_db_value(table, col, row.get(col)) for col in columns]
+                with store._write() as conn:
+                    conn.execute(
+                        f"INSERT OR IGNORE INTO {table} ({','.join(columns)}) VALUES ({placeholders})",
+                        values,
+                    )
+                id_map_local[rid] = new_id
+                conv_report[f"{key}_imported"] += 1
+
+        cap_id_map_: Dict[str, str] = {}
+        _apply_conv_table("capabilities", "capabilities", conv_plans.get("capabilities") or [], cap_id_map_)
+        with store._read() as conn:
+            target_cap_ids = {
+                r["id"] for r in conn.execute(
+                    "SELECT id FROM capabilities WHERE project_id = ?", (target_project,)
+                ).fetchall()
+            }
+        ev_map: Dict[str, str] = {}
+        _apply_conv_table("evidence", "evidence", conv_plans.get("evidence") or [], ev_map)
+        sh_map: Dict[str, str] = {}
+        _apply_conv_table("snapshot_history", "snapshot_history", conv_plans.get("snapshot_history") or [], sh_map)
+        fa_map: Dict[str, str] = {}
+        _apply_conv_table("failed_approaches", "failed_approaches", conv_plans.get("failed_approaches") or [], fa_map)
+        iv_map: Dict[str, str] = {}
+        _apply_conv_table("loop_interventions", "interventions", conv_plans.get("loop_interventions") or [], iv_map)
+
+        for table, key, plan in (
+            ("project_missions", "mission", conv_mission_plan),
+            ("project_snapshots", "snapshot", conv_snapshot_plan),
+        ):
+            if plan is None:
+                continue
+            action = plan["action"]
+            if action == "duplicate":
+                conv_report[f"{key}_duplicates_skipped"] += 1
+                continue
+            if action == "conflict":
+                # Single-row records: never overwrite the local record.
+                conv_report[f"{key}_conflict_kept_local"] += 1
+                continue
+            row = dict(plan["row"])
+            row["project_id"] = target_project
+            columns = _CONV_COLUMNS[table]
+            placeholders = ",".join("?" for _ in columns)
+            values = [_conv_db_value(table, col, row.get(col)) for col in columns]
+            with store._write() as conn:
+                conn.execute(
+                    f"INSERT OR IGNORE INTO {table} ({','.join(columns)}) VALUES ({placeholders})", values
+                )
+            conv_report[f"{key}_imported"] += 1
+
     report = {
         "project_id": target_project,
         "source_project_id": payload.get("project_id"),
@@ -1101,6 +1444,8 @@ def import_working_set(
         "checkpoints_imported": checkpoints_imported,
         "checkpoints_duplicates_skipped": checkpoints_duplicates,
         "checkpoints_keep_both": checkpoints_keep_both,
+        "structured_intelligence_included": convergence_included,
+        "convergence": conv_report,
         "rejected": rejected[:100],
         "rejected_count": rejected_count,
         "integrity_verified": True,
@@ -1120,6 +1465,7 @@ def import_working_set(
                 "duplicates": duplicates,
                 "conflicts": len(conflicts),
                 "conflict_policy": on_conflict,
+                "structured_intelligence_included": convergence_included,
             },
         )
     except Exception:
