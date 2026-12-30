@@ -1,0 +1,97 @@
+{
+  "phase": "18B",
+  "purpose": "Privacy-conscious historical replay examples for loop detection, context compilation and completion assessment.",
+  "scope_note": "Only documents present in this repository and observed Phase 18B development records are used. No logs for LARI, GreyFrame, SymGo, Fracktal OS or Muse productions were present or authorized in this workspace; those are marked unavailable rather than fabricated.",
+  "counterfactual_savings_claimed": false,
+  "separate_from_live_agent_evaluation": true,
+  "examples": [
+    {
+      "id": "hist-001",
+      "source": "PROGRESS_LEDGER.md (Phase 18) and docs/beta/known_limitations.md",
+      "project": "FRACKTAL",
+      "category": "repeated_warning_false_positive",
+      "observed": "During Phase 18 desktop UI seeding, template-like ordinary notes produced a false workspace loop warning.",
+      "classification": "genuine_defect_fixed",
+      "fracktal_label": "repeated_task false positive on notes",
+      "resolution": "Repeated-task detection was limited to explicit plan/task records; negative-control fixture added.",
+      "useful_for": ["loop_detection_negative_controls", "intervention_precision"]
+    },
+    {
+      "id": "hist-002",
+      "source": "PROGRESS_LEDGER.md (Phase 18), docs/beta/phase18_acceptance_report.md",
+      "project": "FRACKTAL",
+      "category": "environment_blocker_not_repeated_rewrite",
+      "observed": "Real-agent convergence experiments were not run because no supported agent CLI or model key was available; the harness was not rebuilt endlessly.",
+      "classification": "correct_stop_with_declared_blocker",
+      "fracktal_label": "blocked acceptance criterion with exact remaining action",
+      "resolution": "Phase 18B inspected the environment again, used a supported subagent session for observational review, and kept controlled A/B/C/D unverified.",
+      "useful_for": ["completion_assessment", "blocker_reporting"]
+    },
+    {
+      "id": "hist-003",
+      "source": "PROGRESS_LEDGER.md (Phase 17)",
+      "project": "FRACKTAL",
+      "category": "necessary_regression_iteration",
+      "observed": "Intermittent compaction failure was traced to a compare-and-swap path and fixed with snapshot rows; focused race loop rerun 10 times.",
+      "classification": "necessary_work_not_loop",
+      "fracktal_label": "changed inputs and new failure evidence justify repeated tests",
+      "resolution": "Regression test added; repeated tests justified by changed code.",
+      "useful_for": ["loop_false_positive_controls", "verification_planning"]
+    },
+    {
+      "id": "hist-004",
+      "source": "PROGRESS_LEDGER.md (Phase 17)",
+      "project": "FRACKTAL",
+      "category": "unnecessary_reaudit_avoided",
+      "observed": "Million-record health bottleneck fixed with schema v6 covering indexes; 10M duplicate run skipped because resources/benefit did not justify it.",
+      "classification": "scope_control",
+      "fracktal_label": "optional improvement deferred rather than expanding scope indefinitely",
+      "resolution": "Documented as skipped; existing million-record evidence preserved.",
+      "useful_for": ["scope_expansion_detection", "completion_assessment"]
+    },
+    {
+      "id": "hist-005",
+      "source": "Phase 18B self-use ledger docs/beta/phase18b_self_use.json",
+      "project": "FRACKTAL",
+      "category": "duplicate_implementation_avoided",
+      "observed": "Before Phase 18B implementation, rebuilding the convergence engine from scratch was assessed as duplicating an existing verified capability.",
+      "classification": "redundant_work_avoided",
+      "fracktal_label": "duplicates_existing_capability",
+      "resolution": "Existing convergence module extended; Phase 18 tests preserved and 14 new Phase 18B tests added.",
+      "useful_for": ["cross_agent_continuity", "context_compilation"]
+    },
+    {
+      "id": "hist-006",
+      "source": "Phase 18B self-use ledger and independent read-only subagent review",
+      "project": "FRACKTAL",
+      "category": "genuine_review_iteration",
+      "observed": "Independent reviewer found idempotency, branch isolation, documentation-path, dry-run and diagnostics defects; fixes and regression tests followed.",
+      "classification": "necessary_work_not_loop",
+      "fracktal_label": "new evidence justified implementation changes",
+      "resolution": "All listed defects fixed with regression tests; review outcome recorded in self-use ledger.",
+      "useful_for": ["intervention_usefulness", "security_review"]
+    },
+    {
+      "id": "hist-007",
+      "source": "Phase 18B self-use ledger",
+      "project": "FRACKTAL",
+      "category": "scope_expansion_declined",
+      "observed": "Optional Kubernetes operator idea was classified as unnecessary scope expansion and left out of mandatory Phase 18B delivery.",
+      "classification": "correct_scope_control",
+      "fracktal_label": "new_requirement / potential_scope_expansion",
+      "resolution": "Not implemented; no Phase 19 proposed.",
+      "useful_for": ["scope_change_evaluation"]
+    },
+    {
+      "id": "hist-008",
+      "source": "Workspace inspection in Phase 18B",
+      "project": "LARI, GreyFrame, SymGo, Fracktal OS",
+      "category": "external_history_unavailable",
+      "observed": "No development logs or artifacts for these projects were present in the workspace and no authorization to read other locations was given.",
+      "classification": "unavailable_not_fabricated",
+      "fracktal_label": "insufficient evidence",
+      "resolution": "Onboarding remains optional and preview-only; no ingestion claimed.",
+      "useful_for": ["future_larity_onboarding"]
+    }
+  ]
+}

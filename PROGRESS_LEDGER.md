@@ -269,6 +269,26 @@ Branch `freebuff/fracktal-mcp-production-revival-plan`; `main` untouched. Packag
 | Report and results | done | `docs/beta/phase18_acceptance_report.md`, `docs/beta/phase18_results.json`, `docs/beta/security_phase18.md`, `docs/aiwg_integration.md`, known limitations updated |
 | Push to main / Phase 19 | not done / not proposed | Gates: real-agent experiments and physical qualification remain; no unnecessary next phase proposed |
 
+## Phase 18B — Universal Persistent Intelligence & Development Convergence
+
+Branch `freebuff/fracktal-mcp-production-revival-plan`; `main` untouched. Package `0.1.0b3`. Base Phase 18 head: `52c9697`; implementation `5f157d0`; CI fix `ff82a7f`; documentation/evidence commit follows on the branch.
+
+| Item | Status | Evidence |
+|------|--------|----------|
+| Universal integration layer | done, safe preview/confirm | `fracktal/integrations.py`; discovery/status/doctor/repair/disconnect/integrate-all; verified writers only; additional clients discovery-only; Muse explicitly unsupported; tests in `tests/test_phase18b_universal.py` |
+| Project identity | done | `fracktal/identity.py` Git remote/root revision, worktrees, path normalization, explicit mappings, opt-in branch isolation wired through lifecycle CLI/MCP/hooks; tests pass |
+| Consolidated lifecycle contract | done | 8 operations in `fracktal/lifecycle_contract.py`, 8 MCP tools, CLI `fracktal lifecycle`; input-hash idempotency, decision recording, cross-agent restore |
+| AIWG deep integration | done | Root `AIWG.md`/`WORKSPACE.md` read-only import with provenance; changed/deleted/renamed status; dry-run disable fixed; installed AIWG 2026.11.0 remains tested target; latest online unchecked |
+| Convergence/context | done, measured | Warm cache median 1.65 ms (<25 ms target met), cold 74.8 ms, 5/5 critical items; write invalidation; criteria drift invalidation; docs/config fallback fix; severity/cooldown; predictive prefetch deferred (0.5 accuracy simulated) |
+| Evaluations | done, synthetic caveat | 112 invalidation scenarios (98 necessary/14 controls, dev+held-out) accuracy 1.0, missed 0; 124 loop scenarios (62/62) precision/recall 1.0; single synthetic generator limit recorded |
+| Desktop | done, reviewed | Integration Center + Convergence enhancements; 8 screenshots desktop/narrow, 0 console/page errors; key views visually reviewed |
+| Self-use and independent review | done | `phase18b_self_use.json`; 2 pre-work consultations, 1 read-only subagent review using `restore_session`; 10 substantive findings fixed with regression tests (`security_phase18b.md`) |
+| Packaging and upgrade | local built; Windows via CI | Local wheel/sdist/Linux/bundle/qualification bundle built; schema remains v7; upgrade backup test passed locally; Windows exe/installer/portable built and smoke-tested in CI standalone job |
+| Tests / CI | passed | Local targeted 28 passed + upgrade test passed; run `52678076624` on `5f157d0`: standalone build success, test jobs failed one new config-state test; fixed in `ff82a7f`; run `52678642140` on `ff82a7f`: all 5 jobs success, 231 passed / 1 skipped per test config, Windows exe/installer/portable smoke success (docs-only follow-up run follows) |
+| Not verified | open blockers | Controlled real-agent A/B/C/D + token telemetry, live Codex/Claude Code/Freebuff CLI/Cursor sessions, real Muse integration, physical KAMRUI/CyberGeek qualification; no Phase 19 proposed |
+| Report and evidence | done | `docs/beta/phase18b_acceptance_report.md` (38 sections), `compatibility_matrix.md`, `security_phase18b.md`, `phase18b_results.json`, `phase18b_benchmarks.json`, `phase18b_self_use.json`, `phase18b_historical_replay.json`, `docs/screenshots/phase18b/` |
+| Push to main | not done | Beta branch only; gate remains open |
+
 ---
 
 *Fracktal is a Larity Labs product. Infinite projects. Finite context.*

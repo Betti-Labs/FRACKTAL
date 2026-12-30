@@ -1,35 +1,56 @@
-# Known Limitations (0.1.0-beta.3, Phase 18)
+# Known Limitations (0.1.0-beta.3, Phase 18B)
 
 This list is deliberately direct. Nothing here is hidden from the beta.
 
-## Phase 18 status
+## Phase 18B status
 
-- **Real-agent convergence experiments**: not run. No supported agent CLI
-  (Claude Code, Codex, Cursor agent) or model API key is available. The
-  Phase 18 results cover controlled deterministic fixtures only; no token
-  savings or task-completion improvements are claimed.
-- **Physical hardware**: KAMRUI is still not reachable; CyberGeek work ran on
-  the local Windows host. No physical qualification result JSON exists.
-- **AIWG**: integration validated with installed `2026.11.0` and earlier
-  `2026.12.6`; latest online release was not checked (offline). Root files
-  `AIWG.md` and `WORKSPACE.md` created by `aiwg init` are not imported; only
-  artifacts inside `.aiwg/` are imported.
-- **Context compiler latency**: on the Phase 18 fixture the task-aware compiler
-  took about 75 ms median vs 14 ms for existing standard context. It provides
-  mission/evidence/loop sections that existing builders do not, but it is not a
-  speed improvement. No downstream task outcome is measured.
-- **Loop detection**: deterministic text/count rules with advisory overrides.
-  A repeated note false positive found during UI seeding was fixed by limiting
-  repeated-task detection to explicit plan/task records. Real-world agent
-  conversations were not available to measure field precision.
-- **Completion assessment**: a recommendation only. It is bounded by the
-  recorded mission criteria and current evidence. It never publishes or
-  releases software.
-- **MCP server in local tests**: this host's Python lacks the `mcp` package, so
-  local MCP tests fail here; CI installs the requirements. Phase 18 MCP tools
-  were syntax-checked but not handshake-tested locally.
-- **Schema v7**: adds convergence tables. Existing databases migrate on open;
-  backup/upgrade tests cover the schema path.
+- **Controlled real-agent A/B/C/D experiments and token telemetry**: not run.
+  No Codex, Claude Code, Freebuff CLI, Cursor or Muse executable/connector was
+  available on this host. Only observational self-use and one separate
+  read-only Freebuff subagent review through `restore_session` were possible.
+  No token savings or comparative task-completion improvements are claimed.
+- **Live third-party client sessions**: Codex, Claude Code, Freebuff CLI and
+  Cursor configuration writers are tested, but live connection/tool invocation
+  was not verified because those apps are not installed here. Diagnostics report
+  this honestly as unverified. Freebuff, generic and additional clients have no
+  automatic session hooks through this adapter; skills are not installed.
+- **Additional clients**: Gemini CLI, OpenCode, Cline, Roo Code, Continue and
+  Copilot/VS Code are discovery-only; no guessed config format is written.
+- **Muse**: no Muse installation or supported Muse/Voclip/Vex connector was
+  found. `integrate muse` is unsupported and returns an explicit failure; the
+  creative workflow is scripted through Fracktal APIs and is not live Muse
+  qualification.
+- **Physical hardware**: KAMRUI remains unreachable; CyberGeek physical
+  qualification was not completed. No physical qualification result JSON
+  exists. CI and local host tests are not physical qualification.
+- **AIWG**: integration tested with installed `2026.11.0` (and earlier
+  `2026.12.6`); latest online release was not checked offline. Root
+  `AIWG.md` / `WORKSPACE.md` are now imported read-only with provenance; AIWG
+  remains authoritative and its config/workflow is not modified. AIWG lifecycle
+  hook API is not assumed.
+- **Context compiler latency**: warm cache median is ~1.65 ms on the Phase 18B
+  fixture (target <25 ms met); cold compile is ~74.8 ms, and estimated tokens
+  (254) are not actual model token consumption. Caching invalidates on writes.
+- **Loop and invalidation evaluation**: 124 loop and 112 invalidation scenarios
+  reached perfect scores, but the corpora are synthetic from one generator.
+  This does not establish field precision on real conversations. Detection is
+  deterministic and advisory.
+- **Predictive context preparation**: disabled by default; the in-process
+  simulation had 0.5 prediction accuracy and 1 wasted preparation.
+- **Completion assessment**: advisory only, bounded by recorded criteria and
+  current evidence; it never publishes, releases or falsely marks work done.
+  Lifecycle idempotency hashes effective inputs so changed inputs are not hidden.
+- **MCP server in local tests**: this host's Python lacks `mcp`, `brotli` and
+  `plotly`, so local MCP-dependent tests fail here; CI installs them. The first
+  Phase 18B CI run caught one configuration-state precedence bug, fixed in
+  `ff82a7f` with a regression test.
+- **Packaging**: local release script built wheel, sdist, Linux tarball, beta
+  bundle and qualification bundle (without Windows exe/installer locally).
+  Windows exe/installer/portable artifacts are produced and smoke-tested by CI.
+- **Schema v7**: Phase 18B adds no schema bump; existing v7 databases open
+  unchanged. Upgrade backup test passes locally; no destructive migration.
+- **Historical replay**: only documented FRACKTAL records were available; no
+  LARI/GreyFrame/SymGo/Fracktal OS logs were present or ingested.
 
 ## Phase 17 status
 

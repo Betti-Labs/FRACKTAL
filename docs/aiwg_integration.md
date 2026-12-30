@@ -148,19 +148,33 @@ fracktal integrate aiwg --disable       # remove only Fracktal-owned files under
   `.aiwg/aiwg.config`, wrote `.aiwg/fracktal/integration.json` and
   `working-set.md`, left `aiwg.config` byte-identical, reported connected, and
   `--disable` removed only Fracktal-owned files.
-- Limit: `aiwg init` writes `AIWG.md` and `WORKSPACE.md` at project root. The
-  adapter currently imports files inside `.aiwg/` only. After `aiwg use sdlc`,
-  framework artifacts under `.aiwg/` are imported incrementally.
+- Phase 18B: `aiwg init` writes `AIWG.md` and `WORKSPACE.md` at project root.
+  The adapter now imports both read-only as `project-root/AIWG.md` and
+  `project-root/WORKSPACE.md` with provenance and revision hashes, alongside
+  `.aiwg/` artifacts. AIWG remains authoritative; Fracktal never edits root
+  instructions. Status detects changed, deleted and renamed artifacts (rename =
+  old missing path + new path with identical SHA-256). Dry-run disconnect plans
+  removal without deleting files.
+- `fracktal integrate aiwg --status` reports installation, version, manifest,
+  artifact sync, root instruction sync and existing-config preservation checks.
+  Compatibility levels per AIWG mechanism are in
+  `docs/beta/compatibility_matrix.md`. No AIWG lifecycle hook API is assumed or
+  called; workflow/governance stays owned by AIWG.
 - Latest stable release was not checked online in this offline session. The
   installed version and the earlier validated `2026.12.6` CLI are the tested
   versions; other versions are reported as unknown, not rejected.
-- Optional desktop view **Convergence → AIWG Integration** shows installation,
-  version, connection, manifest and artifact sync health.
+- Optional desktop view **Convergence → AIWG Integration** and the new
+  **Integration Center** show installation, version, connection, manifest,
+  root instructions and artifact sync health.
 
 ## What remains unverified
 
 - Running AIWG deployment/workflow commands together with FRACKTAL on a live
   project beyond `aiwg init` + artifact import/export (see above).
+- AIWG lifecycle hook integration would need an upstream-supported mechanism
+  and cooperation; no official partnership or endorsement is claimed.
+- Modified-and-renamed files appear as deleted + new (hash pairing only detects
+  pure renames).
 
 ---
 

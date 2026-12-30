@@ -22,6 +22,13 @@ Start here:
 | [backup_recovery.md](backup_recovery.md) | Backup, restore, rollback, export/import |
 | [build.md](build.md) | Reproducible build, artifacts, checksums, standalone executable |
 | [third_party_licenses.md](third_party_licenses.md) | Dependency licenses and distribution notes |
+| [phase18b_acceptance_report.md](phase18b_acceptance_report.md) | Phase 18B Universal Persistent Intelligence report with 38 sections and evidence |
+| [phase18b_results.json](phase18b_results.json) | Phase 18B invalidation and loop evaluation results |
+| [phase18b_benchmarks.json](phase18b_benchmarks.json) | Phase 18B context compiler, predictive and scripted creative results |
+| [phase18b_self_use.json](phase18b_self_use.json) | Phase 18B observational self-use ledger and review outcome |
+| [phase18b_historical_replay.json](phase18b_historical_replay.json) | Documented historical replay examples (no unavailable project logs) |
+| [security_phase18b.md](security_phase18b.md) | Phase 18B security and correctness review |
+| [../screenshots/phase18b/](../screenshots/phase18b/) | Phase 18B Integration and Convergence Center screenshots (8 views, desktop + narrow) |
 | [phase18_acceptance_report.md](phase18_acceptance_report.md) | Phase 18 Development Convergence Engine results, limits and evidence |
 | [phase18_results.json](phase18_results.json) | Phase 18 machine-readable experiment results |
 | [security_phase18.md](security_phase18.md) | Phase 18 security and correctness review |

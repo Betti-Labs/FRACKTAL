@@ -163,6 +163,7 @@ Resources: `fracktal://projects`,
   Python 3.11/3.12 tests (203 passed, 1 skipped each) and the Windows
   standalone build (wheel, exe smoke test, installer, silent install,
   uninstall, portable ZIP, SHA-256 checksums). Windows binaries are unsigned.
+- **Phase 18B Universal Persistent Intelligence**: `fracktal integrate discover|status|doctor|repair|all` and per-client `integrate codex|claude|freebuff|cursor|aiwg|muse` manage safe, reversible configuration; `fracktal lifecycle` and 8 MCP tools provide the consolidated task lifecycle; AIWG root `AIWG.md`/`WORKSPACE.md` import with provenance; stable project identity with optional branch isolation; cached context compiler (warm median ~1.65 ms); desktop Integration Center; 112 invalidation + 124 loop evaluation scenarios. Report: `docs/beta/phase18b_acceptance_report.md`; compatibility: `docs/beta/compatibility_matrix.md`. Controlled real-agent experiments, real Muse integration and physical hardware qualification remain unverified.
 - **Phase 18 Development Convergence Engine**: `fracktal convergence` CLI actions and MCP tools cover mission, verified capabilities, evidence invalidation, incremental verification, failed approaches, loop detection, completion readiness and task-aware context. `fracktal integrate aiwg` enables safe reversible AIWG onboarding. The desktop app has a new **Convergence** view. Controlled experiment results: `docs/beta/phase18_results.json`; report: `docs/beta/phase18_acceptance_report.md`. Real-agent experiments and physical KAMRUI qualification are still unrun and are not claimed.
 - **Screenshots**: Phase 17 and Phase 18 Larity Labs screenshots are in `docs/screenshots/phase17/` and `docs/screenshots/phase18/` (25 images in Phase 18, 0 console/page errors; Convergence Center captured from the running app).
 
@@ -236,6 +237,8 @@ codec on all 9. Compression is available on demand (`fracktal compact`,
   · [build & checksums](docs/beta/build.md)
   · [third-party licenses](docs/beta/third_party_licenses.md)
   · [release notes](docs/beta/release_notes.md)
+  · [Phase 18B acceptance report](docs/beta/phase18b_acceptance_report.md)
+  · [compatibility matrix](docs/beta/compatibility_matrix.md)
   · [Phase 15 acceptance report](docs/beta/phase15_acceptance_report.md)
   · [physical qualification](docs/beta/physical_qualification.md)
   · [cross-machine continuity](docs/beta/cross_machine_continuity.md)

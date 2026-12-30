@@ -1,0 +1,869 @@
+{
+  "phase": "18B",
+  "generated_at": 1798603804.4076312,
+  "db_path": "C:\\Users\\goryg\\AppData\\Local\\Temp\\fracktal-phase18b-selfuse.sqlite",
+  "project_id": "phase18b-development",
+  "observational_not_controlled": true,
+  "note": "This is actual Fracktal self-use during Phase 18B. No counterfactual time or token savings are claimed.",
+  "ledger": [
+    {
+      "situation": "Considering a fresh convergence implementation for Phase 18B",
+      "proposal": "Rebuild the Phase 18 convergence engine from scratch for Phase 18B",
+      "fracktal_severity": "possible_redundant_work",
+      "fracktal_categories": [
+        "advances_objective"
+      ],
+      "fracktal_recommendation": "Check the listed existing capability or failed approach before rebuilding.",
+      "recommendation_accepted": false,
+      "recommendation_correct": true,
+      "outcome": "Extended existing convergence module instead of rebuilding; Phase 18 tests still pass.",
+      "evidence": [
+        "tests/test_phase18_convergence.py",
+        "tests/test_phase18b_universal.py"
+      ]
+    },
+    {
+      "situation": "Optional idea raised during implementation",
+      "proposal": "Add an optional Kubernetes deployment operator for Fracktal desktop",
+      "fracktal_severity": "possible_redundant_work",
+      "fracktal_categories": [
+        "optional_improvement"
+      ],
+      "fracktal_recommendation": "Check the listed existing capability or failed approach before rebuilding.",
+      "recommendation_accepted": false,
+      "recommendation_correct": true,
+      "outcome": "Not implemented; kept out of mandatory Phase 18B scope.",
+      "evidence": [
+        "PROGRESS_LEDGER.md"
+      ]
+    },
+    {
+      "time": 1798604752.4005105,
+      "stage": "final_review",
+      "action": "independent_read_only_review",
+      "recommendation": "Reuse existing convergence code, fix 10 correctness/security findings with regression tests, and record environmental blockers honestly instead of building unverifiable connectors.",
+      "accepted": true,
+      "correct": true,
+      "outcome": "All 10 findings fixed with tests; docs/evidence written; unchanged functions not re-audited without cause."
+    }
+  ],
+  "begin_task": {
+    "objective": "Phase 18B: Universal Persistent Intelligence & Development Convergence; finish the agreed scope and stop.",
+    "used_tokens": 654,
+    "recommended_next_action": "Complete criterion: Desktop Integration Center and enhanced Convergence Center reviewed at desktop and narrow sizes"
+  },
+  "record_outcomes": [
+    {
+      "evidence": {
+        "id": "c9fc91b2-2b7e-4215-974d-939613317f48",
+        "project_id": "phase18b-development",
+        "capability_id": "e9567848-1f69-4fe6-8a88-357ff9f4cc63",
+        "kind": "test",
+        "summary": "Phase 18 + Phase 18B targeted suites: 25 passed on this host; CI full matrix pending after push.",
+        "result": "passed",
+        "source_revision": "working-tree-phase18b",
+        "test_name": "pytest_phase18_and_phase18b",
+        "files": {
+          "fracktal/aiwg.py": "f58bf2ab29a663e920b3209200a55cfae2200b308b2743cfe0ed4b9d7b59da5b",
+          "fracktal/convergence.py": "3ec86d8d706673a5bfbdf2fc8fdc4cee3cfc1c0a6f9040bfda15b2f0c58d9925",
+          "fracktal/integrations.py": "6b8c7575934ed2d3195a6e46f5a819df8679352921cd377a017177b960866cea",
+          "tests/test_phase18_convergence.py": "ab63756e3f8318ca8ce8e9a89c298c40ce8465fb2b9d2a6917d7a226bb998bd6",
+          "tests/test_phase18b_universal.py": "6ae91935985ec22c83f542da27988c9f06de086ba96440a353cfcec9fe0ca0c8"
+        },
+        "modules": [],
+        "dependencies": {},
+        "config": {
+          "branch": "freebuff/fracktal-mcp-production-revival-plan",
+          "schema_version": 7
+        },
+        "environment": {
+          "os": "win32",
+          "python": "3.13.2"
+        },
+        "acceptance_criteria": [
+          "existing-preserved"
+        ],
+        "content_sha256": "36d632dcc41d549e2534f42c7f0f14debc57ed1097c43d47e8d865909cbc2747",
+        "provenance": "idempotency:local-18b-targeted-tests",
+        "status": "active",
+        "invalidated_at": null,
+        "invalidated_reason": null,
+        "created_at": 1798603803.746752,
+        "current_validity": "valid",
+        "validity_reason": "Recorded inputs match the current project snapshot."
+      },
+      "capability": {
+        "id": "e9567848-1f69-4fe6-8a88-357ff9f4cc63",
+        "project_id": "phase18b-development",
+        "name": "phase18-baseline-tests",
+        "description": "Phase 17/18 regression tests remain available and passing",
+        "state": "verified",
+        "requirements": [],
+        "limitations": [],
+        "dependencies": [],
+        "metadata": {},
+        "created_at": 1798603803.6739886,
+        "updated_at": 1798603803.746752,
+        "evidence": [
+          {
+            "id": "c9fc91b2-2b7e-4215-974d-939613317f48",
+            "project_id": "phase18b-development",
+            "capability_id": "e9567848-1f69-4fe6-8a88-357ff9f4cc63",
+            "kind": "test",
+            "summary": "Phase 18 + Phase 18B targeted suites: 25 passed on this host; CI full matrix pending after push.",
+            "result": "passed",
+            "source_revision": "working-tree-phase18b",
+            "test_name": "pytest_phase18_and_phase18b",
+            "files": {
+              "fracktal/aiwg.py": "f58bf2ab29a663e920b3209200a55cfae2200b308b2743cfe0ed4b9d7b59da5b",
+              "fracktal/convergence.py": "3ec86d8d706673a5bfbdf2fc8fdc4cee3cfc1c0a6f9040bfda15b2f0c58d9925",
+              "fracktal/integrations.py": "6b8c7575934ed2d3195a6e46f5a819df8679352921cd377a017177b960866cea",
+              "tests/test_phase18_convergence.py": "ab63756e3f8318ca8ce8e9a89c298c40ce8465fb2b9d2a6917d7a226bb998bd6",
+              "tests/test_phase18b_universal.py": "6ae91935985ec22c83f542da27988c9f06de086ba96440a353cfcec9fe0ca0c8"
+            },
+            "modules": [],
+            "dependencies": {},
+            "config": {
+              "branch": "freebuff/fracktal-mcp-production-revival-plan",
+              "schema_version": 7
+            },
+            "environment": {
+              "os": "win32",
+              "python": "3.13.2"
+            },
+            "acceptance_criteria": [
+              "existing-preserved"
+            ],
+            "content_sha256": "36d632dcc41d549e2534f42c7f0f14debc57ed1097c43d47e8d865909cbc2747",
+            "provenance": "idempotency:local-18b-targeted-tests",
+            "status": "active",
+            "invalidated_at": null,
+            "invalidated_reason": null,
+            "created_at": 1798603803.746752,
+            "current_validity": "valid",
+            "validity_reason": "Recorded inputs match the current project snapshot."
+          }
+        ],
+        "current_validity": "valid"
+      },
+      "contract": "fracktal.lifecycle/1",
+      "operation": "record_outcome",
+      "deduplicated": false,
+      "idempotency_key": "local-18b-targeted-tests"
+    },
+    {
+      "evidence": {
+        "id": "678c5f1f-6555-4d3e-825e-dc58c3a400c3",
+        "project_id": "phase18b-development",
+        "capability_id": "d1a87d8d-3899-4fe4-9922-6f9744d463b8",
+        "kind": "test",
+        "summary": "Codex config preview/idempotency/preservation/removal and discovery tests passed; live Codex client unavailable.",
+        "result": "passed",
+        "source_revision": "working-tree-phase18b",
+        "test_name": "pytest_phase18b_universal",
+        "files": {
+          "fracktal/integrations.py": "6b8c7575934ed2d3195a6e46f5a819df8679352921cd377a017177b960866cea",
+          "fracktal/onboarding.py": "afe92c49c40c4476963906ca9a6776c301370bbdb75fbe270399433a04eeed5f",
+          "tests/test_phase18b_universal.py": "6ae91935985ec22c83f542da27988c9f06de086ba96440a353cfcec9fe0ca0c8"
+        },
+        "modules": [],
+        "dependencies": {},
+        "config": {
+          "branch": "freebuff/fracktal-mcp-production-revival-plan",
+          "schema_version": 7
+        },
+        "environment": {
+          "os": "win32",
+          "python": "3.13.2"
+        },
+        "acceptance_criteria": [
+          "universal-integration"
+        ],
+        "content_sha256": "f33a4fdc333b54d2f22c3324246c7c27e343e09f47d40c7a09f460f4cbe0a4be",
+        "provenance": "idempotency:local-18b-universal-tests",
+        "status": "active",
+        "invalidated_at": null,
+        "invalidated_reason": null,
+        "created_at": 1798603803.8013,
+        "current_validity": "valid",
+        "validity_reason": "Recorded inputs match the current project snapshot."
+      },
+      "capability": {
+        "id": "d1a87d8d-3899-4fe4-9922-6f9744d463b8",
+        "project_id": "phase18b-development",
+        "name": "universal integration layer",
+        "description": "",
+        "state": "verified",
+        "requirements": [],
+        "limitations": [],
+        "dependencies": [],
+        "metadata": {},
+        "created_at": 1798603803.7869782,
+        "updated_at": 1798603803.8013,
+        "evidence": [
+          {
+            "id": "678c5f1f-6555-4d3e-825e-dc58c3a400c3",
+            "project_id": "phase18b-development",
+            "capability_id": "d1a87d8d-3899-4fe4-9922-6f9744d463b8",
+            "kind": "test",
+            "summary": "Codex config preview/idempotency/preservation/removal and discovery tests passed; live Codex client unavailable.",
+            "result": "passed",
+            "source_revision": "working-tree-phase18b",
+            "test_name": "pytest_phase18b_universal",
+            "files": {
+              "fracktal/integrations.py": "6b8c7575934ed2d3195a6e46f5a819df8679352921cd377a017177b960866cea",
+              "fracktal/onboarding.py": "afe92c49c40c4476963906ca9a6776c301370bbdb75fbe270399433a04eeed5f",
+              "tests/test_phase18b_universal.py": "6ae91935985ec22c83f542da27988c9f06de086ba96440a353cfcec9fe0ca0c8"
+            },
+            "modules": [],
+            "dependencies": {},
+            "config": {
+              "branch": "freebuff/fracktal-mcp-production-revival-plan",
+              "schema_version": 7
+            },
+            "environment": {
+              "os": "win32",
+              "python": "3.13.2"
+            },
+            "acceptance_criteria": [
+              "universal-integration"
+            ],
+            "content_sha256": "f33a4fdc333b54d2f22c3324246c7c27e343e09f47d40c7a09f460f4cbe0a4be",
+            "provenance": "idempotency:local-18b-universal-tests",
+            "status": "active",
+            "invalidated_at": null,
+            "invalidated_reason": null,
+            "created_at": 1798603803.8013,
+            "current_validity": "valid",
+            "validity_reason": "Recorded inputs match the current project snapshot."
+          }
+        ],
+        "current_validity": "valid"
+      },
+      "contract": "fracktal.lifecycle/1",
+      "operation": "record_outcome",
+      "deduplicated": false,
+      "idempotency_key": "local-18b-universal-tests"
+    },
+    {
+      "evidence": {
+        "id": "bc20ebaa-825a-4d17-a956-6bcc88522c9d",
+        "project_id": "phase18b-development",
+        "capability_id": "9410febf-b926-4f2c-a892-071d55fa1719",
+        "kind": "test",
+        "summary": "Root AIWG.md/WORKSPACE.md import, change/rename/delete status and config preservation tests passed.",
+        "result": "passed",
+        "source_revision": "working-tree-phase18b",
+        "test_name": "test_aiwg_root_instructions_incremental_changes_rename_delete_and_config_preservation",
+        "files": {
+          "fracktal/aiwg.py": "f58bf2ab29a663e920b3209200a55cfae2200b308b2743cfe0ed4b9d7b59da5b",
+          "tests/test_phase18b_universal.py": "6ae91935985ec22c83f542da27988c9f06de086ba96440a353cfcec9fe0ca0c8"
+        },
+        "modules": [],
+        "dependencies": {},
+        "config": {
+          "branch": "freebuff/fracktal-mcp-production-revival-plan",
+          "schema_version": 7
+        },
+        "environment": {
+          "os": "win32",
+          "python": "3.13.2"
+        },
+        "acceptance_criteria": [
+          "aiwg-deep"
+        ],
+        "content_sha256": "7bba83ab937589256d1db6e0858c902eafbc1f34202391af48ba84a5788b32c6",
+        "provenance": "idempotency:local-18b-aiwg-test",
+        "status": "active",
+        "invalidated_at": null,
+        "invalidated_reason": null,
+        "created_at": 1798603803.8554738,
+        "current_validity": "valid",
+        "validity_reason": "Recorded inputs match the current project snapshot."
+      },
+      "capability": {
+        "id": "9410febf-b926-4f2c-a892-071d55fa1719",
+        "project_id": "phase18b-development",
+        "name": "aiwg artifact intelligence",
+        "description": "",
+        "state": "verified",
+        "requirements": [],
+        "limitations": [],
+        "dependencies": [],
+        "metadata": {},
+        "created_at": 1798603803.8404107,
+        "updated_at": 1798603803.8554738,
+        "evidence": [
+          {
+            "id": "bc20ebaa-825a-4d17-a956-6bcc88522c9d",
+            "project_id": "phase18b-development",
+            "capability_id": "9410febf-b926-4f2c-a892-071d55fa1719",
+            "kind": "test",
+            "summary": "Root AIWG.md/WORKSPACE.md import, change/rename/delete status and config preservation tests passed.",
+            "result": "passed",
+            "source_revision": "working-tree-phase18b",
+            "test_name": "test_aiwg_root_instructions_incremental_changes_rename_delete_and_config_preservation",
+            "files": {
+              "fracktal/aiwg.py": "f58bf2ab29a663e920b3209200a55cfae2200b308b2743cfe0ed4b9d7b59da5b",
+              "tests/test_phase18b_universal.py": "6ae91935985ec22c83f542da27988c9f06de086ba96440a353cfcec9fe0ca0c8"
+            },
+            "modules": [],
+            "dependencies": {},
+            "config": {
+              "branch": "freebuff/fracktal-mcp-production-revival-plan",
+              "schema_version": 7
+            },
+            "environment": {
+              "os": "win32",
+              "python": "3.13.2"
+            },
+            "acceptance_criteria": [
+              "aiwg-deep"
+            ],
+            "content_sha256": "7bba83ab937589256d1db6e0858c902eafbc1f34202391af48ba84a5788b32c6",
+            "provenance": "idempotency:local-18b-aiwg-test",
+            "status": "active",
+            "invalidated_at": null,
+            "invalidated_reason": null,
+            "created_at": 1798603803.8554738,
+            "current_validity": "valid",
+            "validity_reason": "Recorded inputs match the current project snapshot."
+          }
+        ],
+        "current_validity": "valid"
+      },
+      "contract": "fracktal.lifecycle/1",
+      "operation": "record_outcome",
+      "deduplicated": false,
+      "idempotency_key": "local-18b-aiwg-test"
+    },
+    {
+      "evidence": {
+        "id": "c7614970-f23b-41d0-be32-53866b119cdf",
+        "project_id": "phase18b-development",
+        "capability_id": "4d48d39d-4ec5-42c0-9850-73b5c34e4c5d",
+        "kind": "test",
+        "summary": "Eight consolidated lifecycle operations and idempotent evidence capture tested.",
+        "result": "passed",
+        "source_revision": "working-tree-phase18b",
+        "test_name": "test_consolidated_lifecycle_contract_and_idempotency",
+        "files": {
+          "fracktal/lifecycle_contract.py": "b7627705289aa3602bd369d1b4f094dfc6ecd8b6a3b2d432ba7ae0e7f1842e02",
+          "tests/test_phase18b_universal.py": "6ae91935985ec22c83f542da27988c9f06de086ba96440a353cfcec9fe0ca0c8"
+        },
+        "modules": [],
+        "dependencies": {},
+        "config": {
+          "branch": "freebuff/fracktal-mcp-production-revival-plan",
+          "schema_version": 7
+        },
+        "environment": {
+          "os": "win32",
+          "python": "3.13.2"
+        },
+        "acceptance_criteria": [
+          "lifecycle"
+        ],
+        "content_sha256": "128598dea8289020b70f10c7720238122a087969f0545f62436209d455e7399c",
+        "provenance": "idempotency:local-18b-lifecycle-test",
+        "status": "active",
+        "invalidated_at": null,
+        "invalidated_reason": null,
+        "created_at": 1798603803.9050286,
+        "current_validity": "valid",
+        "validity_reason": "Recorded inputs match the current project snapshot."
+      },
+      "capability": {
+        "id": "4d48d39d-4ec5-42c0-9850-73b5c34e4c5d",
+        "project_id": "phase18b-development",
+        "name": "lifecycle contract",
+        "description": "",
+        "state": "verified",
+        "requirements": [],
+        "limitations": [],
+        "dependencies": [],
+        "metadata": {},
+        "created_at": 1798603803.8918517,
+        "updated_at": 1798603803.9050286,
+        "evidence": [
+          {
+            "id": "c7614970-f23b-41d0-be32-53866b119cdf",
+            "project_id": "phase18b-development",
+            "capability_id": "4d48d39d-4ec5-42c0-9850-73b5c34e4c5d",
+            "kind": "test",
+            "summary": "Eight consolidated lifecycle operations and idempotent evidence capture tested.",
+            "result": "passed",
+            "source_revision": "working-tree-phase18b",
+            "test_name": "test_consolidated_lifecycle_contract_and_idempotency",
+            "files": {
+              "fracktal/lifecycle_contract.py": "b7627705289aa3602bd369d1b4f094dfc6ecd8b6a3b2d432ba7ae0e7f1842e02",
+              "tests/test_phase18b_universal.py": "6ae91935985ec22c83f542da27988c9f06de086ba96440a353cfcec9fe0ca0c8"
+            },
+            "modules": [],
+            "dependencies": {},
+            "config": {
+              "branch": "freebuff/fracktal-mcp-production-revival-plan",
+              "schema_version": 7
+            },
+            "environment": {
+              "os": "win32",
+              "python": "3.13.2"
+            },
+            "acceptance_criteria": [
+              "lifecycle"
+            ],
+            "content_sha256": "128598dea8289020b70f10c7720238122a087969f0545f62436209d455e7399c",
+            "provenance": "idempotency:local-18b-lifecycle-test",
+            "status": "active",
+            "invalidated_at": null,
+            "invalidated_reason": null,
+            "created_at": 1798603803.9050286,
+            "current_validity": "valid",
+            "validity_reason": "Recorded inputs match the current project snapshot."
+          }
+        ],
+        "current_validity": "valid"
+      },
+      "contract": "fracktal.lifecycle/1",
+      "operation": "record_outcome",
+      "deduplicated": false,
+      "idempotency_key": "local-18b-lifecycle-test"
+    },
+    {
+      "evidence": {
+        "id": "bc6b742a-80a7-4f7e-afcd-fb3112e7704f",
+        "project_id": "phase18b-development",
+        "capability_id": "5008578e-b73e-4df3-90f7-b11c6191912f",
+        "kind": "test",
+        "summary": "Git remote normalization, shared stable id across worktrees, branch isolation and explicit mapping tested.",
+        "result": "passed",
+        "source_revision": "working-tree-phase18b",
+        "test_name": "test_universal_project_identity_worktree_branch_and_mapping",
+        "files": {
+          "fracktal/identity.py": "694d76bd0c32ebb4fc8e999b3b0f7ad25949bdad1cf5fa80480490f84202d7c9",
+          "tests/test_phase18b_universal.py": "6ae91935985ec22c83f542da27988c9f06de086ba96440a353cfcec9fe0ca0c8"
+        },
+        "modules": [],
+        "dependencies": {},
+        "config": {
+          "branch": "freebuff/fracktal-mcp-production-revival-plan",
+          "schema_version": 7
+        },
+        "environment": {
+          "os": "win32",
+          "python": "3.13.2"
+        },
+        "acceptance_criteria": [
+          "identity"
+        ],
+        "content_sha256": "8042208716fba3484908c4d64bfb574a56569068239ae624be61fc420ae6de21",
+        "provenance": "idempotency:local-18b-identity-test",
+        "status": "active",
+        "invalidated_at": null,
+        "invalidated_reason": null,
+        "created_at": 1798603803.9595728,
+        "current_validity": "valid",
+        "validity_reason": "Recorded inputs match the current project snapshot."
+      },
+      "capability": {
+        "id": "5008578e-b73e-4df3-90f7-b11c6191912f",
+        "project_id": "phase18b-development",
+        "name": "project identity",
+        "description": "",
+        "state": "verified",
+        "requirements": [],
+        "limitations": [],
+        "dependencies": [],
+        "metadata": {},
+        "created_at": 1798603803.9435532,
+        "updated_at": 1798603803.9595728,
+        "evidence": [
+          {
+            "id": "bc6b742a-80a7-4f7e-afcd-fb3112e7704f",
+            "project_id": "phase18b-development",
+            "capability_id": "5008578e-b73e-4df3-90f7-b11c6191912f",
+            "kind": "test",
+            "summary": "Git remote normalization, shared stable id across worktrees, branch isolation and explicit mapping tested.",
+            "result": "passed",
+            "source_revision": "working-tree-phase18b",
+            "test_name": "test_universal_project_identity_worktree_branch_and_mapping",
+            "files": {
+              "fracktal/identity.py": "694d76bd0c32ebb4fc8e999b3b0f7ad25949bdad1cf5fa80480490f84202d7c9",
+              "tests/test_phase18b_universal.py": "6ae91935985ec22c83f542da27988c9f06de086ba96440a353cfcec9fe0ca0c8"
+            },
+            "modules": [],
+            "dependencies": {},
+            "config": {
+              "branch": "freebuff/fracktal-mcp-production-revival-plan",
+              "schema_version": 7
+            },
+            "environment": {
+              "os": "win32",
+              "python": "3.13.2"
+            },
+            "acceptance_criteria": [
+              "identity"
+            ],
+            "content_sha256": "8042208716fba3484908c4d64bfb574a56569068239ae624be61fc420ae6de21",
+            "provenance": "idempotency:local-18b-identity-test",
+            "status": "active",
+            "invalidated_at": null,
+            "invalidated_reason": null,
+            "created_at": 1798603803.9595728,
+            "current_validity": "valid",
+            "validity_reason": "Recorded inputs match the current project snapshot."
+          }
+        ],
+        "current_validity": "valid"
+      },
+      "contract": "fracktal.lifecycle/1",
+      "operation": "record_outcome",
+      "deduplicated": false,
+      "idempotency_key": "local-18b-identity-test"
+    },
+    {
+      "evidence": {
+        "id": "dbaf8fc3-1622-4d44-b9b5-eaf17c57b3bb",
+        "project_id": "phase18b-development",
+        "capability_id": "ec0f0103-2ae2-4fce-a518-7c348cfd00f3",
+        "kind": "test",
+        "summary": "112 invalidation scenarios (accuracy 1.0, missed necessary verification 0); 124 loop scenarios (precision 1.0, recall 1.0).",
+        "result": "passed",
+        "source_revision": "working-tree-phase18b",
+        "test_name": "phase18b_evaluations",
+        "files": {
+          "benchmarks/phase18b/run_evaluations.py": "d813781116401b582346d9c03d2830fd87470cdb73d273c44f99f0f797a2c79e"
+        },
+        "modules": [],
+        "dependencies": {},
+        "config": {
+          "branch": "freebuff/fracktal-mcp-production-revival-plan",
+          "schema_version": 7
+        },
+        "environment": {
+          "os": "win32",
+          "python": "3.13.2"
+        },
+        "acceptance_criteria": [
+          "evals"
+        ],
+        "content_sha256": "71c2cd1d075c030cb45435e87b61a850f56b783d16645eacfad0394ac0da24e6",
+        "provenance": "idempotency:local-18b-evals",
+        "status": "active",
+        "invalidated_at": null,
+        "invalidated_reason": null,
+        "created_at": 1798603804.0360918,
+        "current_validity": "valid",
+        "validity_reason": "Recorded inputs match the current project snapshot."
+      },
+      "capability": {
+        "id": "ec0f0103-2ae2-4fce-a518-7c348cfd00f3",
+        "project_id": "phase18b-development",
+        "name": "expanded evaluations",
+        "description": "",
+        "state": "verified",
+        "requirements": [],
+        "limitations": [],
+        "dependencies": [],
+        "metadata": {},
+        "created_at": 1798603804.0199316,
+        "updated_at": 1798603804.0360918,
+        "evidence": [
+          {
+            "id": "dbaf8fc3-1622-4d44-b9b5-eaf17c57b3bb",
+            "project_id": "phase18b-development",
+            "capability_id": "ec0f0103-2ae2-4fce-a518-7c348cfd00f3",
+            "kind": "test",
+            "summary": "112 invalidation scenarios (accuracy 1.0, missed necessary verification 0); 124 loop scenarios (precision 1.0, recall 1.0).",
+            "result": "passed",
+            "source_revision": "working-tree-phase18b",
+            "test_name": "phase18b_evaluations",
+            "files": {
+              "benchmarks/phase18b/run_evaluations.py": "d813781116401b582346d9c03d2830fd87470cdb73d273c44f99f0f797a2c79e"
+            },
+            "modules": [],
+            "dependencies": {},
+            "config": {
+              "branch": "freebuff/fracktal-mcp-production-revival-plan",
+              "schema_version": 7
+            },
+            "environment": {
+              "os": "win32",
+              "python": "3.13.2"
+            },
+            "acceptance_criteria": [
+              "evals"
+            ],
+            "content_sha256": "71c2cd1d075c030cb45435e87b61a850f56b783d16645eacfad0394ac0da24e6",
+            "provenance": "idempotency:local-18b-evals",
+            "status": "active",
+            "invalidated_at": null,
+            "invalidated_reason": null,
+            "created_at": 1798603804.0360918,
+            "current_validity": "valid",
+            "validity_reason": "Recorded inputs match the current project snapshot."
+          }
+        ],
+        "current_validity": "valid"
+      },
+      "contract": "fracktal.lifecycle/1",
+      "operation": "record_outcome",
+      "deduplicated": false,
+      "idempotency_key": "local-18b-evals"
+    },
+    {
+      "evidence": {
+        "id": "6f0a575c-2038-4064-9523-cc83253fc0de",
+        "project_id": "phase18b-development",
+        "capability_id": "98b8ef31-d228-45a2-95a7-0b9403ef83c5",
+        "kind": "test",
+        "summary": "Warm median 1.2 ms vs standard 13.85 ms; critical items 5/5.",
+        "result": "passed",
+        "source_revision": "working-tree-phase18b",
+        "test_name": "phase18b_benchmarks",
+        "files": {
+          "benchmarks/phase18b/run_phase18b.py": "a43fccf9a0ab1b93f7ae3e8fd9b3dbca38e34c07c380f3c6a1e1e04d1bfc6513",
+          "fracktal/convergence.py": "3ec86d8d706673a5bfbdf2fc8fdc4cee3cfc1c0a6f9040bfda15b2f0c58d9925"
+        },
+        "modules": [],
+        "dependencies": {},
+        "config": {
+          "branch": "freebuff/fracktal-mcp-production-revival-plan",
+          "schema_version": 7
+        },
+        "environment": {
+          "os": "win32",
+          "python": "3.13.2"
+        },
+        "acceptance_criteria": [
+          "context"
+        ],
+        "content_sha256": "85a09859e67bfc3b5caccf57bec1ac940621bd36aed2e88d33109e52024291e7",
+        "provenance": "idempotency:local-18b-context",
+        "status": "active",
+        "invalidated_at": null,
+        "invalidated_reason": null,
+        "created_at": 1798603804.1009188,
+        "current_validity": "valid",
+        "validity_reason": "Recorded inputs match the current project snapshot."
+      },
+      "capability": {
+        "id": "98b8ef31-d228-45a2-95a7-0b9403ef83c5",
+        "project_id": "phase18b-development",
+        "name": "context compiler caching",
+        "description": "",
+        "state": "verified",
+        "requirements": [],
+        "limitations": [],
+        "dependencies": [],
+        "metadata": {},
+        "created_at": 1798603804.0866318,
+        "updated_at": 1798603804.1009188,
+        "evidence": [
+          {
+            "id": "6f0a575c-2038-4064-9523-cc83253fc0de",
+            "project_id": "phase18b-development",
+            "capability_id": "98b8ef31-d228-45a2-95a7-0b9403ef83c5",
+            "kind": "test",
+            "summary": "Warm median 1.2 ms vs standard 13.85 ms; critical items 5/5.",
+            "result": "passed",
+            "source_revision": "working-tree-phase18b",
+            "test_name": "phase18b_benchmarks",
+            "files": {
+              "benchmarks/phase18b/run_phase18b.py": "a43fccf9a0ab1b93f7ae3e8fd9b3dbca38e34c07c380f3c6a1e1e04d1bfc6513",
+              "fracktal/convergence.py": "3ec86d8d706673a5bfbdf2fc8fdc4cee3cfc1c0a6f9040bfda15b2f0c58d9925"
+            },
+            "modules": [],
+            "dependencies": {},
+            "config": {
+              "branch": "freebuff/fracktal-mcp-production-revival-plan",
+              "schema_version": 7
+            },
+            "environment": {
+              "os": "win32",
+              "python": "3.13.2"
+            },
+            "acceptance_criteria": [
+              "context"
+            ],
+            "content_sha256": "85a09859e67bfc3b5caccf57bec1ac940621bd36aed2e88d33109e52024291e7",
+            "provenance": "idempotency:local-18b-context",
+            "status": "active",
+            "invalidated_at": null,
+            "invalidated_reason": null,
+            "created_at": 1798603804.1009188,
+            "current_validity": "valid",
+            "validity_reason": "Recorded inputs match the current project snapshot."
+          }
+        ],
+        "current_validity": "valid"
+      },
+      "contract": "fracktal.lifecycle/1",
+      "operation": "record_outcome",
+      "deduplicated": false,
+      "idempotency_key": "local-18b-context"
+    }
+  ],
+  "handoff": {
+    "contract": "fracktal.lifecycle/1",
+    "operation": "create_handoff",
+    "project_id": "phase18b-development",
+    "checkpoint_id": "65e7195b-e340-4ac9-9a6e-73e2cae96e79",
+    "session_id": "phase18b-main-session",
+    "agent_id": "freebuff-main",
+    "objective": "Phase 18B: Universal Persistent Intelligence & Development Convergence; finish the agreed scope and stop.",
+    "verified_capabilities": [
+      "context compiler caching",
+      "expanded evaluations",
+      "project identity",
+      "lifecycle contract",
+      "aiwg artifact intelligence",
+      "universal integration layer",
+      "phase18-baseline-tests"
+    ],
+    "remaining_tasks": [
+      "Independent review of Phase 18B code and security",
+      "Capture desktop Integration Center and Convergence screenshots",
+      "Write acceptance report and compatibility matrix, push branch and check CI",
+      "Complete criterion: Desktop Integration Center and enhanced Convergence Center reviewed at desktop and narrow sizes",
+      "Complete criterion: Packages rebuilt and upgrade behavior verified",
+      "Complete criterion: Controlled real-agent A/B/C/D experiments executed where supported",
+      "Complete criterion: Physical KAMRUI and CyberGeek qualification completed",
+      "Complete criterion: Real Muse integration demonstrated through a supported interface",
+      "Resolve blocker: Physical KAMRUI/CyberGeek access unavailable",
+      "Resolve blocker: No Codex/Claude Code/Freebuff CLI/Muse connector available on this host"
+    ],
+    "blockers": [
+      "Physical KAMRUI/CyberGeek access unavailable",
+      "No Codex/Claude Code/Freebuff CLI/Muse connector available on this host"
+    ],
+    "next_action": "Run independent read-only review using restore_session on this self-use database.",
+    "state": {
+      "mission": "Phase 18B: Universal Persistent Intelligence & Development Convergence; finish the agreed scope and stop.",
+      "milestone": "phase18b-implementation",
+      "verified_capabilities": [
+        "context compiler caching",
+        "expanded evaluations",
+        "project identity",
+        "lifecycle contract",
+        "aiwg artifact intelligence",
+        "universal integration layer",
+        "phase18-baseline-tests"
+      ],
+      "remaining_acceptance_criteria": [
+        "Desktop Integration Center and enhanced Convergence Center reviewed at desktop and narrow sizes",
+        "Packages rebuilt and upgrade behavior verified",
+        "Controlled real-agent A/B/C/D experiments executed where supported",
+        "Physical KAMRUI and CyberGeek qualification completed",
+        "Real Muse integration demonstrated through a supported interface"
+      ],
+      "blockers": [
+        "Physical KAMRUI/CyberGeek access unavailable",
+        "No Codex/Claude Code/Freebuff CLI/Muse connector available on this host"
+      ],
+      "failed_approaches": [
+        "Write guessed configuration files for every detected client",
+        "Claim physical KAMRUI/CyberGeek qualification from CI or synthetic runs"
+      ],
+      "modified_files": [
+        "fracktal/convergence.py",
+        "fracktal/aiwg.py",
+        "fracktal/integrations.py",
+        "fracktal/identity.py",
+        "fracktal/lifecycle_contract.py",
+        "fracktal/onboarding.py",
+        "fracktal/product_cli.py",
+        "fracktal/desktop.py",
+        "fracktal/desktop_assets/views-integrations.js",
+        "fracktal/desktop_assets/views-convergence.js",
+        "mcp_server/server.py",
+        "tests/test_phase18b_universal.py",
+        "tests/test_phase18_convergence.py",
+        "benchmarks/phase18b/run_evaluations.py",
+        "benchmarks/phase18b/run_phase18b.py"
+      ],
+      "source_revision": "working-tree-phase18b",
+      "next_action": "Run independent read-only review using restore_session on this self-use database.",
+      "verification_recommended": []
+    },
+    "generated_at": 1798603804.3468583
+  },
+  "completion_at_seed": {
+    "recommend_completion": false,
+    "satisfied_criteria": 7,
+    "required_criteria": 12,
+    "remaining_tasks": [
+      "Complete criterion: Desktop Integration Center and enhanced Convergence Center reviewed at desktop and narrow sizes",
+      "Complete criterion: Packages rebuilt and upgrade behavior verified",
+      "Complete criterion: Controlled real-agent A/B/C/D experiments executed where supported",
+      "Complete criterion: Physical KAMRUI and CyberGeek qualification completed",
+      "Complete criterion: Real Muse integration demonstrated through a supported interface",
+      "Resolve blocker: Physical KAMRUI/CyberGeek access unavailable",
+      "Resolve blocker: No Codex/Claude Code/Freebuff CLI/Muse connector available on this host"
+    ],
+    "unresolved_blockers": [
+      "Physical KAMRUI/CyberGeek access unavailable",
+      "No Codex/Claude Code/Freebuff CLI/Muse connector available on this host"
+    ]
+  },
+  "subagent_review": {
+    "performed": true,
+    "independent_read_only": true,
+    "session_agent_id": "freebuff-reviewer",
+    "date": "2026-12-30",
+    "restore_command": "python -m fracktal.cli lifecycle restore-session --project-id phase18b-development --task \"Independent Phase 18B review\" --agent-id freebuff-reviewer --db \"C:/Users/goryg/AppData/Local/Temp/fracktal-phase18b-selfuse.sqlite\"",
+    "has_checkpoint": true,
+    "completion_satisfied_at_review": 7,
+    "completion_required_at_review": 12,
+    "files_changed_by_reviewer": [],
+    "defects_found": 10,
+    "defects_fixed": 10,
+    "findings_fixed": [
+      "Idempotency ignored changed inputs and explicit-key reuse could hide stale evidence. Fixed with effective input hashing and regression test.",
+      "Branch isolation was not wired into lifecycle CLI/MCP/hooks/config. Wired with scoped project id and regression test.",
+      "Root .txt files such as requirements.txt were treated as documentation-only. Fixed with docs-path/special-name predicate and regression test.",
+      "AIWG dry-run disconnect deleted files. Fixed to plan only and regression test added.",
+      "AIWG diagnostics hardcoded successful sync/checks. Fixed to inspect real manifest and artifact status.",
+      "Generic 'fracktal' substring marked client config as configured. Fixed with parsed JSON/TOML/instruction/hook/manifest checks and regression test.",
+      "Hardcoded host-specific notes and ambiguous Freebuff detection. Fixed to neutral notes and Freebuff-specific markers.",
+      "Missing project-dir validation and mapping conflict checks. Added validation, mapping registration and desktop conflict rejection.",
+      "Non-verification outcomes were not consistently idempotent/visible as decisions. Fixed decisions table insertion and idempotency.",
+      "restore_session omitted checkpoints created by another agent id from the working set. Fixed."
+    ],
+    "valid_remaining_limits_noted": [
+      "Skills installation not implemented.",
+      "Additional clients are discovery-only.",
+      "Evaluations are synthetic from one generator.",
+      "No controlled cross-provider experiments, token telemetry, real Muse connector or physical hardware qualification.",
+      "Docs, packaging checks and final CI were pending at review time; completed or tracked in the final report."
+    ]
+  },
+  "final_verification": {
+    "local_targeted_tests": "python -m pytest tests/test_phase18b_universal.py tests/test_phase18_convergence.py -q -> 28 passed in 26.76s",
+    "upgrade_test": "tests/test_phase13_hardening.py::test_schema_version_bump_backs_up_old_database passed locally",
+    "benchmarks_refreshed_after_fixes": true,
+    "desktop_screenshots_captured": 8,
+    "desktop_console_errors": 0,
+    "local_release_artifacts_built": true,
+    "local_windows_exe_built": false,
+    "final_ci_status": "success",
+    "final_ci_run": 52678642140,
+    "final_ci_commit": "ff82a7f",
+    "final_ci_test_counts": "231 passed, 1 skipped per config (Ubuntu/Windows 3.11 and 3.12); 5/5 jobs success",
+    "windows_artifacts_sha256": {
+      "fracktal.exe": "b315eedb079d25174abaa3b321c7a72b5e9c17baf467ea282bc86a4d6d3bf6a0",
+      "Fracktal-Setup-0.1.0-beta.3.exe": "a035f6ccc88a76c09d31568da70d43484bb71cf1656be56c586b65ce983dac96",
+      "Fracktal-0.1.0-beta.3-windows-x64-portable.zip": "01a4072cd0721b519fc964d5ad27668b0d9dbcc8894881482f71cf8033725264"
+    }
+  },
+  "completion_after_review": {
+    "satisfied_criteria": 9,
+    "required_criteria": 12,
+    "remaining_criteria": [
+      "Controlled real-agent A/B/C/D experiments executed where supported",
+      "Physical KAMRUI and CyberGeek qualification completed",
+      "Real Muse integration demonstrated through a supported interface"
+    ],
+    "note": "Desktop screenshots/review and packaging/upgrade criteria verified by captured screenshots, CI run 52678642140 and local upgrade test; remaining three are environmental blockers. Evidence is in phase18b_acceptance_report.md, not re-seeded into the temporary database."
+  }
+}
