@@ -1,0 +1,182 @@
+{
+  "phase": "18B",
+  "generated_at": 1798603573.1108146,
+  "context_compiler": {
+    "fixture": {
+      "capabilities": 4,
+      "files": 8,
+      "token_estimator": "fracktal.codec.estimate_tokens"
+    },
+    "cold_ms": 48.29,
+    "warm_median_ms": 1.2,
+    "warm_p95_ms": 1.87,
+    "other_task_uncached_median_ms": 44.14,
+    "standard_context_median_ms": 13.85,
+    "warm_vs_standard_speedup": 11.53,
+    "estimated_tokens": 254,
+    "standard_estimated_tokens": 155,
+    "critical_items": {
+      "objective": true,
+      "blocker": true,
+      "verified_capability": true,
+      "failed_approach": true,
+      "recommendation": true
+    },
+    "critical_items_retained": 5,
+    "critical_items_total": 5,
+    "budget_sweep": [
+      {
+        "budget": 200,
+        "used_tokens": 188,
+        "critical_retained": 3,
+        "truncated": false
+      },
+      {
+        "budget": 400,
+        "used_tokens": 254,
+        "critical_retained": 3,
+        "truncated": false
+      },
+      {
+        "budget": 800,
+        "used_tokens": 254,
+        "critical_retained": 3,
+        "truncated": false
+      },
+      {
+        "budget": 1600,
+        "used_tokens": 254,
+        "critical_retained": 3,
+        "truncated": false
+      }
+    ],
+    "cache_generation": {
+      "before": 22,
+      "after": 25,
+      "invalidated_after_write": true
+    },
+    "target_below_25ms_warm_met": true,
+    "note": "Latency measured on this host, fixture size only. Token counts are Fracktal estimates, not provider token telemetry."
+  },
+  "predictive_preparation": {
+    "strategy": "stage-and-capability heuristic; no external model, no background thread",
+    "predicted_tasks": [
+      "Revalidate capability-0",
+      "Verify capability-3"
+    ],
+    "prepared_contexts": 2,
+    "cache_hit": true,
+    "prediction_accuracy": 0.5,
+    "wasted_preparations": 1,
+    "elapsed_ms": 92.43,
+    "db_bytes_before": 1238616,
+    "db_bytes_after": 1238616,
+    "bounded": true,
+    "cancellable": true,
+    "note": "Simulated request sequence in one process; no background prefetch is enabled by default because it did not show a clear net benefit in this fixture.",
+    "enabled_by_default": false
+  },
+  "creative_workflow": {
+    "real_muse_connector": false,
+    "mechanism": "scripted multi-session workflow through Fracktal CLI/MCP APIs; no Muse installation or supported connector was found",
+    "session_1_handoff_created": true,
+    "session_2_restored_checkpoint": false,
+    "session_2_context_tokens": 187,
+    "repeated_instructions_avoided_in_script": [
+      "agent received approved script and captions from mission/evidence",
+      "previous rejected photorealistic direction appeared in failed approaches"
+    ],
+    "failed_approach_warning_triggered": true,
+    "approved_assets_preserved": true,
+    "unnecessary_regeneration_measured": "not measured against real Muse; scripted state shows approved evidence stayed valid",
+    "completion_recommended": true,
+    "satisfied_criteria": 4,
+    "required_criteria": 4,
+    "remaining_tasks": [],
+    "revision_count": 1,
+    "time_to_accepted_completion": "not applicable: scripted API workflow, not timed human/Muse production"
+  },
+  "integration_discovery": {
+    "discovery_read_only": true,
+    "detected_in_controlled_home": [
+      "codex",
+      "claude_code",
+      "aiwg",
+      "muse"
+    ],
+    "clients": {
+      "codex": {
+        "installed": true,
+        "state": "supported",
+        "auto_configurable": true
+      },
+      "claude_code": {
+        "installed": true,
+        "state": "supported",
+        "auto_configurable": true
+      },
+      "freebuff": {
+        "installed": false,
+        "state": "not_installed",
+        "auto_configurable": true
+      },
+      "cursor": {
+        "installed": false,
+        "state": "not_installed",
+        "auto_configurable": true
+      },
+      "aiwg": {
+        "installed": true,
+        "state": "supported",
+        "auto_configurable": true
+      },
+      "muse": {
+        "installed": true,
+        "state": "partial",
+        "auto_configurable": false
+      },
+      "gemini_cli": {
+        "installed": false,
+        "state": "not_installed",
+        "auto_configurable": false
+      },
+      "opencode": {
+        "installed": false,
+        "state": "not_installed",
+        "auto_configurable": false
+      },
+      "cline": {
+        "installed": false,
+        "state": "not_installed",
+        "auto_configurable": false
+      },
+      "roo_code": {
+        "installed": false,
+        "state": "not_installed",
+        "auto_configurable": false
+      },
+      "continue": {
+        "installed": false,
+        "state": "not_installed",
+        "auto_configurable": false
+      },
+      "github_copilot": {
+        "installed": false,
+        "state": "not_installed",
+        "auto_configurable": false
+      },
+      "generic": {
+        "installed": false,
+        "state": "not_installed",
+        "auto_configurable": true
+      }
+    }
+  },
+  "identity": "06ea9af100bc881ffe39b585",
+  "limitations": [
+    "Context latency is host-specific and fixture-specific.",
+    "Predictive preparation is simulated in-process and disabled by default.",
+    "Creative workflow is scripted through Fracktal APIs, not a real Muse integration.",
+    "Estimated tokens are not provider token telemetry."
+  ]
+}

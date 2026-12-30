@@ -836,6 +836,139 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
 
         return _dumps(cg.evaluate_scope_change(active_store, project_id, proposal))
 
+    # ------------------------------------------------------------------
+    # Phase 18B: consolidated agent lifecycle contract
+    # ------------------------------------------------------------------
+
+    @server.tool()
+    def begin_task(
+        project_id: str,
+        task: str,
+        token_budget: int = 900,
+        agent_id: Optional[str] = None,
+        session_id: Optional[str] = None,
+        project_dir: Optional[str] = None,
+        isolate_branch: bool = False,
+    ) -> str:
+        """Before work: one bounded task-specific intelligence package (mission, constraints, verified work, failures, changes, next action)."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
+        from fracktal import lifecycle_contract as lc
+        return _dumps(lc.begin_task(active_store, project_id, task, token_budget=token_budget, agent_id=agent_id, session_id=session_id, project_dir=project_dir, isolate_branch=isolate_branch))
+
+    @server.tool()
+    def assess_work(project_id: str, proposal: str, agent_id: Optional[str] = None, project_dir: Optional[str] = None, isolate_branch: bool = False) -> str:
+        """Before implementation: check duplicate capability, reopened decision, failed approach and scope expansion. Advisory only."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
+        from fracktal import lifecycle_contract as lc
+        return _dumps(lc.assess_work(active_store, project_id, proposal, agent_id=agent_id, project_dir=project_dir, isolate_branch=isolate_branch))
+
+    @server.tool()
+    def record_outcome(
+        project_id: str,
+        outcome_type: str = "verification",
+        capability: Optional[str] = None,
+        result: str = "passed",
+        summary: str = "",
+        test_name: Optional[str] = None,
+        files: Optional[Dict[str, str]] = None,
+        dependencies: Optional[Dict[str, Any]] = None,
+        config: Optional[Dict[str, Any]] = None,
+        environment: Optional[Dict[str, Any]] = None,
+        acceptance_criteria: Optional[List[str]] = None,
+        source_revision: Optional[str] = None,
+        provenance: str = "",
+        idempotency_key: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        approach: Optional[str] = None,
+        observed_failure: Optional[str] = None,
+        viable_if: str = "",
+        evidence: Optional[List[str]] = None,
+        root_cause: str = "",
+        project_dir: Optional[str] = None,
+        isolate_branch: bool = False,
+    ) -> str:
+        """During work: idempotently record verification evidence, a failed approach, a decision or progress."""
+        denied = _permission_check(project_id, "write")
+        if denied:
+            return denied
+        from fracktal import lifecycle_contract as lc
+        return _dumps(lc.record_outcome(
+            active_store, project_id, outcome_type=outcome_type, capability=capability,
+            result=result, summary=summary, test_name=test_name, files=files,
+            dependencies=dependencies, config=config, environment=environment,
+            acceptance_criteria=acceptance_criteria, source_revision=source_revision,
+            provenance=provenance, idempotency_key=idempotency_key, agent_id=agent_id,
+            approach=approach, observed_failure=observed_failure, viable_if=viable_if,
+            evidence=evidence, root_cause=root_cause, project_dir=project_dir,
+            isolate_branch=isolate_branch,
+        ))
+
+    @server.tool()
+    def assess_change_impact(project_id: str, project_dir: Optional[str] = None, isolate_branch: bool = False) -> str:
+        """Before verification: which capabilities and evidence changed or need revalidation."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
+        from fracktal import lifecycle_contract as lc
+        return _dumps(lc.assess_change_impact(active_store, project_id, project_dir=project_dir, isolate_branch=isolate_branch))
+
+    @server.tool()
+    def recommend_verification(project_id: str, project_dir: Optional[str] = None, isolate_branch: bool = False) -> str:
+        """Before verification: targeted tests, conservative fallbacks and tests avoided."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
+        from fracktal import lifecycle_contract as lc
+        return _dumps(lc.recommend_verification(active_store, project_id, project_dir=project_dir, isolate_branch=isolate_branch))
+
+    @server.tool()
+    def assess_completion(project_id: str, project_dir: Optional[str] = None, isolate_branch: bool = False) -> str:
+        """Before finishing: satisfied and outstanding acceptance criteria, blockers, stages and next action."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
+        from fracktal import lifecycle_contract as lc
+        return _dumps(lc.assess_completion(active_store, project_id, project_dir=project_dir, isolate_branch=isolate_branch))
+
+    @server.tool()
+    def create_handoff(
+        project_id: str,
+        summary: str,
+        session_id: Optional[str] = None,
+        agent_id: Optional[str] = None,
+        unfinished_tasks: Optional[List[str]] = None,
+        modified_files: Optional[List[str]] = None,
+        next_action: str = "",
+        source_revision: Optional[str] = None,
+        project_dir: Optional[str] = None,
+        isolate_branch: bool = False,
+    ) -> str:
+        """At session end: preserve compact handoff and checkpoint for the next agent."""
+        denied = _permission_check(project_id, "write")
+        if denied:
+            return denied
+        from fracktal import lifecycle_contract as lc
+        return _dumps(lc.create_handoff(
+            active_store, project_id, summary=summary, session_id=session_id,
+            agent_id=agent_id, unfinished_tasks=unfinished_tasks,
+            modified_files=modified_files, next_action=next_action,
+            source_revision=source_revision, project_dir=project_dir,
+            isolate_branch=isolate_branch,
+        ))
+
+    @server.tool()
+    def restore_session(project_id: str, task: str = "", token_budget: int = 900, agent_id: Optional[str] = None, project_dir: Optional[str] = None, isolate_branch: bool = False) -> str:
+        """At session start: latest checkpoint, working set and task-specific intelligence."""
+        denied = _permission_check(project_id, "read")
+        if denied:
+            return denied
+        from fracktal import lifecycle_contract as lc
+        return _dumps(lc.restore_session(active_store, project_id, task=task, token_budget=token_budget, agent_id=agent_id, project_dir=project_dir, isolate_branch=isolate_branch))
+
     @server.tool()
     def compact_memory(
         project_id: str,

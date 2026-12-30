@@ -1,0 +1,179 @@
+{
+  "phase": "18B",
+  "generated_at": 1798603562.3035233,
+  "invalidation": {
+    "scenario_count": 112,
+    "corpus_type": "deterministic synthetic labeled scenarios with development/held-out split and negative controls",
+    "validity_classification": {
+      "total": 112,
+      "true_positive": 98,
+      "false_positive": 0,
+      "true_negative": 14,
+      "false_negative": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "accuracy": 1.0,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.0
+    },
+    "dev_split": {
+      "total": 56,
+      "true_positive": 56,
+      "false_positive": 0,
+      "true_negative": 0,
+      "false_negative": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "accuracy": 1.0,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.0
+    },
+    "held_out_split": {
+      "total": 56,
+      "true_positive": 42,
+      "false_positive": 0,
+      "true_negative": 14,
+      "false_negative": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "accuracy": 1.0,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.0
+    },
+    "verification_safety": {
+      "necessary_verification_cases": 98,
+      "necessary_verification_preserved": 98,
+      "missed_necessary_verification": 0,
+      "avoidable_verification_cases": 14,
+      "unnecessary_recommendations_among_negative_controls": 0,
+      "full_campaigns_triggered": 26,
+      "note": "A full verification campaign counts as a verification recommendation for necessary cases and is reported separately for negative controls."
+    },
+    "category_summary": {
+      "build_configuration": {
+        "count": 8,
+        "validity_correct": 8,
+        "verification_correct": 8
+      },
+      "cross_platform_difference": {
+        "count": 6,
+        "validity_correct": 6,
+        "verification_correct": 6
+      },
+      "deleted_file": {
+        "count": 8,
+        "validity_correct": 8,
+        "verification_correct": 8
+      },
+      "dependency_version": {
+        "count": 8,
+        "validity_correct": 8,
+        "verification_correct": 8
+      },
+      "direct_source_change": {
+        "count": 10,
+        "validity_correct": 10,
+        "verification_correct": 10
+      },
+      "environment": {
+        "count": 8,
+        "validity_correct": 8,
+        "verification_correct": 8
+      },
+      "generated_file": {
+        "count": 6,
+        "validity_correct": 6,
+        "verification_correct": 6
+      },
+      "incomplete_dependency_info": {
+        "count": 6,
+        "validity_correct": 6,
+        "verification_correct": 6
+      },
+      "previously_invalidated": {
+        "count": 4,
+        "validity_correct": 4,
+        "verification_correct": 4
+      },
+      "renamed_file": {
+        "count": 6,
+        "validity_correct": 6,
+        "verification_correct": 6
+      },
+      "requirements_change": {
+        "count": 8,
+        "validity_correct": 8,
+        "verification_correct": 8
+      },
+      "security_sensitive": {
+        "count": 6,
+        "validity_correct": 6,
+        "verification_correct": 6
+      },
+      "superseded_verification": {
+        "count": 4,
+        "validity_correct": 4,
+        "verification_correct": 4
+      },
+      "test_implementation_change": {
+        "count": 6,
+        "validity_correct": 6,
+        "verification_correct": 6
+      },
+      "transitive_dependency": {
+        "count": 8,
+        "validity_correct": 8,
+        "verification_correct": 8
+      },
+      "unrelated_documentation_change": {
+        "count": 10,
+        "validity_correct": 10,
+        "verification_correct": 10
+      }
+    },
+    "mismatches": [],
+    "elapsed_ms": 14417.2
+  },
+  "loops": {
+    "scenario_count": 124,
+    "positive_scenarios": 64,
+    "negative_scenarios": 60,
+    "corpus_type": "deterministic synthetic labeled scenarios with dev/held-out split and negative controls; includes repeated audits/implementation/failed approaches/decisions/scope/cross-agent/creative and legitimate work controls",
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_positive_rate": 0.0,
+    "false_negative_rate": 0.0,
+    "accuracy": 1.0,
+    "confusion": {
+      "true_positive": 64,
+      "false_positive": 0,
+      "true_negative": 60,
+      "false_negative": 0
+    },
+    "dev_split": {
+      "total": 62,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "held_out_split": {
+      "total": 62,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "detection_latency_ms": {
+      "median": 26.11,
+      "p95": 259.77,
+      "max": 296.75,
+      "note": "Includes seeding synthetic records in this evaluation harness; detection-only latency is lower."
+    },
+    "intervention_overhead_note": "Each positive scenario returns advisory findings; no agent task was blocked. Intervention usefulness requires human/agent rating and is reported separately in self-use observations.",
+    "all_advisory_and_non_blocking": true,
+    "mismatches": [],
+    "elapsed_ms": 7679.8
+  },
+  "limitations": [
+    "Corpora are deterministic synthetic scenarios, not live agent trajectories.",
+    "Missed necessary verification is reported separately because it is more serious than an extra test.",
+    "Stored content is treated as untrusted data by Fracktal."
+  ]
+}

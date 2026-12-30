@@ -55,6 +55,7 @@ STATIC_FILES = {
     "views-intel.js": "application/javascript; charset=utf-8",
     "views-diag.js": "application/javascript; charset=utf-8",
     "views-convergence.js": "application/javascript; charset=utf-8",
+    "views-integrations.js": "application/javascript; charset=utf-8",
     "diag.css": "text/css; charset=utf-8",
     "style.css": "text/css; charset=utf-8",
     "logo.svg": "image/svg+xml",
@@ -789,18 +790,123 @@ class DesktopApp:
         store = self.store()
         summary = cg.project_convergence_summary(store, project_id)
         try:
+            from . import identity as identity_mod
+
             cfg = self.config()
             project_dir = None
             for path, pid in (cfg.get("projects") or {}).items():
                 if pid == project_id:
                     project_dir = path
                     break
-            summary["aiwg"] = aiwg_mod.integration_status(
-                store, project_id, project_dir or os.getcwd()
-            )
+            root = project_dir or os.getcwd()
+            summary["aiwg"] = aiwg_mod.integration_status(store, project_id, root)
+            summary["identity"] = identity_mod.resolve_project_identity(root, config=cfg)
+            checkpoints = store.list_checkpoints(project_id, limit=1)
+            latest = checkpoints[0] if checkpoints else None
+            summary["active_task"] = {
+                "summary": latest.get("summary"), "agent_id": latest.get("agent_id"),
+                "next_action": (latest.get("state") or {}).get("next_action"),
+                "created_at": latest.get("created_at"),
+            } if latest else None
+            timeline = []
+            with store._read() as conn:
+                for row in conn.execute(
+                    "SELECT action, agent_id, detail, created_at FROM audit_log WHERE project_id = ? ORDER BY created_at DESC LIMIT 20",
+                    (project_id,),
+                ).fetchall():
+                    timeline.append({"kind": row["action"], "source": "audit_log", "agent_id": row["agent_id"], "detail": str(row["detail"] or "")[:140], "created_at": row["created_at"]})
+                for row in conn.execute(
+                    "SELECT event_type, agent_id, summary, created_at FROM events WHERE project_id = ? ORDER BY created_at DESC LIMIT 20",
+                    (project_id,),
+                ).fetchall():
+                    timeline.append({"kind": row["event_type"], "source": "events", "agent_id": row["agent_id"], "detail": (row["summary"] or "")[:140], "created_at": row["created_at"]})
+            timeline.sort(key=lambda t: t.get("created_at") or 0, reverse=True)
+            summary["activity_timeline"] = timeline[:25]
+            summary["timeline_source"] = "stored Fracktal records only; no demonstration or live socket events"
         except Exception as exc:  # pragma: no cover - defensive
             summary["aiwg"] = {"error": str(exc)}
         return summary
+
+    # -- API: Integration Center --------------------------------------
+    def _integration_context(self, body_or_query: Optional[Dict[str, Any]] = None, project_id: Optional[str] = None) -> Tuple[str, str]:
+        payload = body_or_query or {}
+        cfg = self.config()
+        pid = project_id or str(payload.get("project_id") or self.default_project_id or "")
+        project_dir = str(payload.get("project_dir") or "").strip()
+        if not project_dir:
+            for path, mapped in (cfg.get("projects") or {}).items():
+                if mapped == pid:
+                    project_dir = path
+                    break
+        if not pid and project_dir:
+            pid = (cfg.get("projects") or {}).get(project_dir, Path(project_dir).name)
+        if not project_dir:
+            project_dir = os.getcwd()
+        if not pid:
+            pid = Path(project_dir).name or "default"
+        return pid, str(Path(project_dir).expanduser().resolve())
+
+    def integrations_view(self, project_id: Optional[str] = None, project_dir: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+        from . import aiwg as aiwg_mod
+        from . import identity as identity_mod
+        from . import integrations as integrations_mod
+
+        cfg = self.config()
+        pid, root = self._integration_context({"project_id": project_id, "project_dir": project_dir}, project_id)
+        mapped = (cfg.get("projects") or {}).get(root)
+        if mapped and project_id and mapped != project_id:
+            raise ValueError(f"Project directory is mapped to '{mapped}', not '{project_id}'.")
+        store = self.store()
+        data = integrations_mod.integrations_status(project_dir=root, project_id=pid, store=store)
+        data["project_id"] = pid
+        data["db_path"] = str(resolve_db_path(cfg, explicit=self.explicit_db_path))
+        data["identity"] = identity_mod.resolve_project_identity(root, explicit_id=pid, config=cfg)
+        data["aiwg"] = aiwg_mod.integration_status(store, pid, root)
+        data["contract"] = integrations_mod.universal_integration_contract()
+        data["discovery_is_read_only"] = True
+        return data
+
+    def integrations_action(self, action: str, body: Dict[str, Any]) -> Dict[str, Any]:
+        from . import integrations as integrations_mod
+
+        client = str(body.get("client") or "").strip()
+        if not client or client not in integrations_mod.CLIENT_SPECS:
+            raise ValueError(f"Unknown or missing client. Supported: {', '.join(integrations_mod.CLIENT_SPECS)}")
+        cfg = self.config()
+        pid, root = self._integration_context(body)
+        root_path = Path(root)
+        if not root_path.exists() or not root_path.is_dir():
+            raise ValueError(f"Project directory does not exist: {root}")
+        mapped = (cfg.get("projects") or {}).get(str(root_path))
+        supplied_pid = str(body.get("project_id") or "").strip()
+        if mapped and supplied_pid and mapped != supplied_pid:
+            raise ValueError(f"Project directory is mapped to '{mapped}', not '{supplied_pid}'.")
+        db_path = resolve_db_path(cfg, explicit=self.explicit_db_path)
+        store = self.store()
+        if action == "connect":
+            result = integrations_mod.integrate_client(
+                client, project_dir=root_path, project_id=pid, db_path=db_path, store=store,
+                hooks=bool(body.get("hooks", True)), instructions=bool(body.get("instructions", True)),
+                dry_run=bool(body.get("dry_run", False)), confirm=bool(body.get("confirm", False)),
+            )
+            if result.get("ok") and not body.get("dry_run"):
+                from .config import save_config
+                cfg.setdefault("projects", {})[str(root_path)] = pid
+                save_config(cfg)
+            return result
+        if action == "disconnect":
+            return integrations_mod.disconnect_client(client, project_dir=root_path, dry_run=bool(body.get("dry_run", False)))
+        if action == "repair":
+            return integrations_mod.repair_client(
+                client, project_dir=root_path, project_id=pid, db_path=db_path, store=store,
+                dry_run=bool(body.get("dry_run", False)), confirm=bool(body.get("confirm", False)),
+            )
+        if action == "doctor":
+            return integrations_mod.integration_doctor(
+                project_dir=root_path, project_id=pid, db_path=db_path, store=store,
+                clients=[client], probe=bool(body.get("probe", False)),
+            )
+        raise ValueError(f"Unknown integration action: {action}")
 
     def convergence_override(self, body: Dict[str, Any]) -> Dict[str, Any]:
         intervention_id = str(body.get("intervention_id") or "").strip()
@@ -1213,6 +1319,14 @@ class DesktopHandler(BaseHTTPRequestHandler):
                 self._json(200, app.fractal_record(project_id, record_id))
             except ValueError as exc:
                 self._error(404 if "not found" in str(exc).lower() else 400, str(exc))
+            return
+        if method == "GET" and rest == ["integrations"]:
+            pid = (query.get("project_id") or [None])[0] or app.default_project_id
+            pdir = (query.get("project_dir") or [None])[0]
+            self._json(200, app.integrations_view(pid, pdir))
+            return
+        if method == "POST" and len(rest) == 2 and rest[0] == "integrations" and rest[1] in {"connect", "disconnect", "repair", "doctor"}:
+            self._json(200, app.integrations_action(rest[1], self._body_json()))
             return
         if method == "GET" and rest == ["convergence"]:
             project_id = (query.get("project_id") or [""])[0]

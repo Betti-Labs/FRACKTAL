@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -46,9 +47,16 @@ def _resolve_project(payload: Dict[str, Any], explicit: Optional[str], cfg: Dict
         return explicit
     cwd = payload.get("cwd") or payload.get("workspace") or str(Path.cwd())
     mapped = project_for_path(cwd, cfg)
-    if mapped:
-        return mapped
-    return default_project_id(cwd)
+    base = mapped or default_project_id(cwd)
+    isolate = bool((cfg.get("identity") or {}).get("isolate_branches")) or os.getenv("FRACKTAL_ISOLATE_BRANCH", "").lower() in {"1", "true", "yes"}
+    if isolate:
+        try:
+            from .identity import resolve_project_identity
+            ident = resolve_project_identity(cwd, explicit_id=base, isolate_branch=True, config=cfg)
+            return ident["branch_project_id"]
+        except Exception:
+            return base
+    return base
 
 
 def _format_start_output(client: str, text: str) -> str:

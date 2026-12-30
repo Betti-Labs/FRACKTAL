@@ -46,7 +46,16 @@ def discover_aiwg(root: Path | str) -> Optional[Path]:
     return None
 
 
-def _iter_artifacts(aiwg_dir: Path) -> Iterable[Path]:
+ROOT_INSTRUCTION_FILES = ("AIWG.md", "WORKSPACE.md")
+
+
+def _iter_artifact_paths(aiwg_dir: Path) -> Iterable[tuple[str, Path]]:
+    """Yield (stable relative id, path) for .aiwg artifacts and root instructions.
+
+    Root AIWG.md/WORKSPACE.md are read-only project instructions owned by the
+    project/AIWG, not by Fracktal. They get a project-root/ prefix so their
+    identity cannot collide with files inside .aiwg/.
+    """
     for path in sorted(aiwg_dir.rglob("*")):
         if not path.is_file():
             continue
@@ -58,6 +67,16 @@ def _iter_artifacts(aiwg_dir: Path) -> Iterable[Path]:
             continue
         if path.stat().st_size > MAX_ARTIFACT_BYTES:
             continue
+        yield rel.as_posix(), path
+    project_root = aiwg_dir.parent
+    for name in ROOT_INSTRUCTION_FILES:
+        candidate = project_root / name
+        if candidate.is_file() and candidate.stat().st_size <= MAX_ARTIFACT_BYTES:
+            yield f"project-root/{name}", candidate
+
+
+def _iter_artifacts(aiwg_dir: Path) -> Iterable[Path]:
+    for _rel, path in _iter_artifact_paths(aiwg_dir):
         yield path
 
 
@@ -102,8 +121,7 @@ def import_aiwg(
     imported: List[str] = []
     skipped = 0
     seen: set = set()
-    for path in _iter_artifacts(directory):
-        rel = path.relative_to(directory).as_posix()
+    for rel, path in _iter_artifact_paths(directory):
         seen.add(rel)
         try:
             content = path.read_text(encoding="utf-8", errors="replace")
@@ -114,7 +132,9 @@ def import_aiwg(
         if before and before.get("sha256") == digest:
             skipped += 1
             continue
-        tags = ["aiwg"] + [part for part in Path(rel).parts[:-1]]
+        is_root = rel.startswith("project-root/")
+        tags = ["aiwg", "root-instruction" if is_root else "artifact"] + [part for part in Path(rel).parts[:-1]]
+        owner = "aiwg-root-instructions" if is_root else "aiwg"
         store.store_memory(
             content=content,
             tags=tags,
@@ -124,18 +144,42 @@ def import_aiwg(
             event_type="artifact",
             source="aiwg",
             path=rel,
-            summary=f"AIWG artifact: {rel}",
-            extra_metadata={"aiwg_path": rel, "aiwg_sha256": digest},
+            summary=f"AIWG {'root instruction' if is_root else 'artifact'}: {rel}",
+            extra_metadata={
+                "aiwg_path": rel, "aiwg_sha256": digest, "owner": owner,
+                "ownership": "read-only imported project state; AIWG/project owns the source file",
+                "revision": digest[:16],
+            },
             agent_id=agent_id,
         )
         imported.append(rel)
     missing = [rel for rel in existing if rel not in seen]
+    current_hashes: Dict[str, str] = {}
+    for rel, path in _iter_artifact_paths(directory):
+        try:
+            current_hashes[rel] = sha256_text(path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+    renamed = []
+    for old_rel in missing:
+        old_sha = (existing.get(old_rel) or {}).get("sha256")
+        for new_rel, new_sha in current_hashes.items():
+            if new_rel in existing:
+                continue
+            if old_sha and old_sha == new_sha:
+                renamed.append({"from": old_rel, "to": new_rel})
+                break
+    deleted = [old for old in missing if old not in {r["from"] for r in renamed}]
     return {
         "aiwg_dir": str(directory),
         "imported": imported,
         "skipped": skipped,
         "missing_since_last_import": missing,
+        "renamed": renamed,
+        "deleted": deleted,
+        "root_instructions": [rel for rel in seen if rel.startswith("project-root/")],
         "total_scanned": len(seen),
+        "pending_new": sorted(r for r in current_hashes if r not in existing),
     }
 
 
@@ -148,8 +192,7 @@ def status(
     existing = _imported_index(store, project_id)
     current: Dict[str, str] = {}
     if directory.is_dir():
-        for path in _iter_artifacts(directory):
-            rel = path.relative_to(directory).as_posix()
+        for rel, path in _iter_artifact_paths(directory):
             try:
                 current[rel] = sha256_text(path.read_text(encoding="utf-8", errors="replace"))
             except OSError:
@@ -158,6 +201,15 @@ def status(
     changed = [rel for rel, digest in current.items() if rel in existing and existing[rel].get("sha256") != digest]
     new = [rel for rel in current if rel not in existing]
     missing = [rel for rel in existing if rel not in current]
+    renamed = []
+    remaining_missing = []
+    for old_rel in missing:
+        old_sha = (existing.get(old_rel) or {}).get("sha256")
+        match = next((rel for rel in new if old_sha and current.get(rel) == old_sha), None)
+        if match:
+            renamed.append({"from": old_rel, "to": match})
+        else:
+            remaining_missing.append(old_rel)
     return {
         "aiwg_dir": str(directory),
         "exists": directory.is_dir(),
@@ -166,7 +218,11 @@ def status(
         "unchanged": unchanged,
         "changed": changed,
         "new": new,
-        "missing": missing,
+        "missing": remaining_missing,
+        "deleted": remaining_missing,
+        "renamed": renamed,
+        "root_instructions_tracked": [rel for rel in current if rel.startswith("project-root/")],
+        "ownership": "AIWG owns .aiwg artifacts and root AIWG.md/WORKSPACE.md; Fracktal imports read-only copies and writes only .aiwg/fracktal/",
     }
 
 
@@ -331,7 +387,8 @@ def integration_status(
         "artifacts": artifact_status,
         "supported_capabilities": [
             "incremental artifact import",
-            "artifact change status",
+            "project-root AIWG.md and WORKSPACE.md instruction import",
+            "revision/hash change, rename and deletion status",
             "working-set export",
             "mission and capability context from Fracktal",
         ],

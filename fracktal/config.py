@@ -61,6 +61,9 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "allow_delete": False,
     },
     "projects": {},
+    "identity": {
+        "isolate_branches": False,
+    },
     "desktop": {
         "host": "127.0.0.1",
         "port": 8787,
@@ -105,9 +108,12 @@ def validate_config(config: Dict[str, Any]) -> List[str]:
     problems: List[str] = []
     if not isinstance(config, dict):
         return ["config is not a JSON object"]
-    for section in ("storage", "compression", "retention", "context", "agent_permissions", "projects", "desktop"):
+    for section in ("storage", "compression", "retention", "context", "agent_permissions", "projects", "identity", "desktop"):
         if section in config and not isinstance(config[section], dict):
             problems.append(f"'{section}' must be an object")
+    identity_cfg = config.get("identity") or {}
+    if "isolate_branches" in identity_cfg and not isinstance(identity_cfg.get("isolate_branches"), bool):
+        problems.append("identity.isolate_branches must be true or false")
     compression = config.get("compression") or {}
     level = compression.get("level", 3)
     if not isinstance(level, int) or not 1 <= level <= 22:

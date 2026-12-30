@@ -17,9 +17,11 @@ is incomplete, the engine falls back to conservative revalidation.
 
 from __future__ import annotations
 
+import copy
 import difflib
 import json
 import re
+import threading
 import time
 import uuid
 from collections import Counter, defaultdict
@@ -53,6 +55,72 @@ STOPWORDS = {
     "do", "does", "did", "not", "no", "yes", "using", "use", "via", "about",
 }
 TOKEN_RE = re.compile(r"[a-z0-9_./:-]+")
+
+# Generation-scoped caches: writes bump Fracktal's write_generation, so cached
+# intelligence cannot outlive the state it was built from.
+_CONTEXT_CACHE: Dict[Any, Any] = {}
+_CACHE_LOCK = threading.Lock()
+_CACHE_LIMIT = 64
+
+
+def _store_generation(store) -> int:
+    try:
+        return int(store.write_generation())
+    except Exception:
+        return -1
+
+
+def clear_context_cache() -> None:
+    with _CACHE_LOCK:
+        _CONTEXT_CACHE.clear()
+
+
+def _is_documentation_path(path: str) -> bool:
+    """Only prose documentation is non-impacting. Root .txt config files such as
+    requirements.txt/constraints.txt are NOT documentation and force fallback."""
+    p = str(path or "").replace("\\", "/").lower()
+    if not p:
+        return False
+    parts = p.split("/")
+    in_docs_dir = parts[0] in {"docs", "doc", "documentation"} or "docs" in parts[:-1] or "documentation" in parts[:-1]
+    if p.endswith((".md", ".markdown", ".rst", ".adoc")):
+        return in_docs_dir or len(parts) == 1 or p.startswith(("docs/", "doc/"))
+    if p.endswith(".txt"):
+        name = parts[-1]
+        if in_docs_dir:
+            return True
+        return len(parts) == 1 and name.startswith(("readme", "license", "licence", "changelog", "notice", "authors"))
+    return False
+
+
+def _criteria_context(store, project_id: str) -> Dict[str, Any]:
+    mission = get_mission(store, project_id)
+    ids, texts = set(), set()
+    for i, c in enumerate(mission.get("acceptance_criteria") or []):
+        ids.add(_criterion_id(c, i))
+        text = _normalize_space(_criterion_text(c))
+        if text:
+            texts.add(text)
+    return {"ids": ids, "texts": texts, "count": len(mission.get("acceptance_criteria") or [])}
+
+
+def _criterion_matches(value: Any, criteria: Dict[str, Any]) -> bool:
+    v = _normalize_space(value)
+    if not v:
+        return True
+    return v in criteria["ids"] or v in criteria["texts"]
+
+
+def _severity_for(kind: str, confidence: float, occurrences: int) -> str:
+    if kind in {"repeated_audit_unchanged", "repeated_failed_approach"}:
+        return "strong_evidence_of_repeated_work" if confidence >= 0.75 else "possible_redundant_work"
+    if kind == "reopened_decision":
+        return "potential_architectural_contradiction"
+    if kind == "scope_expansion":
+        return "potential_scope_expansion"
+    if kind == "repeated_task":
+        return "strong_evidence_of_repeated_work" if occurrences >= 4 else "possible_redundant_work"
+    return "informational"
 
 
 def _now() -> float:
@@ -716,7 +784,8 @@ def get_evidence(store, evidence_id: str) -> Optional[Dict[str, Any]]:
     if row is None:
         return None
     ev = _evidence_row(row)
-    ev["current_validity"], ev["validity_reason"] = _evidence_validity(ev, get_snapshot(store, ev["project_id"]))
+    criteria = _criteria_context(store, ev["project_id"])
+    ev["current_validity"], ev["validity_reason"] = _evidence_validity(ev, get_snapshot(store, ev["project_id"]), criteria)
     return ev
 
 
@@ -739,20 +808,28 @@ def list_evidence(
             (*params, limit),
         ).fetchall()
     snap_cache: Dict[str, Optional[Dict[str, Any]]] = {}
+    criteria_cache: Dict[str, Dict[str, Any]] = {}
     result = []
     for row in rows:
         ev = _evidence_row(row)
         pid = ev["project_id"]
         if pid not in snap_cache:
             snap_cache[pid] = get_snapshot(store, pid)
-        ev["current_validity"], ev["validity_reason"] = _evidence_validity(ev, snap_cache[pid])
+            criteria_cache[pid] = _criteria_context(store, pid)
+        ev["current_validity"], ev["validity_reason"] = _evidence_validity(ev, snap_cache[pid], criteria_cache[pid])
         result.append(ev)
     return result
 
 
-def _evidence_validity(ev: Dict[str, Any], snap: Optional[Dict[str, Any]]) -> Tuple[str, str]:
+def _evidence_validity(ev: Dict[str, Any], snap: Optional[Dict[str, Any]], criteria: Optional[Dict[str, Any]] = None) -> Tuple[str, str]:
     if ev.get("status") == "invalidated":
         return "invalidated", ev.get("invalidated_reason") or "Invalidated by explicit action."
+    if criteria and criteria.get("count"):
+        for recorded in ev.get("acceptance_criteria") or []:
+            if str(recorded).startswith(("criterion-", "crit-")) and not _criterion_matches(recorded, criteria):
+                return "requires_revalidation", f"Acceptance criterion changed or was removed since verification: {recorded}"
+            if not _criterion_matches(recorded, criteria):
+                return "requires_revalidation", f"Acceptance criterion changed or was removed since verification: {recorded}"
     if snap is None:
         return "valid", "No project snapshot recorded; historical evidence only."
     # File-level check.
@@ -830,10 +907,11 @@ def _refresh_capability_after_invalidation(store, capability_id: str) -> None:
             )
 
 
-def change_impact(store, project_id: str, apply: bool = False) -> Dict[str, Any]:
+def change_impact(store, project_id: str, apply: bool = False, _caps: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Compute affected capabilities and evidence for the current snapshot."""
     snap = get_snapshot(store, project_id)
-    caps = list_capabilities(store, project_id)
+    criteria = _criteria_context(store, project_id)
+    caps = _caps if _caps is not None else list_capabilities(store, project_id)
     affected: List[Dict[str, Any]] = []
     unaffected: List[Dict[str, Any]] = []
     invalidated_ids: List[str] = []
@@ -845,7 +923,7 @@ def change_impact(store, project_id: str, apply: bool = False) -> Dict[str, Any]
         for ev in cap["evidence"]:
             validity, reason = ev["current_validity"], ev["validity_reason"]
             if validity == "active":
-                validity, reason = _evidence_validity(ev, snap)
+                validity, reason = _evidence_validity(ev, snap, criteria)
             if validity == "valid":
                 valid_after.append(ev)
             elif validity == "invalidated":
@@ -903,6 +981,8 @@ def change_impact(store, project_id: str, apply: bool = False) -> Dict[str, Any]
     else:
         changed_paths = sorted(current_files)
     unknown_paths = [p for p in changed_paths if p not in tracked_paths]
+    unknown_non_doc = [p for p in unknown_paths if not _is_documentation_path(p)]
+    unknown_docs = [p for p in unknown_paths if _is_documentation_path(p)]
     return {
         "project_id": project_id,
         "has_snapshot": snap is not None,
@@ -913,8 +993,10 @@ def change_impact(store, project_id: str, apply: bool = False) -> Dict[str, Any]
         "revalidation_evidence_ids": sorted(set(revalidation_ids)),
         "changed_paths": changed_paths,
         "unknown_changed_paths": unknown_paths,
-        "conservative_fallback_required": bool(unknown_paths),
-        "note": "Invalidation is conservative: missing dependency data means re-run verification, not skip it.",
+        "unknown_non_doc_paths": unknown_non_doc,
+        "documentation_only_unknown_paths": unknown_docs,
+        "conservative_fallback_required": bool(unknown_non_doc),
+        "note": "Invalidation is conservative: missing dependency data means re-run verification, not skip it. Unreferenced documentation-only changes do not force a full campaign unless evidence tracks those files.",
     }
 
 
@@ -936,12 +1018,13 @@ def _previous_snapshot(store, project_id: str) -> Optional[Dict[str, Any]]:
     }
 
 
-def incremental_verification_plan(store, project_id: str) -> Dict[str, Any]:
+def incremental_verification_plan(store, project_id: str, _impact: Optional[Dict[str, Any]] = None, _caps: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Explain what changed, what remains valid and which tests to rerun."""
-    impact = change_impact(store, project_id, apply=False)
-    caps = list_capabilities(store, project_id)
+    caps = _caps if _caps is not None else list_capabilities(store, project_id)
+    impact = _impact if _impact is not None else change_impact(store, project_id, apply=False, _caps=caps)
     all_tests: Dict[str, List[str]] = {}
     valid_tests: set = set()
+    valid_pairs: set = set()
     recommended: List[Dict[str, Any]] = []
     seen = set()
     for cap in caps:
@@ -950,11 +1033,16 @@ def incremental_verification_plan(store, project_id: str) -> Dict[str, Any]:
             all_tests.setdefault(label, []).append(cap["name"])
             if ev["current_validity"] == "valid" and ev["result"] == "passed":
                 valid_tests.add(label)
+                valid_pairs.add((cap["id"], label))
     for affected in impact["affected_capabilities"]:
         for ev in affected["evidence"]:
             label = ev.get("test_name") or f"verify:{affected['name']}"
             key = (label, affected["capability_id"])
             if key in seen:
+                continue
+            if (affected["capability_id"], label) in valid_pairs:
+                # A superseded older record is invalid, but current valid passing
+                # evidence for the same capability and test means no rerun is needed.
                 continue
             seen.add(key)
             recommended.append({
@@ -981,7 +1069,7 @@ def incremental_verification_plan(store, project_id: str) -> Dict[str, Any]:
     full_campaign_reasons = []
     if impact["conservative_fallback_required"]:
         full_campaign_reasons.append(
-            "Changed files have no recorded evidence mapping: " + ", ".join(impact["unknown_changed_paths"][:5])
+            "Changed files have no recorded evidence mapping: " + ", ".join((impact.get("unknown_non_doc_paths") or impact["unknown_changed_paths"])[:5])
         )
     if any(r["priority"] == "conservative" for r in recommended):
         full_campaign_reasons.append("Some evidence lacks complete dependency/input tracking and needs revalidation.")
@@ -1153,6 +1241,9 @@ def detect_loops(
     project_id: str,
     persist: bool = True,
     window_seconds: Optional[float] = None,
+    cooldown_seconds: float = 86400.0,
+    override_suppression_seconds: float = 7 * 86400.0,
+    include_suppressed: bool = False,
 ) -> Dict[str, Any]:
     """Detect repetitive development signals from stored records.
 
@@ -1186,6 +1277,7 @@ def detect_loops(
             "recommendation": recommendation,
             "what_changed": what_changed,
             "confidence": round(confidence, 3),
+            "severity": _severity_for(kind, round(confidence, 3), occurrences),
             "limitations": limitations,
             "advisory": True,
             "blocks_work": False,
@@ -1348,9 +1440,38 @@ def detect_loops(
             "Approved scope changes are valid. Human authority decides.",
         )
 
+    # Fatigue control: a justified override suppresses the same finding for a
+    # cooldown period. Deduplication is by loop_key. Overrides never block work.
+    active_loops: List[Dict[str, Any]] = []
+    suppressed: List[Dict[str, Any]] = []
+    for loop in loops:
+        with store._read() as conn:
+            prior = conn.execute(
+                "SELECT * FROM loop_interventions WHERE project_id = ? AND loop_key = ? AND status IN ('overridden','accepted') ORDER BY updated_at DESC LIMIT 1",
+                (project_id, loop["loop_key"]),
+            ).fetchone()
+        if prior is not None:
+            age = now - float(prior["updated_at"] or 0)
+            limit = cooldown_seconds
+            if prior["status"] == "overridden":
+                limit = override_suppression_seconds if (prior["override_note"] or "").strip() else cooldown_seconds
+            if age < limit:
+                item = dict(loop)
+                item.update({
+                    "suppressed": True,
+                    "suppression_reason": f"Previously {prior['status']}: {prior['override_note'] or 'no note'}",
+                    "suppressed_until": float(prior["updated_at"] or 0) + limit,
+                    "prior_intervention_id": prior["id"],
+                })
+                suppressed.append(item)
+                if include_suppressed:
+                    active_loops.append(item)
+                continue
+        active_loops.append(loop)
+
     # Persist interventions (open records) without duplicates for same key.
     if persist:
-        for loop in loops:
+        for loop in active_loops:
             existing = None
             with store._read() as conn:
                 existing = conn.execute(
@@ -1381,10 +1502,13 @@ def detect_loops(
                 loop["intervention_id"] = iid
     return {
         "project_id": project_id,
-        "loops": loops,
-        "count": len(loops),
+        "loops": active_loops,
+        "count": len(active_loops),
+        "suppressed": suppressed,
+        "suppressed_count": len(suppressed),
+        "cooldown_seconds": cooldown_seconds,
         "advisory_only": True,
-        "note": "Loop detection never blocks debugging, verification or experimentation. Override any finding.",
+        "note": "Loop detection never blocks debugging, verification or experimentation. Override any finding with a note to suppress repeats during cooldown.",
         "generated_at": now,
     }
 
@@ -1413,6 +1537,7 @@ def list_interventions(store, project_id: str, status: Optional[str] = None) -> 
             "recommendation": row["recommendation"],
             "what_changed": row["what_changed"],
             "confidence": row["confidence"],
+            "severity": _severity_for(row["kind"], float(row["confidence"] or 0), int(row["occurrences"] or 0)),
             "status": row["status"],
             "override_note": row["override_note"],
             "created_at": row["created_at"],
@@ -1447,13 +1572,13 @@ def override_intervention(store, intervention_id: str, note: str = "", accepted:
 RELEASE_STAGES = ("development_complete", "internal_testing", "private_beta", "public_beta", "production")
 
 
-def assess_completion(store, project_id: str, policy: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def assess_completion(store, project_id: str, policy: Optional[Dict[str, Any]] = None, _caps: Optional[List[Dict[str, Any]]] = None, _mission: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Assess completion from mission criteria and current evidence."""
-    mission = get_mission(store, project_id)
+    mission = _mission if _mission is not None else get_mission(store, project_id)
     effective_policy = dict(mission.get("acceptance_policy") or {})
     if policy:
         effective_policy.update(policy)
-    caps = list_capabilities(store, project_id)
+    caps = _caps if _caps is not None else list_capabilities(store, project_id)
     cap_by_id = {c["id"]: c for c in caps}
     cap_by_name = {c["name"].lower(): c for c in caps}
     cloud_caps = list_capabilities(store, project_id)
@@ -1633,15 +1758,39 @@ def compile_context(
     token_budget: int = 1200,
     recent_limit: int = 8,
 ) -> Dict[str, Any]:
-    """Compile an actionable, provenance-tagged context package for a task."""
+    """Compile an actionable, provenance-tagged context package for a task.
+
+    Results are cached per database write generation and arguments. Any write
+    bumps the generation and invalidates the cache.
+    """
     budget = max(200, int(token_budget))
+    key = (str(getattr(store, "db_path", "")), _store_generation(store), project_id, task, budget, recent_limit)
+    with _CACHE_LOCK:
+        cached = _CONTEXT_CACHE.get(key)
+        if cached is not None:
+            return copy.deepcopy(cached)
+    result = _compile_context_uncached(store, project_id, task, budget, recent_limit)
+    with _CACHE_LOCK:
+        if len(_CONTEXT_CACHE) >= _CACHE_LIMIT:
+            _CONTEXT_CACHE.pop(next(iter(_CONTEXT_CACHE)), None)
+        _CONTEXT_CACHE[key] = copy.deepcopy(result)
+    return result
+
+
+def _compile_context_uncached(
+    store,
+    project_id: str,
+    task: str,
+    budget: int,
+    recent_limit: int = 8,
+) -> Dict[str, Any]:
     mission = get_mission(store, project_id)
     caps = list_capabilities(store, project_id)
-    impact = change_impact(store, project_id, apply=False)
-    plan = incremental_verification_plan(store, project_id)
+    impact = change_impact(store, project_id, apply=False, _caps=caps)
+    plan = incremental_verification_plan(store, project_id, _impact=impact, _caps=caps)
     failed = find_failed_approaches(store, project_id, task)
     loops = detect_loops(store, project_id, persist=False)["loops"]
-    completion = assess_completion(store, project_id)
+    completion = assess_completion(store, project_id, _caps=caps, _mission=mission)
 
     sections: Dict[str, Any] = {
         "current_objective": {
@@ -1842,9 +1991,9 @@ def project_convergence_summary(store, project_id: str) -> Dict[str, Any]:
     """Aggregate data for the desktop Development Convergence Center."""
     mission = get_mission(store, project_id)
     caps = list_capabilities(store, project_id)
-    impact = change_impact(store, project_id, apply=False)
-    plan = incremental_verification_plan(store, project_id)
-    completion = assess_completion(store, project_id)
+    impact = change_impact(store, project_id, apply=False, _caps=caps)
+    plan = incremental_verification_plan(store, project_id, _impact=impact, _caps=caps)
+    completion = assess_completion(store, project_id, _caps=caps, _mission=mission)
     loops = list_interventions(store, project_id)
     failed = list_failed_approaches(store, project_id)
     efficiency = efficiency_report(store, project_id)

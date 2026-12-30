@@ -33,7 +33,28 @@
   function renderMission(data) {
     var m = data.mission || {};
     var c = data.completion || {};
-    return el("div", { class: "grid cols-2" },
+    var identity = data.identity || {};
+    var active = data.active_task || {};
+    var timeline = data.activity_timeline || [];
+    return el("div", {},
+      el("div", { class: "grid cols-2" },
+        card("Active task and agent", active.summary ? "checkpoint" : "no checkpoint", el("div", {},
+          el("div", { class: "brief-text", text: active.summary || "No active checkpoint recorded." }),
+          el("div", { class: "muted small", text: "Agent: " + (active.agent_id || "not recorded") + " · " + (active.created_at ? fmtTime(active.created_at) : "") }),
+          active.next_action ? el("div", { class: "muted small mt-8", text: "Next action: " + active.next_action }) : null,
+          el("div", { class: "muted tiny mt-8", text: "Identity: " + (identity.project_id || data.project_id) + " · stable " + (identity.stable_id || "not Git") + " · branch " + (identity.branch || "none") })
+        )),
+        card("Recent agent / AIWG / Fracktal activity", fmtNum(timeline.length) + " stored event(s)",
+          list(timeline.slice(0, 8), "No stored activity yet.", function (e) {
+            return el("div", { class: "brief-item", style: { flexWrap: "wrap", minWidth: "0" } },
+              badge(e.kind || "event", ""),
+              el("span", { class: "brief-text", style: { overflowWrap: "anywhere", wordBreak: "break-word", minWidth: "0" }, text: " " + (e.agent_id || "system") + " · " + (e.detail || "") + " · " + fmtTime(e.created_at) })
+            );
+          })
+        )
+      ),
+      el("div", { class: "muted tiny mt-8", text: data.timeline_source || "Stored records only." }),
+      el("div", { class: "grid cols-2 mt-12" },
       card("Mission", m.exists ? "recorded" : "not set",
         el("div", {},
           el("div", { class: "brief-text", text: "Objective: " + (m.objective || "(not set)") }),
@@ -60,6 +81,7 @@
             return el("div", { class: "brief-item" }, el("span", { class: "brief-text", text: typeof d === "string" ? d : (d.text || JSON.stringify(d)) }));
           })
         )
+      )
       )
     );
   }
@@ -102,6 +124,7 @@
         }}));
       }
       return card(l.kind + " · " + l.subject, l.status, el("div", {},
+        el("div", { class: "row" }, badge(l.severity || "informational", "warn")),
         el("div", { class: "brief-text", text: l.diagnosis }),
         el("div", { class: "muted small mt-8", text: "Recommendation: " + l.recommendation }),
         el("div", { class: "muted tiny", text: "What changed: " + (l.what_changed || "not recorded") }),
@@ -179,7 +202,9 @@
       card("Project connection", a.connected ? "connected" : "not connected", el("div", {},
         el("div", { class: "brief-text", text: ".aiwg: " + (a.aiwg_dir || "not found") }),
         el("div", { class: "muted small", text: "Manifest: " + (a.manifest_path || "none") }),
-        el("div", { class: "muted small", text: "Artifacts: " + (art.files || 0) + " file(s), " + ((art.changed || []).length) + " changed, " + ((art.new || []).length) + " new, " + ((art.missing || []).length) + " missing" }),
+        el("div", { class: "muted small", text: "Artifacts: " + (art.files || 0) + " file(s), " + ((art.changed || []).length) + " changed, " + ((art.new || []).length) + " new, " + ((art.missing || []).length) + " missing, " + ((art.renamed || []).length) + " renamed" }),
+        el("div", { class: "muted tiny", text: "Root instructions tracked: " + ((art.root_instructions_tracked || []).join(", ") || "none present") }),
+        el("div", { class: "muted tiny", text: art.ownership || "AIWG owns its artifacts; Fracktal writes only .aiwg/fracktal/." }),
         el("div", { class: "muted tiny mt-8", text: "Run `fracktal integrate aiwg` to connect. AIWG stays the owner of workflow documents." })
       ))
     );

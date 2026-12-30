@@ -34,6 +34,11 @@ def _open_store(db: Optional[str]) -> FracktalStore:
     return FracktalStore(db_path=resolve_db_path(cfg, explicit=db), enable_embeddings=False)
 
 
+def _resolve_store_path(db: Optional[str]) -> Path:
+    cfg = load_config()
+    return resolve_db_path(cfg, explicit=db)
+
+
 def cmd_setup(args: argparse.Namespace) -> int:
     from .onboarding import setup_project
 
@@ -405,13 +410,76 @@ def _parse_map(value: Optional[str]) -> Dict[str, Any]:
 
 
 def cmd_integrate(args: argparse.Namespace) -> int:
-    from . import aiwg
+    from . import aiwg, integrations
     from .config import default_project_id, project_for_path
 
     cfg = load_config()
     root = Path(args.project_dir or os.getcwd()).expanduser().resolve()
     project_id = args.project_id or project_for_path(root, cfg) or default_project_id(root)
+    target = getattr(args, "target", "aiwg") or "aiwg"
+    if target == "claude":
+        target = "claude_code"
+    if target == "discover":
+        _dump(integrations.discover_clients(project_dir=root, project_id=project_id))
+        return 0
+    if target == "status":
+        store = None if args.status else _open_store(args.db)
+        _dump(integrations.integrations_status(project_dir=root, project_id=project_id, store=store))
+        return 0
+    if target == "doctor":
+        db = _resolve_store_path(args.db)
+        store = _open_store(args.db)
+        client_list = [c.strip() for c in (getattr(args, "clients", None) or "").split(",") if c.strip()] or None
+        result = integrations.integration_doctor(
+            project_dir=root, project_id=project_id, db_path=db, store=store,
+            clients=client_list, probe=bool(getattr(args, "probe", False)),
+        )
+        _dump(result)
+        return 0 if result.get("ok") else 2
+    if target == "all":
+        store = None if args.dry_run else _open_store(args.db)
+        db = _resolve_store_path(args.db)
+        client_list = [c.strip() for c in (getattr(args, "clients", None) or "").split(",") if c.strip()] or None
+        result = integrations.integrate_all(
+            project_dir=root, project_id=project_id, db_path=db, store=store,
+            dry_run=bool(args.dry_run), confirm=bool(getattr(args, "yes", False)),
+            clients=client_list, hooks=not bool(getattr(args, "no_hooks", False)),
+            instructions=not bool(getattr(args, "no_instructions", False)),
+        )
+        _dump(result)
+        return 0 if result.get("ok") else 1
+    if target == "repair":
+        clients = [c.strip() for c in (getattr(args, "clients", None) or "").split(",") if c.strip()]
+        if not clients:
+            discovered = integrations.discover_clients(project_dir=root, project_id=project_id)
+            clients = [c for c, v in discovered["clients"].items() if v["configured"] and v["auto_configurable"]]
+        if args.dry_run or not getattr(args, "yes", False):
+            _dump({"preview": True, "requires_confirmation": True, "selected": clients,
+                   "note": "Run with --yes to repair the selected configured clients."})
+            return 0
+        store = _open_store(args.db)
+        db = _resolve_store_path(args.db)
+        reports = [integrations.repair_client(c, project_dir=root, project_id=project_id, db_path=db, store=store, dry_run=False, confirm=True) for c in clients]
+        _dump({"ok": all(r.get("ok") for r in reports), "reports": reports})
+        return 0 if all(r.get("ok") for r in reports) else 1
+    if target in integrations.CLIENT_SPECS and target != "aiwg":
+        if args.disable:
+            _dump(integrations.disconnect_client(target, project_dir=root, dry_run=bool(args.dry_run)))
+            return 0
+        store = None if args.dry_run else _open_store(args.db)
+        db = _resolve_store_path(args.db)
+        result = integrations.integrate_client(
+            target, project_dir=root, project_id=project_id, db_path=db, store=store,
+            dry_run=bool(args.dry_run), confirm=bool(getattr(args, "yes", False)),
+            hooks=not bool(getattr(args, "no_hooks", False)),
+            instructions=not bool(getattr(args, "no_instructions", False)),
+        )
+        _dump(result)
+        return 0 if (result.get("ok") or result.get("requires_confirmation") or result.get("dry_run")) else 1
     if args.disable:
+        if args.dry_run:
+            _dump(integrations.disconnect_client("aiwg", project_dir=root, dry_run=True))
+            return 0
         _dump(aiwg.remove_integration(root, aiwg_dir=args.aiwg_dir))
         return 0
     store = None if args.status else _open_store(args.db)
@@ -427,6 +495,55 @@ def cmd_integrate(args: argparse.Namespace) -> int:
     if not result.get("ok"):
         _dump(result)
         return 1
+    _dump(result)
+    return 0
+
+
+def cmd_lifecycle(args: argparse.Namespace) -> int:
+    from . import lifecycle_contract as lc
+    from .config import default_project_id
+
+    store = _open_store(args.db)
+    project_id = args.project_id or default_project_id()
+    if getattr(args, "project_dir", None):
+        from .identity import resolve_project_identity
+        ident = resolve_project_identity(
+            args.project_dir, explicit_id=args.project_id or None,
+            isolate_branch=bool(getattr(args, "isolate_branch", False)),
+        )
+        project_id = ident["branch_project_id"] if getattr(args, "isolate_branch", False) else ident["project_id"]
+    action = args.action
+    if action == "begin-task":
+        result = lc.begin_task(store, project_id, args.task, token_budget=args.token_budget, agent_id=args.agent_id, session_id=args.session_id)
+    elif action == "assess-work":
+        result = lc.assess_work(store, project_id, args.proposal or args.task, agent_id=args.agent_id)
+    elif action == "record-outcome":
+        result = lc.record_outcome(
+            store, project_id, outcome_type=args.outcome_type, capability=args.capability,
+            result=args.result, summary=args.summary or args.task or "",
+            test_name=args.test_name, files=_parse_map(args.files) or None,
+            idempotency_key=args.idempotency_key, agent_id=args.agent_id,
+            approach=args.proposal, observed_failure=args.observed_failure,
+            viable_if=args.viable_if or "",
+        )
+    elif action == "assess-change-impact":
+        result = lc.assess_change_impact(store, project_id, apply=args.apply)
+    elif action == "recommend-verification":
+        result = lc.recommend_verification(store, project_id)
+    elif action == "assess-completion":
+        result = lc.assess_completion(store, project_id)
+    elif action == "create-handoff":
+        result = lc.create_handoff(
+            store, project_id, summary=args.summary or args.task or "Session handoff",
+            session_id=args.session_id, agent_id=args.agent_id,
+            unfinished_tasks=[t for t in (args.tasks or "").split("|") if t.strip()],
+            modified_files=[f for f in (args.files or "").split(",") if f.strip()],
+            next_action=args.next_action or "",
+        )
+    elif action == "restore-session":
+        result = lc.restore_session(store, project_id, task=args.task or "", token_budget=args.token_budget, agent_id=args.agent_id)
+    else:
+        raise SystemExit(f"Unknown lifecycle action: {action}")
     _dump(result)
     return 0
 
@@ -637,20 +754,57 @@ def register(subparsers: Any) -> Dict[str, Callable[[argparse.Namespace], int]]:
     p = subparsers.add_parser("serve-mcp", help="Run the Fracktal MCP server over stdio")
     handlers["serve-mcp"] = cmd_serve_mcp
 
-    p = subparsers.add_parser("integrate", help="Enable optional integration with an external workflow tool (AIWG)")
-    p.add_argument("target", nargs="?", default="aiwg", choices=["aiwg"])
-    p.add_argument("--project-dir", help="AIWG project directory (default: current directory)")
+    p = subparsers.add_parser("integrate", help="Universal agent integration: discover, connect and diagnose supported clients")
+    p.add_argument("target", nargs="?", default="aiwg", choices=[
+        "aiwg", "discover", "status", "doctor", "repair", "all",
+        "codex", "claude", "claude_code", "freebuff", "cursor", "muse", "generic",
+        "gemini_cli", "opencode", "cline", "roo_code", "continue", "github_copilot",
+    ])
+    p.add_argument("--project-dir", help="Project directory (default: current directory)")
     p.add_argument("--project-id")
     p.add_argument("--aiwg-dir")
     p.add_argument("--db")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--status", action="store_true")
-    p.add_argument("--disable", action="store_true", help="Remove only Fracktal-owned files under .aiwg/fracktal/")
+    p.add_argument("--disable", action="store_true", help="Remove only Fracktal-owned entries/files")
+    p.add_argument("--yes", action="store_true", help="Confirm configuration writes for integrate all/repair/client")
+    p.add_argument("--clients", help="Comma-separated client ids for all/repair/doctor")
+    p.add_argument("--probe", action="store_true", help="Doctor: run real MCP stdio handshake probe")
+    p.add_argument("--no-hooks", action="store_true", help="Do not install lifecycle hooks")
+    p.add_argument("--no-instructions", action="store_true", help="Do not install agent instructions")
     p.add_argument("--no-import", action="store_true", help="Do not import AIWG artifacts during setup")
     p.add_argument("--export", action="store_true", help="Write .aiwg/fracktal/working-set.md")
     p.add_argument("--query")
     p.add_argument("--token-budget", type=int, default=1500)
     handlers["integrate"] = cmd_integrate
+
+    p = subparsers.add_parser("lifecycle", help="Consolidated agent lifecycle contract (begin, assess, record, verify, complete, handoff, restore)")
+    p.add_argument("--project-dir", help="Workspace path for identity resolution")
+    p.add_argument("--isolate-branch", action="store_true", help="Use branch-scoped project id (<project>::<branch>)")
+    p.add_argument("action", choices=[
+        "begin-task", "assess-work", "record-outcome", "assess-change-impact",
+        "recommend-verification", "assess-completion", "create-handoff", "restore-session",
+    ])
+    p.add_argument("--project-id")
+    p.add_argument("--db")
+    p.add_argument("--task")
+    p.add_argument("--proposal")
+    p.add_argument("--outcome-type", default="verification")
+    p.add_argument("--capability")
+    p.add_argument("--result", default="passed")
+    p.add_argument("--summary")
+    p.add_argument("--test-name")
+    p.add_argument("--files")
+    p.add_argument("--idempotency-key")
+    p.add_argument("--agent-id")
+    p.add_argument("--session-id")
+    p.add_argument("--observed-failure")
+    p.add_argument("--viable-if")
+    p.add_argument("--tasks")
+    p.add_argument("--next-action")
+    p.add_argument("--apply", action="store_true")
+    p.add_argument("--token-budget", type=int, default=900)
+    handlers["lifecycle"] = cmd_lifecycle
 
     p = subparsers.add_parser("convergence", help="Development Convergence Engine: evidence, invalidation, loops, completion, context")
     p.add_argument("action", choices=[

@@ -202,15 +202,30 @@ def _codex_toml_block(db_path: Path) -> str:
     )
 
 
+def _remove_codex_block(text: str) -> str:
+    """Remove Fracktal's TOML table and subtables, keeping all other tables."""
+    lines = text.splitlines(keepends=True)
+    kept: List[str] = []
+    skipping = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("["):
+            if stripped.startswith("[mcp_servers.fracktal]") or stripped.startswith("[mcp_servers.fracktal."):
+                skipping = True
+                continue
+            if skipping:
+                skipping = False
+        if not skipping:
+            kept.append(line)
+    return "".join(kept).rstrip()
+
+
 def _write_codex_toml(path: Path, db_path: Path) -> Optional[Path]:
     existing = path.read_text(encoding="utf-8") if path.exists() else ""
     backup = backup_file(path)
-    # Remove any previous Fracktal block, keep all other text untouched.
-    pattern = re.compile(
-        r"(?ms)^\[mcp_servers\.fracktal\]\s*\n.*?(?=^\[|\Z)"
-    )
-    cleaned = pattern.sub("", existing).rstrip() + ("\n\n" if existing.strip() else "")
-    updated = cleaned + _codex_toml_block(db_path)
+    # Remove any previous Fracktal block and subtables, keep all other text.
+    cleaned = _remove_codex_block(existing)
+    updated = (cleaned + "\n\n" if cleaned else "") + _codex_toml_block(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(updated, encoding="utf-8")
     return backup
@@ -428,7 +443,7 @@ def remove_agent_config(
         if path.exists():
             if spec["mcp_format"] == "codex-toml":
                 text = path.read_text(encoding="utf-8")
-                new = re.sub(r"(?ms)^\[mcp_servers\.fracktal\]\s*\n.*?(?=^\[|\Z)", "", text).strip()
+                new = _remove_codex_block(text)
                 if new != text.strip():
                     removed.append(str(path))
                     if not dry_run:
