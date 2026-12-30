@@ -277,7 +277,7 @@ def mcp_launch_preflight(db_path: Optional[Path | str] = None, *, execute: bool 
         result["ok"] = False
         result["winerror"] = getattr(exc, "winerror", None)
         result["error"] = f"{type(exc).__name__}: {exc}"
-        if os.name == "nt" and getattr(exc, "winerror", None) == 5:
+        if getattr(exc, "winerror", None) == 5 or "access is denied" in str(exc).lower():
             result["guidance"].extend([
                 "Windows denied process startup (Access is denied, OS error 5). This is an OS permission or sandbox block, not an MCP handshake result.",
                 "Run the same command from the same account and project folder to verify the executable is readable and executable.",
