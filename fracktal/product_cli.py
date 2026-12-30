@@ -453,6 +453,16 @@ def cmd_integrate(args: argparse.Namespace) -> int:
     if target == "discover":
         _dump(integrations.discover_clients(project_dir=root, project_id=project_id))
         return 0
+    if target in {"approve", "approval"}:
+        clients = [c.strip() for c in (getattr(args, "clients", None) or "").split(",") if c.strip()]
+        reports = [
+            integrations.approve_client(
+                c, project_dir=root, dry_run=bool(args.dry_run), confirm=bool(getattr(args, "yes", False)),
+            )
+            for c in clients
+        ]
+        _dump({"ok": all(r.get("ok") for r in reports), "reports": reports})
+        return 0 if all(r.get("ok") for r in reports) else 2
     if target == "status":
         store = None if args.status else _open_store(args.db)
         _dump(integrations.integrations_status(project_dir=root, project_id=project_id, store=store))
@@ -555,6 +565,13 @@ def cmd_lifecycle(args: argparse.Namespace) -> int:
             store, project_id, outcome_type=args.outcome_type, capability=args.capability,
             result=args.result, summary=args.summary or args.task or "",
             test_name=args.test_name, files=_parse_map(args.files) or None,
+            dependencies=_parse_map(args.deps) or None,
+            config=_parse_map(args.config) or None,
+            environment=_parse_map(args.env) or None,
+            acceptance_criteria=json.loads(args.criteria) if getattr(args, "criteria", None) else None,
+            source_revision=getattr(args, "source_revision", None),
+            provenance=getattr(args, "provenance", None) or "",
+            kind=getattr(args, "kind", None),
             idempotency_key=args.idempotency_key, agent_id=args.agent_id,
             approach=args.proposal, observed_failure=args.observed_failure,
             viable_if=args.viable_if or "",
@@ -648,6 +665,34 @@ def cmd_convergence(args: argparse.Namespace) -> int:
         result = cg.evaluate_scope_change(store, project_id, args.proposal or "")
     elif action == "completion":
         result = cg.assess_completion(store, project_id)
+    elif action == "blocker-list":
+        result = cg.blocker_history(store, project_id)
+    elif action == "blocker-resolve":
+        raw = args.evidence_ids or ""
+        evidence_ids = json.loads(raw) if raw.strip().startswith("[") else [x.strip() for x in raw.split(",") if x.strip()]
+        result = cg.resolve_blocker(
+            store, project_id, args.blocker_id or args.name or "", evidence_ids,
+            reason=args.reason or "", agent_id=args.agent_id,
+        )
+    elif action == "blocker-supersede":
+        raw = args.evidence_ids or ""
+        evidence_ids = json.loads(raw) if raw.strip().startswith("[") else [x.strip() for x in raw.split(",") if x.strip()]
+        result = cg.supersede_blocker(
+            store, project_id, args.blocker_id or args.name or "",
+            args.new_blocker or args.superseded_by or "", evidence_ids,
+            reason=args.reason or "", agent_id=args.agent_id,
+        )
+    elif action == "correct-verify":
+        result = cg.correct_verification(
+            store, project_id, args.evidence_id or "", reason=args.reason or "",
+            result=args.result, summary=args.summary, test_name=args.test,
+            files=_parse_map(args.files) if args.files else None,
+            dependencies=_parse_map(args.deps) if args.deps else None,
+            config=_parse_map(args.config) if args.config else None,
+            environment=_parse_map(args.env) if args.env else None,
+            source_revision=args.source_revision, provenance=args.provenance or "",
+            agent_id=args.agent_id,
+        )
     elif action == "context":
         result = cg.compile_context(store, project_id, args.task or "", token_budget=args.token_budget)
     elif action == "efficiency":
@@ -789,7 +834,7 @@ def register(subparsers: Any) -> Dict[str, Callable[[argparse.Namespace], int]]:
 
     p = subparsers.add_parser("integrate", help="Universal agent integration: discover, connect and diagnose supported clients")
     p.add_argument("target", nargs="?", default="aiwg", choices=[
-        "aiwg", "discover", "status", "doctor", "repair", "all",
+        "aiwg", "discover", "status", "doctor", "repair", "all", "approve", "approval",
         "codex", "claude", "claude_code", "freebuff", "cursor", "muse", "generic",
         "gemini_cli", "opencode", "cline", "roo_code", "continue", "github_copilot",
     ])
@@ -836,6 +881,13 @@ def register(subparsers: Any) -> Dict[str, Callable[[argparse.Namespace], int]]:
     p.add_argument("--tasks")
     p.add_argument("--next-action")
     p.add_argument("--apply", action="store_true")
+    p.add_argument("--deps", help="JSON object or key=value dependency identity")
+    p.add_argument("--config", help="JSON object or key=value configuration identity")
+    p.add_argument("--env", help="JSON object or key=value environment identity")
+    p.add_argument("--criteria", help="JSON list of acceptance criterion ids")
+    p.add_argument("--source-revision")
+    p.add_argument("--provenance")
+    p.add_argument("--kind", help="Evidence kind, for example test or hardware")
     p.add_argument("--token-budget", type=int, default=900)
     handlers["lifecycle"] = cmd_lifecycle
 
@@ -844,6 +896,7 @@ def register(subparsers: Any) -> Dict[str, Callable[[argparse.Namespace], int]]:
         "mission-set", "mission-show", "capability-add", "capability-list", "verify",
         "snapshot", "impact", "plan", "failed-add", "failed-find", "loops", "override",
         "scope", "completion", "context", "efficiency", "summary",
+        "blocker-list", "blocker-resolve", "blocker-supersede", "correct-verify",
     ])
     p.add_argument("--project-id")
     p.add_argument("--db")
@@ -878,6 +931,12 @@ def register(subparsers: Any) -> Dict[str, Callable[[argparse.Namespace], int]]:
     p.add_argument("--note")
     p.add_argument("--accept", action="store_true")
     p.add_argument("--task")
+    p.add_argument("--blocker-id")
+    p.add_argument("--evidence-ids", help="JSON list or comma-separated evidence ids")
+    p.add_argument("--reason")
+    p.add_argument("--new-blocker", help="Replacement blocker text for blocker-supersede")
+    p.add_argument("--superseded-by", help="Alias for --new-blocker")
+    p.add_argument("--evidence-id", help="Target evidence id for correct-verify")
     p.add_argument("--token-budget", type=int, default=1200)
     handlers["convergence"] = cmd_convergence
 

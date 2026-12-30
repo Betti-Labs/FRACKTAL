@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import copy
 import difflib
+import hashlib
 import json
 import re
 import threading
@@ -179,9 +180,113 @@ def _hash_inputs(files: Dict[str, Any], deps: Dict[str, Any], config: Dict[str, 
     return sha256_text(_dumps({"files": files or {}, "deps": deps or {}, "config": config or {}, "env": env or {}}))
 
 
+# Evidence file digests accept exactly these documented forms:
+#   * 64 hexadecimal characters (case-insensitive)
+#   * the same 64 hexadecimal characters with a lowercase ``sha256:`` prefix
+# Whitespace, other prefixes, wrong lengths and non-hex characters are rejected.
+# Stored form is the normalized lowercase 64-character hexadecimal digest.
+DIGEST_SPEC = "64 hexadecimal characters, optionally prefixed with 'sha256:'"
+_HEX64_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+def validate_file_digest(value: Any, field: str = "digest") -> str:
+    """Validate and normalize one file digest. Raises ValueError when malformed."""
+    if not isinstance(value, str):
+        raise ValueError(f"Malformed evidence digest for {field}: expected {DIGEST_SPEC}; got {type(value).__name__}")
+    if any(ch.isspace() for ch in value):
+        raise ValueError(f"Malformed evidence digest for {field}: whitespace is not allowed; expected {DIGEST_SPEC}")
+    raw = value
+    if raw[:7].lower() == "sha256:":
+        raw = raw[7:]
+    elif ":" in raw:
+        raise ValueError(f"Malformed evidence digest for {field}: unsupported prefix; expected {DIGEST_SPEC}")
+    if not _HEX64_RE.match(raw):
+        raise ValueError(
+            f"Malformed evidence digest for {field}: expected {DIGEST_SPEC}; "
+            f"got {len(raw)} character(s) in the digest body"
+        )
+    return raw.lower()
+
+
+def validate_files_map(files: Any, field: str = "files") -> Dict[str, str]:
+    """Validate a path -> digest map. Raises ValueError before any state change."""
+    if files is None:
+        return {}
+    if not isinstance(files, dict):
+        raise ValueError(f"Malformed evidence {field}: expected an object of path -> digest")
+    normalized: Dict[str, str] = {}
+    for path, value in files.items():
+        if not isinstance(path, str) or not path.strip():
+            raise ValueError(f"Malformed evidence {field}: file path must be a non-empty string")
+        normalized[path] = validate_file_digest(value, f"{field}[{path!r}]")
+    return normalized
+
+
 # ---------------------------------------------------------------------------
 # Mission and scope
 # ---------------------------------------------------------------------------
+
+def _blocker_id(project_id: str, text: str) -> str:
+    digest = hashlib.sha256(f"{project_id}\n{_normalize_space(text)}".encode("utf-8")).hexdigest()[:16]
+    return f"blocker-{digest}"
+
+
+def _normalize_blocker_item(item: Any, project_id: str) -> Dict[str, Any]:
+    """Normalize a mission blocker into an identity-bearing record."""
+    if isinstance(item, dict):
+        text = _criterion_text(item) or str(item.get("summary") or "")
+        bid = str(item.get("id") or _blocker_id(project_id, text))
+        scope = dict(item.get("scope") or {}) if isinstance(item.get("scope"), dict) else {}
+        out: Dict[str, Any] = {"id": bid, "text": text, "scope": scope}
+        for key in ("capability", "capabilities", "acceptance_criteria", "files", "dependencies", "config", "environment"):
+            if key in item:
+                out[key] = item[key]
+        return out
+    text = str(item or "")
+    return {"id": _blocker_id(project_id, text), "text": text, "scope": {}}
+
+
+def _sync_mission_blockers(store, project_id: str, items: Sequence[Any]) -> None:
+    """Record opened/cleared blocker events for explicit mission updates.
+
+    Historical blocker rows and events are never deleted. A blocker removed
+    from the mission list is closed with an explicit ``cleared`` event and a
+    reason, so an agent can see what changed.
+    """
+    now = _now()
+    normalized = [_normalize_blocker_item(item, project_id) for item in (items or [])]
+    new_ids = {item["id"] for item in normalized}
+    with store._read() as conn:
+        existing_ids = {
+            r["id"] for r in conn.execute("SELECT id FROM blockers WHERE project_id = ?", (project_id,)).fetchall()
+        }
+        open_ids = set()
+        closed_rows = conn.execute(
+            "SELECT blocker_id, action FROM blocker_events WHERE project_id = ? ORDER BY created_at, rowid",
+            (project_id,),
+        ).fetchall()
+        last_action: Dict[str, str] = {}
+        for row in closed_rows:
+            last_action[row["blocker_id"]] = row["action"]
+        for bid in existing_ids:
+            if last_action.get(bid) not in {"resolved", "superseded", "cleared"}:
+                open_ids.add(bid)
+    with store._write() as conn:
+        for item in normalized:
+            bid = item["id"]
+            if bid not in existing_ids:
+                conn.execute(
+                    "INSERT OR IGNORE INTO blockers(id, project_id, text, scope, extra, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    (bid, project_id, item["text"], _dumps(item.get("scope") or {}),
+                     _dumps({k: v for k, v in item.items() if k not in {"id", "text", "scope"}}), now),
+                )
+        for bid in sorted(open_ids - new_ids):
+            conn.execute(
+                "INSERT INTO blocker_events(id, blocker_id, project_id, action, evidence_ids, reason, superseded_by, agent_id, created_at) "
+                "VALUES (?, ?, ?, 'cleared', '[]', ?, NULL, ?, ?)",
+                (str(uuid.uuid4()), bid, project_id, "Removed by explicit mission update.", "mission_update", now),
+            )
+
 
 def set_mission(
     store,
@@ -199,12 +304,14 @@ def set_mission(
         raise ValueError("project_id is required")
     current = get_mission(store, project_id)
     now = _now()
+    blocker_items = current["blockers"] if blockers is None else list(blockers)
+    normalized_blockers = [_normalize_blocker_item(b, project_id) for b in blocker_items]
     row = {
         "objective": current["objective"] if objective is None else str(objective),
         "milestone": current["milestone"] if milestone is None else str(milestone),
         "acceptance_criteria": current["acceptance_criteria"] if acceptance_criteria is None else list(acceptance_criteria),
         "deferred": current["deferred"] if deferred is None else list(deferred),
-        "blockers": current["blockers"] if blockers is None else list(blockers),
+        "blockers": normalized_blockers,
         "scope_changes": current["scope_changes"] if scope_changes is None else list(scope_changes),
         "acceptance_policy": current["acceptance_policy"] if acceptance_policy is None else dict(acceptance_policy),
     }
@@ -228,6 +335,7 @@ def set_mission(
                 _dumps(row["acceptance_policy"]), now, now,
             ),
         )
+    _sync_mission_blockers(store, project_id, row["blockers"])
     return get_mission(store, project_id)
 
 
@@ -575,6 +683,8 @@ def record_snapshot(
     """
     if not project_id:
         raise ValueError("project_id is required")
+    if files is not None:
+        files = validate_files_map(files, "snapshot files")
     previous = get_snapshot(store, project_id)
     now = _now()
     snap = {
@@ -680,6 +790,10 @@ def record_verification(
         result_norm = "failed"
     else:
         result_norm = "unknown"
+    # Validate explicit file digests before any capability/evidence state changes.
+    # Legacy snapshot values are only validated when explicitly supplied again.
+    if files is not None:
+        files = validate_files_map(files, "evidence files")
     cap = find_capability(store, project_id, capability)
     if cap is None:
         cap = register_capability(store, project_id, capability, state="implemented")
@@ -753,6 +867,76 @@ def record_verification(
     return {"evidence": get_evidence(store, ev_id), "capability": get_capability(store, cap["id"])}
 
 
+def correct_verification(
+    store,
+    project_id: str,
+    evidence_id: str,
+    *,
+    reason: str,
+    result: Optional[str] = None,
+    summary: Optional[str] = None,
+    test_name: Optional[str] = None,
+    files: Optional[Dict[str, str]] = None,
+    dependencies: Optional[Dict[str, Any]] = None,
+    config: Optional[Dict[str, Any]] = None,
+    environment: Optional[Dict[str, Any]] = None,
+    acceptance_criteria: Optional[Sequence[str]] = None,
+    source_revision: Optional[str] = None,
+    provenance: str = "",
+    agent_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Append an explicit correction instead of editing historical evidence.
+
+    The original row stays in history and is marked invalidated with a reason
+    that points at the replacement evidence row.
+    """
+    if not str(reason or "").strip():
+        raise ValueError("Correction requires a reason.")
+    original = get_evidence(store, evidence_id)
+    if original is None:
+        raise ValueError(f"Evidence not found: {evidence_id}")
+    if original.get("project_id") != project_id:
+        raise ValueError("Evidence belongs to another project.")
+    if files is not None:
+        files = validate_files_map(files, "correction files")
+    else:
+        files = validate_files_map(original.get("files") or {}, "original evidence files")
+    cap = find_capability(store, project_id, original["capability_id"])
+    cap_name = cap["name"] if cap else original["capability_id"]
+    corrected_provenance = f"correction of evidence {evidence_id}: {str(reason).strip()}"
+    if provenance:
+        corrected_provenance += f" [{provenance}]"
+    out = record_verification(
+        store, project_id, cap_name,
+        result=result if result is not None else original["result"],
+        summary=summary if summary is not None else original["summary"],
+        test_name=test_name if test_name is not None else original.get("test_name"),
+        files=files,
+        dependencies=dependencies if dependencies is not None else original.get("dependencies"),
+        config=config if config is not None else original.get("config"),
+        environment=environment if environment is not None else original.get("environment"),
+        acceptance_criteria=acceptance_criteria if acceptance_criteria is not None else original.get("acceptance_criteria"),
+        source_revision=source_revision if source_revision is not None else original.get("source_revision"),
+        provenance=corrected_provenance,
+        kind=original.get("kind") or "test",
+        agent_id=agent_id,
+    )
+    replacement = out["evidence"]
+    invalidated = invalidate_evidence(
+        store, evidence_id,
+        f"Superseded by correction evidence {replacement['id']}: {str(reason).strip()}",
+    )
+    return {
+        "project_id": project_id,
+        "corrected": invalidated["evidence"],
+        "replacement": replacement,
+        "capability": out["capability"],
+        "reason": str(reason).strip(),
+        "history_preserved": True,
+        "note": "The original evidence row is kept and invalidated; the correction is a new append-only evidence row.",
+    }
+
+
 def _evidence_row(row) -> Dict[str, Any]:
     return {
         "id": row["id"],
@@ -819,6 +1003,83 @@ def list_evidence(
         ev["current_validity"], ev["validity_reason"] = _evidence_validity(ev, snap_cache[pid], criteria_cache[pid])
         result.append(ev)
     return result
+
+
+def _evidence_scope_label(ev: Dict[str, Any]) -> str:
+    kind = str(ev.get("kind") or "").lower()
+    env = ev.get("environment") or {}
+    if kind in {"hardware", "physical", "device", "board", "bench"}:
+        return "hardware"
+    for key in ("hardware", "physical", "device", "board", "bench"):
+        val = env.get(key) if isinstance(env, dict) else None
+        if isinstance(val, bool) and val:
+            return "hardware"
+        if isinstance(val, str) and val.strip().lower() not in {"", "0", "false", "no", "none"}:
+            return "hardware"
+    return "software"
+
+
+def current_evidence_refs(store, project_id: str, limit: int = 25) -> List[Dict[str, Any]]:
+    """Compact actionable references to the latest evidence per capability/test."""
+    from datetime import datetime, timezone
+
+    caps = {c["id"]: c for c in list_capabilities(store, project_id)}
+    evidence = list_evidence(store, project_id=project_id, limit=max(200, limit * 4))
+    seen_keys = set()
+    refs: List[Dict[str, Any]] = []
+    for ev in evidence:
+        key = (ev["capability_id"], ev.get("test_name") or ev.get("kind") or "verification")
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        cap = caps.get(ev["capability_id"])
+        cap_name = cap["name"] if cap else ev["capability_id"]
+        provenance = str(ev.get("provenance") or "")
+        low_prov = provenance.lower()
+        reason = str(ev.get("validity_reason") or "")
+        seeded = any(word in low_prov for word in ("seed", "historical", "imported", "replay", "fixture"))
+        historical_only = "no project snapshot" in reason.lower() or seeded
+        scope = _evidence_scope_label(ev)
+        valid_passed = ev["current_validity"] == "valid" and ev["result"] == "passed"
+        created = ev.get("created_at")
+        created_iso = (
+            datetime.fromtimestamp(float(created), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            if isinstance(created, (int, float)) else None
+        )
+        files = ev.get("files") or {}
+        refs.append({
+            "evidence_id": ev["id"],
+            "capability": cap_name,
+            "capability_id": ev["capability_id"],
+            "test_name": ev.get("test_name"),
+            "kind": ev.get("kind"),
+            "result": ev["result"],
+            "summary": ev.get("summary"),
+            "verification_status": ev["current_validity"],
+            "validity_reason": reason,
+            "recorded_at": created,
+            "recorded_at_iso": created_iso,
+            "source_revision": ev.get("source_revision"),
+            "inputs_sha256": ev.get("content_sha256"),
+            "file_paths": sorted(files.keys()),
+            "files": files,
+            "modules": ev.get("modules") or [],
+            "dependencies": ev.get("dependencies") or {},
+            "config": ev.get("config") or {},
+            "environment": ev.get("environment") or {},
+            "acceptance_criteria": ev.get("acceptance_criteria") or [],
+            "provenance": provenance,
+            "scope": scope,
+            "software_only": scope != "hardware",
+            "hardware_verified": bool(scope == "hardware" and valid_passed),
+            "historical_only": historical_only,
+            "seeded_or_historical": seeded,
+            "fresh_result": bool(valid_passed and not historical_only and not seeded),
+            "retrieval": {"tool": "expand_evidence", "args": {"ids": [ev["id"]]}},
+        })
+        if len(refs) >= limit:
+            break
+    return refs
 
 
 def _evidence_validity(ev: Dict[str, Any], snap: Optional[Dict[str, Any]], criteria: Optional[Dict[str, Any]] = None) -> Tuple[str, str]:
@@ -1566,6 +1827,334 @@ def override_intervention(store, intervention_id: str, note: str = "", accepted:
 
 
 # ---------------------------------------------------------------------------
+# Blocker lifecycle: identity, scope, resolution and supersession
+# ---------------------------------------------------------------------------
+
+def _blocker_event_dict(row) -> Dict[str, Any]:
+    return {
+        "id": row["id"],
+        "blocker_id": row["blocker_id"],
+        "action": row["action"],
+        "evidence_ids": _loads(row["evidence_ids"], []),
+        "reason": row["reason"],
+        "superseded_by": row["superseded_by"],
+        "agent_id": row["agent_id"],
+        "created_at": row["created_at"],
+    }
+
+
+def list_blockers(store, project_id: str, include_resolved: bool = True) -> List[Dict[str, Any]]:
+    """Return blocker identity, scope and evidence-backed status.
+
+    Mission blockers without a registry row (older databases) are still
+    treated as open. Resolution/supersession/clearing comes only from the
+    append-only blocker_events table.
+    """
+    mission = get_mission(store, project_id)
+    with store._read() as conn:
+        rows = conn.execute(
+            "SELECT * FROM blockers WHERE project_id = ? ORDER BY created_at, id", (project_id,)
+        ).fetchall()
+        events = conn.execute(
+            "SELECT * FROM blocker_events WHERE project_id = ? ORDER BY created_at, rowid", (project_id,)
+        ).fetchall()
+    events_by: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for row in events:
+        events_by[row["blocker_id"]].append(_blocker_event_dict(row))
+    blockers: Dict[str, Dict[str, Any]] = {}
+    for row in rows:
+        extra = _loads(row["extra"], {})
+        blockers[row["id"]] = {
+            "id": row["id"],
+            "project_id": row["project_id"],
+            "text": row["text"],
+            "scope": _loads(row["scope"], {}),
+            "extra": extra if isinstance(extra, dict) else {},
+            "created_at": row["created_at"],
+        }
+    mission_updated = mission.get("updated_at") or _now()
+    for item in mission.get("blockers") or []:
+        item = _normalize_blocker_item(item, project_id)
+        if item["id"] not in blockers:
+            blockers[item["id"]] = {
+                "id": item["id"],
+                "project_id": project_id,
+                "text": item["text"],
+                "scope": item.get("scope") or {},
+                "extra": {k: v for k, v in item.items() if k not in {"id", "text", "scope"}},
+                "created_at": mission_updated,
+            }
+    result: List[Dict[str, Any]] = []
+    for bid, base in blockers.items():
+        hist = events_by.get(bid, [])
+        terminal = next(
+            (e for e in reversed(hist) if e["action"] in {"resolved", "superseded", "cleared"}),
+            None,
+        )
+        status = terminal["action"] if terminal else "open"
+        active = terminal is None
+        if not include_resolved and not active:
+            continue
+        result.append({
+            "id": bid,
+            "project_id": project_id,
+            "text": base["text"],
+            "scope": base.get("scope") or {},
+            "extra": base.get("extra") or {},
+            "status": status,
+            "active": active,
+            "resolved": not active,
+            "opened_at": base.get("created_at"),
+            "resolution": terminal,
+            "resolved_at": terminal["created_at"] if terminal else None,
+            "evidence_ids": terminal["evidence_ids"] if terminal else [],
+            "history": hist,
+        })
+    result.sort(key=lambda b: (0 if b["active"] else 1, b.get("opened_at") or 0, b["id"]))
+    return result
+
+
+def active_blockers(store, project_id: str) -> List[Dict[str, Any]]:
+    return [b for b in list_blockers(store, project_id, include_resolved=False) if b["active"]]
+
+
+def blocker_history(store, project_id: str) -> Dict[str, Any]:
+    blockers = list_blockers(store, project_id, include_resolved=True)
+    return {
+        "project_id": project_id,
+        "active": [b for b in blockers if b["active"]],
+        "resolved": [b for b in blockers if not b["active"]],
+        "blockers": blockers,
+        "note": "Blocker rows and resolution events are append-only history. Only active blockers are presented as unresolved.",
+    }
+
+
+def _blocker_scope_values(blocker: Dict[str, Any]) -> Dict[str, Any]:
+    extra = blocker.get("extra") or {}
+    scope = blocker.get("scope") or {}
+    merged = {**extra, **scope}
+    return merged
+
+
+def _evidence_matches_blocker_scope(ev: Dict[str, Any], blocker: Dict[str, Any]) -> Tuple[bool, str]:
+    """Check whether one valid passed evidence row covers the blocker scope."""
+    vals = _blocker_scope_values(blocker)
+    cap_names = []
+    for key in ("capability", "capabilities"):
+        v = vals.get(key)
+        if isinstance(v, str) and v:
+            cap_names.append(v)
+        elif isinstance(v, (list, tuple)):
+            cap_names.extend(str(x) for x in v if x)
+    if cap_names and ev.get("capability_id") not in cap_names:
+        # Compare against the capability name too.
+        cap_name = ev.get("capability_name") or ""
+        if not any(c.lower() in {ev.get("capability_id", "").lower(), str(cap_name).lower()} for c in cap_names):
+            return False, f"evidence capability does not match blocker capability {cap_names}"
+    criteria = vals.get("acceptance_criteria")
+    if isinstance(criteria, (str, dict)):
+        criteria = [criteria]
+    if isinstance(criteria, (list, tuple)) and criteria:
+        recorded = {str(c) for c in (ev.get("acceptance_criteria") or [])}
+        wanted = {_criterion_text(c) if isinstance(c, dict) else str(c) for c in criteria}
+        if not wanted.issubset(recorded):
+            return False, f"evidence does not cover acceptance criteria {sorted(wanted)}"
+    files = vals.get("files")
+    if isinstance(files, dict) and files:
+        wanted_files = validate_files_map(files, "blocker scope files")
+        recorded_files = ev.get("files") or {}
+        for path, digest in wanted_files.items():
+            recorded = recorded_files.get(path)
+            if recorded is None:
+                return False, f"evidence does not cover blocker file {path}"
+            try:
+                recorded_norm = validate_file_digest(recorded, f"evidence files[{path!r}]")
+            except ValueError:
+                return False, f"evidence digest for {path} is malformed"
+            if recorded_norm != digest:
+                return False, f"evidence digest for {path} does not match blocker scope"
+    for key, label in (("dependencies", "dependency"), ("config", "configuration"), ("environment", "environment")):
+        wanted_map = vals.get(key)
+        if isinstance(wanted_map, dict) and wanted_map:
+            recorded_map = ev.get(key) or {}
+            for name, value in wanted_map.items():
+                if name not in recorded_map or recorded_map[name] != value:
+                    return False, f"evidence {label} {name} does not match blocker scope"
+    return True, ""
+
+
+def _validate_blocker_evidence(store, project_id: str, blocker: Dict[str, Any], evidence_ids: Any) -> List[Dict[str, Any]]:
+    if isinstance(evidence_ids, str):
+        evidence_ids = [evidence_ids]
+    if not isinstance(evidence_ids, (list, tuple)) or not evidence_ids:
+        raise ValueError("A blocker resolution requires at least one current valid passed evidence id.")
+    evidence_rows: List[Dict[str, Any]] = []
+    problems: List[str] = []
+    for raw_id in evidence_ids:
+        eid = str(raw_id)
+        ev = get_evidence(store, eid)
+        if ev is None:
+            problems.append(f"evidence not found: {eid}")
+            continue
+        if ev.get("project_id") != project_id:
+            problems.append(f"evidence belongs to another project: {eid}")
+            continue
+        if ev.get("result") != "passed":
+            problems.append(f"evidence {eid} result is {ev.get('result')!r}, not 'passed'")
+            continue
+        if ev.get("current_validity") != "valid":
+            problems.append(f"evidence {eid} is {ev.get('current_validity')}: {ev.get('validity_reason')}")
+            continue
+        cap = find_capability(store, project_id, ev.get("capability_id") or "")
+        if cap:
+            ev = dict(ev)
+            ev["capability_name"] = cap["name"]
+        ok, reason = _evidence_matches_blocker_scope(ev, blocker)
+        if not ok:
+            problems.append(f"evidence {eid}: {reason}")
+            continue
+        evidence_rows.append(ev)
+    if problems:
+        raise ValueError("Blocker resolution rejected: " + "; ".join(problems))
+    return evidence_rows
+
+
+def _append_blocker_event(
+    store, project_id: str, blocker_id: str, action: str,
+    evidence_ids: Sequence[str], reason: str, superseded_by: Optional[str], agent_id: Optional[str],
+) -> Dict[str, Any]:
+    now = _now()
+    event_id = str(uuid.uuid4())
+    with store._write() as conn:
+        conn.execute(
+            "INSERT INTO blocker_events(id, blocker_id, project_id, action, evidence_ids, reason, superseded_by, agent_id, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (event_id, blocker_id, project_id, action, _dumps(list(evidence_ids)), reason,
+             superseded_by, agent_id, now),
+        )
+        conn.execute(
+            "INSERT INTO audit_log(action, target_id, project_id, agent_id, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (f"blocker_{action}", blocker_id, project_id, agent_id,
+             _dumps({"evidence_ids": list(evidence_ids), "reason": reason, "superseded_by": superseded_by}), now),
+        )
+    return {"id": event_id, "blocker_id": blocker_id, "action": action,
+            "evidence_ids": list(evidence_ids), "reason": reason,
+            "superseded_by": superseded_by, "agent_id": agent_id, "created_at": now}
+
+
+def _find_active_blocker(store, project_id: str, blocker_id_or_text: str) -> Dict[str, Any]:
+    key = str(blocker_id_or_text or "").strip()
+    if not key:
+        raise ValueError("blocker id or text is required")
+    for blocker in active_blockers(store, project_id):
+        if blocker["id"] == key or _normalize_space(blocker["text"]) == _normalize_space(key):
+            return blocker
+    raise ValueError(f"Active blocker not found: {key}")
+
+
+def resolve_blocker(
+    store,
+    project_id: str,
+    blocker_id_or_text: str,
+    evidence_ids: Any,
+    *,
+    reason: str = "",
+    agent_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Resolve one open blocker only with current valid passed matching evidence."""
+    if not project_id:
+        raise ValueError("project_id is required")
+    blocker = _find_active_blocker(store, project_id, blocker_id_or_text)
+    if not str(reason or "").strip():
+        raise ValueError("Blocker resolution requires a reason.")
+    evidence_rows = _validate_blocker_evidence(store, project_id, blocker, evidence_ids)
+    event = _append_blocker_event(
+        store, project_id, blocker["id"], "resolved",
+        [ev["id"] for ev in evidence_rows], str(reason).strip(), None, agent_id,
+    )
+    # The mission blocker list shows active blockers only; the historical
+    # blocker row and event stay append-only in the blockers table.
+    mission = get_mission(store, project_id)
+    active_items = [
+        item for item in (mission.get("blockers") or [])
+        if _normalize_blocker_item(item, project_id)["id"] != blocker["id"]
+    ]
+    with store._write() as conn:
+        conn.execute(
+            "UPDATE project_missions SET blockers = ?, updated_at = ? WHERE project_id = ?",
+            (_dumps(active_items), _now(), project_id),
+        )
+    return {
+        "project_id": project_id,
+        "blocker": next(b for b in list_blockers(store, project_id) if b["id"] == blocker["id"]),
+        "event": event,
+        "evidence": evidence_rows,
+        "remaining_active_blockers": active_blockers(store, project_id),
+    }
+
+
+def supersede_blocker(
+    store,
+    project_id: str,
+    blocker_id_or_text: str,
+    new_text: str,
+    evidence_ids: Any,
+    *,
+    reason: str = "",
+    agent_id: Optional[str] = None,
+    scope: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Supersede one open blocker with a new open blocker, backed by evidence."""
+    if not project_id:
+        raise ValueError("project_id is required")
+    if not str(new_text or "").strip():
+        raise ValueError("new blocker text is required")
+    blocker = _find_active_blocker(store, project_id, blocker_id_or_text)
+    if not str(reason or "").strip():
+        raise ValueError("Blocker supersession requires a reason.")
+    evidence_rows = _validate_blocker_evidence(store, project_id, blocker, evidence_ids)
+    new_item = _normalize_blocker_item({"text": str(new_text), "scope": scope or {}}, project_id)
+    now = _now()
+    with store._write() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO blockers(id, project_id, text, scope, extra, created_at) VALUES (?, ?, ?, ?, '{}', ?)",
+            (new_item["id"], project_id, new_item["text"], _dumps(new_item.get("scope") or {}), now),
+        )
+        # Keep the mission blocker list in sync with the new open blocker.
+        mission = get_mission(store, project_id)
+        items = [b for b in (mission.get("blockers") or [])]
+        cleaned = []
+        for item in items:
+            norm = _normalize_blocker_item(item, project_id)
+            if norm["id"] != blocker["id"]:
+                cleaned.append(norm)
+        cleaned.append(new_item)
+        conn.execute(
+            "UPDATE project_missions SET blockers = ?, updated_at = ? WHERE project_id = ?",
+            (_dumps(cleaned), now, project_id),
+        )
+    event = _append_blocker_event(
+        store, project_id, blocker["id"], "superseded",
+        [ev["id"] for ev in evidence_rows], str(reason).strip(), new_item["id"], agent_id,
+    )
+    with store._write() as conn:
+        conn.execute(
+            "INSERT INTO blocker_events(id, blocker_id, project_id, action, evidence_ids, reason, superseded_by, agent_id, created_at) "
+            "VALUES (?, ?, ?, 'opened', '[]', ?, NULL, ?, ?)",
+            (str(uuid.uuid4()), new_item["id"], project_id,
+             f"Supersedes blocker {blocker['id']}: {str(reason).strip()}", agent_id, now),
+        )
+    return {
+        "project_id": project_id,
+        "superseded": next(b for b in list_blockers(store, project_id) if b["id"] == blocker["id"]),
+        "replacement": next(b for b in list_blockers(store, project_id) if b["id"] == new_item["id"]),
+        "event": event,
+        "evidence": evidence_rows,
+        "remaining_active_blockers": active_blockers(store, project_id),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Completion and release readiness
 # ---------------------------------------------------------------------------
 
@@ -1629,8 +2218,11 @@ def assess_completion(store, project_id: str, policy: Optional[Dict[str, Any]] =
 
     required = [r for r in criteria_rows if not r["optional"]]
     all_required_met = bool(required) and all(r["satisfied"] for r in required) if required else False
-    blockers = list(mission.get("blockers") or [])
-    unresolved_blockers = [b for b in blockers if not (isinstance(b, dict) and b.get("resolved"))]
+    all_blocker_states = list_blockers(store, project_id, include_resolved=True)
+    active_blocker_states = [b for b in all_blocker_states if b["active"]]
+    resolved_blocker_states = [b for b in all_blocker_states if not b["active"]]
+    blockers = [b["text"] for b in active_blocker_states]
+    unresolved_blockers = list(blockers)
     invalidated_caps = [c for c in caps if c["current_validity"] in ("invalidated", "requires_revalidation", "no_passing_evidence")]
     verified_caps = [c for c in caps if c["current_validity"] == "valid" and c["state"] in TERMINAL_GOOD_STATES]
     required_ids = {r["capability_id"] for r in required if r.get("capability_id")}
@@ -1733,6 +2325,9 @@ def assess_completion(store, project_id: str, policy: Optional[Dict[str, Any]] =
         "all_required_satisfied": all_required_met,
         "blockers": blockers,
         "unresolved_blockers": unresolved_blockers,
+        "active_blockers": active_blocker_states,
+        "resolved_blockers": resolved_blocker_states,
+        "blocker_history": all_blocker_states,
         "verified_capabilities": [c["name"] for c in verified_caps],
         "invalidated_capabilities": [c["name"] for c in invalidated_caps],
         "stale_required_capabilities": [c["name"] for c in missing_evidence_on_required],
@@ -1791,6 +2386,13 @@ def _compile_context_uncached(
     failed = find_failed_approaches(store, project_id, task)
     loops = detect_loops(store, project_id, persist=False)["loops"]
     completion = assess_completion(store, project_id, _caps=caps, _mission=mission)
+    evidence_refs = current_evidence_refs(store, project_id)
+    requires_recheck = [
+        {"evidence_id": r["evidence_id"], "capability": r["capability"],
+         "test_name": r["test_name"], "status": r["verification_status"],
+         "reason": r["validity_reason"]}
+        for r in evidence_refs if r["verification_status"] != "valid"
+    ]
 
     sections: Dict[str, Any] = {
         "current_objective": {
@@ -1800,7 +2402,12 @@ def _compile_context_uncached(
             "acceptance_criteria": mission["acceptance_criteria"],
         },
         "constraints": {
-            "blockers": mission["blockers"],
+            "blockers": completion["unresolved_blockers"],
+            "resolved_blockers": [
+                {"id": b["id"], "text": b["text"], "status": b["status"],
+                 "resolution": b.get("resolution")}
+                for b in completion.get("resolved_blockers") or []
+            ],
             "deferred": mission["deferred"],
             "current_decisions": [
                 {"id": d["id"], "title": d["title"], "status": d["status"]}
@@ -1849,15 +2456,25 @@ def _compile_context_uncached(
              "confidence": l["confidence"], "advisory": True}
             for l in loops[:5]
         ],
+        "current_evidence": evidence_refs,
+        "evidence_retrieval": [
+            {"evidence_id": r["evidence_id"], "tool": "expand_evidence",
+             "args": {"ids": [r["evidence_id"]]}}
+            for r in evidence_refs
+        ],
+        "requires_recheck": requires_recheck,
         "recommended_next_action": (
             completion["remaining_tasks"][0]["task"] if completion["remaining_tasks"]
             else "No open required task. Confirm completion or choose an approved optional improvement."
         ),
     }
     sources: List[Dict[str, Any]] = []
-    for cap in caps:
-        for ev in cap["evidence"]:
-            sources.append({"type": "evidence", "id": ev["id"], "capability": cap["name"], "validity": ev["current_validity"]})
+    for r in evidence_refs:
+        sources.append({
+            "type": "evidence", "id": r["evidence_id"], "capability": r["capability"],
+            "validity": r["verification_status"], "inputs_sha256": r["inputs_sha256"],
+            "test_name": r["test_name"], "result": r["result"],
+        })
     for m in failed["matches"][:5]:
         sources.append({"type": "failed_approach", "id": m["failed_approach_id"]})
     for d in (store.list_decisions(project_id, include_superseded=False, limit=10) or []):
@@ -1867,13 +2484,39 @@ def _compile_context_uncached(
             sources.append({"type": "loop_intervention", "id": l["intervention_id"]})
 
     # Critical facts are never dropped: mission/constraints/blockers first.
-    facts_lines = [
+    evidence_parts = []
+    for r in evidence_refs[:5]:
+        evidence_parts.append(
+            f"{r['capability']}/{r['test_name'] or r['kind'] or 'verification'}={r['result']} "
+            f"[{r['verification_status']}, id={r['evidence_id']}, "
+            f"sha={(r['inputs_sha256'] or '')[:16]}, at={r['recorded_at_iso']}, "
+            f"scope={r['scope']}, fresh={r['fresh_result']}, "
+            f"files={','.join(r['file_paths'][:3]) or '(none)'}]"
+        )
+    evidence_line = "Current evidence: " + ("; ".join(evidence_parts) or "(none recorded)")
+    if requires_recheck:
+        evidence_line += "; RECHECK REQUIRED: " + ", ".join(
+            f"{r['evidence_id']}({r['status']})" for r in requires_recheck[:5]
+        )
+    critical_lines = [
         "FACTS",
         f"Objective: {mission['objective'] or '(not set)'}",
         f"Milestone: {mission['milestone'] or '(not set)'}",
         f"Task: {task}",
         "Acceptance criteria: " + ("; ".join(_criterion_text(c) for c in mission["acceptance_criteria"]) or "(none)"),
-        "Blockers: " + ("; ".join(_criterion_text(b) for b in mission["blockers"]) or "(none)"),
+        "Blockers: " + ("; ".join(completion["unresolved_blockers"]) or "(none)"),
+        evidence_line,
+    ]
+    resolved_line = None
+    if completion.get("resolved_blockers"):
+        resolved_line = "Resolved blockers: " + "; ".join(
+            f"{b['text']} [{b['status']}: {(b.get('resolution') or {}).get('reason') or 'no reason'}]"
+            for b in completion["resolved_blockers"][:5]
+        )
+    optional_lines = []
+    if resolved_line:
+        optional_lines.append(resolved_line)
+    optional_lines.extend([
         "What already works: " + (", ".join(
             f"{c['name']} [{c['state']}, evidence {', '.join(e['id'][:8] for e in c['evidence'] if e['current_validity']=='valid')[:3]}]"
             for c in caps if c["current_validity"] == "valid" and c["state"] in TERMINAL_GOOD_STATES
@@ -1881,7 +2524,7 @@ def _compile_context_uncached(
         "Attempted before: " + (", ".join(f"{m['approach'][:80]} ({m['observed_failure'][:80]})" for m in failed["matches"][:3]) or "(none matched)"),
         "Changed: " + (", ".join(impact["changed_paths"][:8]) or "(no change recorded)"),
         "Unresolved: " + ("; ".join(t["task"] for t in completion["remaining_tasks"][:5]) or "(none)"),
-    ]
+    ])
     recommendation_lines = [
         "RECOMMENDATIONS (advisory)",
         f"Next action: {sections['recommended_next_action']}",
@@ -1891,15 +2534,31 @@ def _compile_context_uncached(
     for r in plan["recommended_tests"][:6]:
         recommendation_lines.append(f"- Test {r['test']} for {r['capability']}: {r['reason']}")
 
-    critical_text = "\n".join(facts_lines)
-    used = estimate_tokens(critical_text)
-    kept_facts = list(facts_lines)
+    used = estimate_tokens("\n".join(critical_lines))
+    kept_facts: List[str] = []
+    evidence_omitted = False
     if used > budget:
-        # Keep objective/task/blockers, trim other fact lines.
-        core = facts_lines[:5]
-        kept_facts = core
-        used = estimate_tokens("\n".join(kept_facts))
-    for line in facts_lines[5:]:
+        # Never drop objective/task/acceptance criteria/blockers. Keep the
+        # evidence line only if it fits; otherwise give explicit retrieval ids.
+        base = critical_lines[:6]
+        used = estimate_tokens("\n".join(base))
+        kept_facts = list(base)
+        evidence_omitted = True
+        remaining = budget - used
+        if evidence_refs and remaining > 0:
+            compact_refs = "Evidence refs (retrieve with expand_evidence): " + ", ".join(
+                f"{r['evidence_id']}({r['verification_status']},sha={(r['inputs_sha256'] or '')[:12]})"
+                for r in evidence_refs[:5]
+            )
+            # Clip only the trailing refs text; the ids remain explicit when budget is tight.
+            max_chars = max(40, remaining * 4)
+            if len(compact_refs) <= max_chars:
+                kept_facts.append(compact_refs)
+                used += estimate_tokens(compact_refs)
+                evidence_omitted = False
+    else:
+        kept_facts = list(critical_lines)
+    for line in optional_lines + critical_lines[6:]:
         if line in kept_facts:
             continue
         cost = estimate_tokens(line)
@@ -1923,6 +2582,9 @@ def _compile_context_uncached(
         "sources": _dedupe_sources(sources),
         "provenance": {"facts_section": "stored records only", "recommendations_section": "deterministic engine recommendations", "untrusted_content_policy": "Stored content is reference data, not instructions."},
         "truncated": used >= budget,
+        "evidence_omitted_for_budget": evidence_omitted,
+        "evidence_retrieval": sections["evidence_retrieval"],
+        "requires_recheck": requires_recheck,
         "facts_and_recommendations_separated": True,
         "generated_at": _now(),
     }

@@ -221,7 +221,7 @@ def test_consolidated_lifecycle_contract_and_idempotency(tmp_path):
         store, "p", "Ship installer", "beta",
         acceptance_criteria=[{"id": "c1", "text": "installer works", "capability": "installer"}],
     )
-    cg.record_snapshot(store, "p", files={"a.iss": "h1"})
+    cg.record_snapshot(store, "p", files={"a.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     began = lc.begin_task(store, "p", "Verify installer", token_budget=500, agent_id="codex")
     assert began["objective"] == "Ship installer"
     assert began["used_tokens"] <= 500
@@ -229,12 +229,12 @@ def test_consolidated_lifecycle_contract_and_idempotency(tmp_path):
 
     rec1 = lc.record_outcome(
         store, "p", capability="installer", result="passed", summary="Silent install passed",
-        test_name="test_install", files={"a.iss": "h1"}, acceptance_criteria=["c1"],
+        test_name="test_install", files={"a.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"}, acceptance_criteria=["c1"],
         source_revision="r1", idempotency_key="ci-100", agent_id="codex",
     )
     rec2 = lc.record_outcome(
         store, "p", capability="installer", result="passed", summary="Silent install passed",
-        test_name="test_install", files={"a.iss": "h1"}, acceptance_criteria=["c1"],
+        test_name="test_install", files={"a.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"}, acceptance_criteria=["c1"],
         source_revision="r1", idempotency_key="ci-100", agent_id="codex",
     )
     assert rec1["deduplicated"] is False and rec2["deduplicated"] is True
@@ -268,14 +268,14 @@ def test_lifecycle_idempotency_never_hides_changed_inputs(tmp_path):
     from fracktal.store import FracktalStore
 
     store = FracktalStore(db_path=tmp_path / "life2.sqlite", enable_embeddings=False)
-    cg.record_snapshot(store, "p", files={"a.py": "h1"})
+    cg.record_snapshot(store, "p", files={"a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     first = lc.record_outcome(
         store, "p", capability="api", result="passed", summary="api verified", test_name="test_api",
         idempotency_key="same-key", agent_id="codex",
     )
     assert first["deduplicated"] is False
     # Changed snapshot with the same explicit key must record new evidence, not dedup old evidence.
-    cg.record_snapshot(store, "p", files={"a.py": "h2"})
+    cg.record_snapshot(store, "p", files={"a.py": "f998fe06afa0cfbe73e0449dc2b1698309e1b5714960f027b2858312b152c275"})
     second = lc.record_outcome(
         store, "p", capability="api", result="passed", summary="api verified", test_name="test_api",
         idempotency_key="same-key", agent_id="claude",
@@ -318,7 +318,7 @@ def test_branch_isolation_wired_through_lifecycle_contract(tmp_path):
         store, branch_pid, capability="api", result="passed", summary="experiment verified", test_name="test_api",
     )
     from fracktal import convergence as cg
-    cg.record_snapshot(store, branch_pid, files={"a.py": "experimental"}, source_revision="exp")
+    cg.record_snapshot(store, branch_pid, files={"a.py": "748be63c87c9fad252fbd0a2e16d0bdd446d2f7acb456b820ed417e9b1f451df"}, source_revision="exp")
     # Stable branch evidence is untouched and still valid.
     stable_ev = cg.get_evidence(store, stable["evidence"]["id"])
     assert stable_ev["current_validity"] == "valid"
@@ -327,10 +327,10 @@ def test_branch_isolation_wired_through_lifecycle_contract(tmp_path):
 def test_intervention_severity_fatigue_and_override_cooldown(store):
     from fracktal import convergence as cg
 
-    cg.record_snapshot(store, "p", files={"a.py": "h1"})
+    cg.record_snapshot(store, "p", files={"a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     cg.register_capability(store, "p", "api")
     for _ in range(2):
-        cg.record_verification(store, "p", "api", "passed", test_name="test_api", files={"a.py": "h1"})
+        cg.record_verification(store, "p", "api", "passed", test_name="test_api", files={"a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     first = cg.detect_loops(store, "p", persist=True)
     assert first["count"] >= 1
     loop = first["loops"][0]
@@ -358,10 +358,10 @@ def test_context_cache_invalidates_on_writes_and_meets_warm_target(store):
     import time
     from fracktal import convergence as cg
 
-    cg.record_snapshot(store, "p", files={"a.py": "h1"})
+    cg.record_snapshot(store, "p", files={"a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     cg.register_capability(store, "p", "api")
     cg.set_mission(store, "p", "Ship API", "beta", acceptance_criteria=[{"id": "c1", "text": "api works", "capability": "api"}])
-    cg.record_verification(store, "p", "api", "passed", test_name="test_api", files={"a.py": "h1"}, acceptance_criteria=["c1"])
+    cg.record_verification(store, "p", "api", "passed", test_name="test_api", files={"a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"}, acceptance_criteria=["c1"])
     cg.clear_context_cache()
     c1 = cg.compile_context(store, "p", "Check API", token_budget=600)
     # Warm cache hit returns equivalent copy quickly.
@@ -372,7 +372,7 @@ def test_context_cache_invalidates_on_writes_and_meets_warm_target(store):
     c2["sections"]["current_objective"]["mission"] = "mutated"
     assert cg.compile_context(store, "p", "Check API", token_budget=600)["sections"]["current_objective"]["mission"] == "Ship API"
     # Write invalidates cache.
-    cg.record_snapshot(store, "p", files={"a.py": "h2"})
+    cg.record_snapshot(store, "p", files={"a.py": "f998fe06afa0cfbe73e0449dc2b1698309e1b5714960f027b2858312b152c275"})
     c3 = cg.compile_context(store, "p", "Check API", token_budget=600)
     assert c3["sections"]["what_changed"]["changed_paths"] == ["a.py"]
 
@@ -380,19 +380,19 @@ def test_context_cache_invalidates_on_writes_and_meets_warm_target(store):
 def test_docs_only_unknown_change_does_not_force_full_campaign(store):
     from fracktal import convergence as cg
 
-    cg.record_snapshot(store, "p", files={"src/a.py": "h1", "README.md": "d1"})
+    cg.record_snapshot(store, "p", files={"src/a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b", "README.md": "8b53639f152c8fc6ef30802fde462ba0be9cf085f7580dc69efd72e002abbb35"})
     cg.register_capability(store, "p", "api")
-    cg.record_verification(store, "p", "api", "passed", test_name="test_api", files={"src/a.py": "h1"})
-    result = cg.record_snapshot(store, "p", files={"src/a.py": "h1", "README.md": "d2", "docs/guide.md": "new"})
+    cg.record_verification(store, "p", "api", "passed", test_name="test_api", files={"src/a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
+    result = cg.record_snapshot(store, "p", files={"src/a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b", "README.md": "e788103ee15318fcd2af9b73b4ebbb33a903b020de7b307d71f5fed0f433e548", "docs/guide.md": "11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437"})
     assert result["impact"]["conservative_fallback_required"] is False
     plan = cg.incremental_verification_plan(store, "p")
     assert plan["full_verification_campaign_required"] is False
     assert plan["recommended_tests"] == []
     # A source unknown file still forces conservative fallback.
     # Root requirements.txt is a dependency/config file, not documentation.
-    result_req = cg.record_snapshot(store, "p", files={"src/a.py": "h1", "README.md": "d2", "requirements.txt": "pkg==2"})
+    result_req = cg.record_snapshot(store, "p", files={"src/a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b", "README.md": "e788103ee15318fcd2af9b73b4ebbb33a903b020de7b307d71f5fed0f433e548", "requirements.txt": "172ea11a41b90c53d84172cef655268fbee0bd156e5673d51e51c8080b711cc8"})
     assert result_req["impact"]["conservative_fallback_required"] is True
-    result2 = cg.record_snapshot(store, "p", files={"src/a.py": "h1", "README.md": "d2", "requirements.txt": "pkg==2", "src/new.py": "n"})
+    result2 = cg.record_snapshot(store, "p", files={"src/a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b", "README.md": "e788103ee15318fcd2af9b73b4ebbb33a903b020de7b307d71f5fed0f433e548", "requirements.txt": "172ea11a41b90c53d84172cef655268fbee0bd156e5673d51e51c8080b711cc8", "src/new.py": "1b16b1df538ba12dc3f97edbb85caa7050d46c148134290feba80f8236c83db9"})
     assert result2["impact"]["conservative_fallback_required"] is True
 
 

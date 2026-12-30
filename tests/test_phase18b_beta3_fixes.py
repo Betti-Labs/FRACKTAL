@@ -239,7 +239,7 @@ def test_cli_integrate_all_no_import_does_not_ingest_canary(tmp_path):
 # 4. Transfer carries structured convergence intelligence
 # ---------------------------------------------------------------------------
 
-def _seed_convergence(store, project_id, files_value="h1"):
+def _seed_convergence(store, project_id, files_value="33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"):
     from fracktal import convergence as cg
 
     cg.set_mission(
@@ -337,7 +337,7 @@ def test_transfer_preserves_structured_convergence_and_invalidates_after_transfe
     )
 
     # Changed dependency after transfer invalidates the transferred verification.
-    cg.record_snapshot(dst, "QA-alpha", files={"installer.iss": "h2"})
+    cg.record_snapshot(dst, "QA-alpha", files={"installer.iss": "f998fe06afa0cfbe73e0449dc2b1698309e1b5714960f027b2858312b152c275"})
     after = cg.assess_completion(dst, "QA-alpha")
     assert after["recommend_completion"] is False
     assert after["satisfied_count"] < 2

@@ -18,10 +18,10 @@ def store(tmp_path):
     return FracktalStore(db_path=tmp_path / "conv.db", enable_embeddings=False)
 
 
-def test_schema_is_v7_and_has_convergence_tables(store):
+def test_schema_is_v8_and_has_convergence_tables(store):
     from fracktal.store import SCHEMA_VERSION
 
-    assert SCHEMA_VERSION == 7
+    assert SCHEMA_VERSION == 8
     with store._read() as conn:
         names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {
@@ -37,10 +37,10 @@ def test_verified_state_requires_current_passed_evidence(store):
     cap = cg.register_capability(store, "p", "windows installer", "Builds and installs")
     with pytest.raises(ValueError, match="evidence"):
         cg.set_capability_state(store, cap["id"], "verified")
-    cg.record_snapshot(store, "p", files={"packaging/fracktal.iss": "h1"})
+    cg.record_snapshot(store, "p", files={"packaging/fracktal.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     out = cg.record_verification(
         store, "p", "windows installer", "passed", summary="Silent install OK",
-        test_name="test_silent_install", files={"packaging/fracktal.iss": "h1"},
+        test_name="test_silent_install", files={"packaging/fracktal.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"},
         acceptance_criteria=["c1"], provenance="CI run 123",
     )
     assert out["capability"]["state"] == "verified"
@@ -48,7 +48,7 @@ def test_verified_state_requires_current_passed_evidence(store):
     assert out["evidence"]["provenance"] == "CI run 123"
     failed = cg.record_verification(
         store, "p", cap["id"], "failed", summary="Uninstaller left a file",
-        test_name="test_uninstall", files={"packaging/fracktal.iss": "h1"},
+        test_name="test_uninstall", files={"packaging/fracktal.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"},
     )
     assert failed["evidence"]["result"] == "failed"
     # A failed record does not erase the previous passing evidence.
@@ -60,7 +60,7 @@ def test_dependency_aware_invalidation_and_incremental_plan(store):
 
     cg.record_snapshot(
         store, "p",
-        files={"installer.iss": "h1", "docs/readme.md": "d1"},
+        files={"installer.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b", "docs/readme.md": "8b53639f152c8fc6ef30802fde462ba0be9cf085f7580dc69efd72e002abbb35"},
         dependencies={"inno": "6.0"}, config={"channel": "beta"}, environment={"os": "windows"},
         source_revision="r1",
     )
@@ -68,12 +68,12 @@ def test_dependency_aware_invalidation_and_incremental_plan(store):
     cg.register_capability(store, "p", "docs bundle")
     cg.record_verification(
         store, "p", "windows installer", "passed", test_name="test_installer",
-        files={"installer.iss": "h1"}, dependencies={"inno": "6.0"},
+        files={"installer.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"}, dependencies={"inno": "6.0"},
         config={"channel": "beta"}, environment={"os": "windows"},
     )
     cg.record_verification(
         store, "p", "docs bundle", "passed", test_name="test_docs_bundle",
-        files={"docs/readme.md": "d1"}, dependencies={}, config={}, environment={},
+        files={"docs/readme.md": "8b53639f152c8fc6ef30802fde462ba0be9cf085f7580dc69efd72e002abbb35"}, dependencies={}, config={}, environment={},
     )
     plan = cg.incremental_verification_plan(store, "p")
     assert plan["recommended_tests"] == []
@@ -81,7 +81,7 @@ def test_dependency_aware_invalidation_and_incremental_plan(store):
     assert plan["verification_work"]["tests_not_recommended"] == 2
 
     # Change only the installer file.
-    result = cg.record_snapshot(store, "p", files={"installer.iss": "h2", "docs/readme.md": "d1"}, source_revision="r2")
+    result = cg.record_snapshot(store, "p", files={"installer.iss": "f998fe06afa0cfbe73e0449dc2b1698309e1b5714960f027b2858312b152c275", "docs/readme.md": "8b53639f152c8fc6ef30802fde462ba0be9cf085f7580dc69efd72e002abbb35"}, source_revision="r2")
     affected = {a["name"] for a in result["impact"]["affected_capabilities"]}
     assert affected == {"windows installer"}
     assert len(result["impact"]["invalidated_evidence_ids"]) == 1
@@ -97,7 +97,7 @@ def test_dependency_aware_invalidation_and_incremental_plan(store):
     # Dependency change invalidates the re-recorded evidence.
     cg.record_verification(
         store, "p", "windows installer", "passed", test_name="test_installer",
-        files={"installer.iss": "h2"}, dependencies={"inno": "6.0"},
+        files={"installer.iss": "f998fe06afa0cfbe73e0449dc2b1698309e1b5714960f027b2858312b152c275"}, dependencies={"inno": "6.0"},
         config={"channel": "beta"}, environment={"os": "windows"},
     )
     dep_result = cg.record_snapshot(store, "p", dependencies={"inno": "6.1"})
@@ -107,7 +107,7 @@ def test_dependency_aware_invalidation_and_incremental_plan(store):
     # Config change invalidates.
     cg.record_verification(
         store, "p", "windows installer", "passed", test_name="test_installer",
-        files={"installer.iss": "h2"}, dependencies={"inno": "6.1"},
+        files={"installer.iss": "f998fe06afa0cfbe73e0449dc2b1698309e1b5714960f027b2858312b152c275"}, dependencies={"inno": "6.1"},
         config={"channel": "beta"}, environment={"os": "windows"},
     )
     cfg_result = cg.record_snapshot(store, "p", config={"channel": "stable"})
@@ -117,17 +117,17 @@ def test_dependency_aware_invalidation_and_incremental_plan(store):
 def test_missing_inputs_need_revalidation_and_explicit_invalidation(store):
     from fracktal import convergence as cg
 
-    cg.record_snapshot(store, "p", files={"a.py": "h1"}, dependencies={"lib": "1.0"})
+    cg.record_snapshot(store, "p", files={"a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"}, dependencies={"lib": "1.0"})
     cg.register_capability(store, "p", "api")
     ev = cg.record_verification(
         store, "p", "api", "passed", test_name="test_api",
-        files={"a.py": "h1"}, dependencies={"lib": "1.0"}, config={"mode": "strict"},
+        files={"a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"}, dependencies={"lib": "1.0"}, config={"mode": "strict"},
     )["evidence"]
     # Config value is not in the snapshot: must not be treated as valid.
     assert ev["current_validity"] == "requires_revalidation"
     ev2 = cg.record_verification(
         store, "p", "api", "passed", test_name="test_api",
-        files={"a.py": "h1"}, dependencies={"lib": "1.0"}, config={},
+        files={"a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"}, dependencies={"lib": "1.0"}, config={},
     )["evidence"]
     assert ev2["current_validity"] == "valid"
     cg.invalidate_evidence(store, ev2["id"], "Human found a flaw")
@@ -142,10 +142,10 @@ def test_missing_inputs_need_revalidation_and_explicit_invalidation(store):
 def test_unknown_changed_file_forces_full_campaign(store):
     from fracktal import convergence as cg
 
-    cg.record_snapshot(store, "p", files={"a.py": "h1"})
+    cg.record_snapshot(store, "p", files={"a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     cg.register_capability(store, "p", "api")
-    cg.record_verification(store, "p", "api", "passed", test_name="test_api", files={"a.py": "h1"})
-    result = cg.record_snapshot(store, "p", files={"a.py": "h1", "new_module.py": "n1"})
+    cg.record_verification(store, "p", "api", "passed", test_name="test_api", files={"a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
+    result = cg.record_snapshot(store, "p", files={"a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b", "new_module.py": "676b8bb84ce7267dd520deca4811c8f10a53e636352f06987f42fe425acedd80"})
     assert result["impact"]["conservative_fallback_required"] is True
     assert "new_module.py" in result["impact"]["unknown_changed_paths"]
     plan = cg.incremental_verification_plan(store, "p")
@@ -187,10 +187,10 @@ def test_loop_detection_precision_negative_controls_and_override(store):
             memory_type="plan", session_id=f"s{i % 2}",
         )
     # Positive: repeated identical audit with same input hash.
-    cg.record_snapshot(store, "p", files={"a.py": "h1"})
+    cg.record_snapshot(store, "p", files={"a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     cg.register_capability(store, "p", "api")
     for i in range(2):
-        cg.record_verification(store, "p", "api", "passed", summary=f"run {i}", test_name="test_api", files={"a.py": "h1"})
+        cg.record_verification(store, "p", "api", "passed", summary=f"run {i}", test_name="test_api", files={"a.py": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     # Negative: distinct tasks must not be grouped.
     store.store_memory("Prepare release notes", project_id="p", summary="Prepare release notes", event_type="plan_update", memory_type="plan")
     store.store_memory("Tune database index layout", project_id="p", summary="Tune database index layout", event_type="plan_update", memory_type="plan")
@@ -221,8 +221,8 @@ def test_scope_evaluation_never_makes_work_mandatory(store):
         deferred=["code signing"],
     )
     cg.register_capability(store, "p", "windows installer")
-    cg.record_snapshot(store, "p", files={"a.iss": "h1"})
-    cg.record_verification(store, "p", "windows installer", "passed", test_name="test_install", files={"a.iss": "h1"})
+    cg.record_snapshot(store, "p", files={"a.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
+    cg.record_verification(store, "p", "windows installer", "passed", test_name="test_install", files={"a.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     related = cg.evaluate_scope_change(store, "p", "Fix silent install verification for the Windows installer")
     assert "advances_acceptance_criterion" in related["categories"]
     assert related["mandatory"] is False
@@ -246,11 +246,11 @@ def test_completion_assessment_uses_evidence_and_policy(store):
         blockers=["KAMRUI qualification"],
     )
     cg.register_capability(store, "p", "windows installer")
-    cg.record_snapshot(store, "p", files={"a.iss": "h1"})
+    cg.record_snapshot(store, "p", files={"a.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     unmet = cg.assess_completion(store, "p")
     assert unmet["recommend_completion"] is False
     assert any("Verify capability" in t["task"] for t in unmet["remaining_tasks"])
-    cg.record_verification(store, "p", "windows installer", "passed", test_name="test_install", files={"a.iss": "h1"})
+    cg.record_verification(store, "p", "windows installer", "passed", test_name="test_install", files={"a.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     blocked = cg.assess_completion(store, "p")
     assert blocked["all_required_satisfied"] is True
     assert blocked["recommend_completion"] is False  # open blocker
@@ -264,7 +264,7 @@ def test_completion_assessment_uses_evidence_and_policy(store):
     policy = cg.assess_completion(store, "p", policy={"allow_production": True})
     assert policy["stages"]["production"]["ready"] is True
     # Stale evidence removes the completion recommendation.
-    cg.record_snapshot(store, "p", files={"a.iss": "h2"})
+    cg.record_snapshot(store, "p", files={"a.iss": "f998fe06afa0cfbe73e0449dc2b1698309e1b5714960f027b2858312b152c275"})
     stale = cg.assess_completion(store, "p")
     assert stale["recommend_completion"] is False
     assert any("Revalidate capability" in t["task"] for t in stale["remaining_tasks"])
@@ -278,9 +278,9 @@ def test_task_aware_context_compiler_sections_and_budget(store):
         acceptance_criteria=[{"id": "c1", "text": "installer works", "capability": "windows installer"}],
         blockers=["KAMRUI qualification"],
     )
-    cg.record_snapshot(store, "p", files={"installer.iss": "h1"})
+    cg.record_snapshot(store, "p", files={"installer.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     cg.register_capability(store, "p", "windows installer", limitations=["unsigned binaries"])
-    cg.record_verification(store, "p", "windows installer", "passed", summary="Silent install OK", test_name="test_install", files={"installer.iss": "h1"})
+    cg.record_verification(store, "p", "windows installer", "passed", summary="Silent install OK", test_name="test_install", files={"installer.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     cg.record_failed_approach(
         store, "p", "Fix installer", "Use zip self-extractor instead of Inno Setup",
         observed_failure="Uninstaller did not remove files", evidence=["ci-42"], viable_if="Uninstaller cleanup is redesigned",
@@ -403,9 +403,9 @@ def test_desktop_convergence_data_and_assets(tmp_path, monkeypatch):
 
     store = FracktalStore(db_path=db, enable_embeddings=False)
     cg.set_mission(store, "p", "Ship beta", "beta", acceptance_criteria=[{"id": "c1", "text": "installer works"}])
-    cg.record_snapshot(store, "p", files={"a.iss": "h1"})
+    cg.record_snapshot(store, "p", files={"a.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     cg.register_capability(store, "p", "windows installer")
-    cg.record_verification(store, "p", "windows installer", "passed", test_name="test_install", files={"a.iss": "h1"})
+    cg.record_verification(store, "p", "windows installer", "passed", test_name="test_install", files={"a.iss": "33112ee14ee469c3eb52fe90322ec81dd404a0093d565a6d71ce77cbc8124e3b"})
     app = DesktopApp(db_path=db, port=0, project_id="p").start_background()
     try:
         data = app.convergence("p")

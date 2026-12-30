@@ -179,23 +179,160 @@ def _mcp_command_args() -> list[str]:
     return ["-m", "mcp_server.server"]
 
 
+def resolve_mcp_command() -> Dict[str, Any]:
+    r"""Return the real executable command for the MCP server.
+
+    On Windows a Windows Store app execution alias (``...WindowsApps\python.exe``)
+    cannot be started by native clients and fails with access denied. Prefer
+    the real interpreter path when one is available, and report any warning.
+    """
+    command = sys.executable
+    warnings: List[str] = []
+    if os.name == "nt" and "windowsapps" in str(command).lower():
+        candidates = [getattr(sys, "_base_executable", None), shutil.which("python"), shutil.which("python3")]
+        replacement = next(
+            (c for c in candidates if c and "windowsapps" not in str(c).lower() and Path(c).is_file()),
+            None,
+        )
+        if replacement:
+            command = replacement
+        else:
+            warnings.append(
+                "Configured command is a Windows Store app execution alias. Native clients can "
+                "fail with 'Access is denied (os error 5)'. Install Python from python.org or use "
+                "the packaged fracktal.exe and reconnect."
+            )
+    if os.name == "nt" and str(command).lower().endswith((".cmd", ".bat")):
+        warnings.append(
+            "Configured command is a .cmd/.bat shim. Native MCP clients on Windows cannot start "
+            "shims directly; point command at a real .exe."
+        )
+    return {"command": command, "args": _mcp_command_args(), "warnings": warnings}
+
+
 def mcp_server_entry(db_path: Path) -> Dict[str, Any]:
+    resolved = resolve_mcp_command()
     return {
         "type": "stdio",
-        "command": sys.executable,
-        "args": _mcp_command_args(),
+        "command": resolved["command"],
+        "args": resolved["args"],
         "env": {"FRACKTAL_DB": str(db_path)},
     }
+
+
+def mcp_launch_preflight(db_path: Optional[Path | str] = None, *, execute: bool = False, timeout: float = 2.0) -> Dict[str, Any]:
+    """Check that the configured MCP server command can actually start.
+
+    Static checks run always. ``execute=True`` also spawns the command briefly
+    and reports a startup error such as Windows 'Access is denied (os error 5)'
+    with actionable guidance. It never changes permissions or configuration.
+    """
+    resolved = resolve_mcp_command()
+    command = resolved["command"]
+    args = list(resolved["args"])
+    warnings = list(resolved["warnings"])
+    path = Path(command)
+    exists = path.is_file() if path.is_absolute() or os.sep in command else bool(shutil.which(command))
+    result: Dict[str, Any] = {
+        "command": command,
+        "args": args,
+        "command_exists": exists,
+        "platform": sys.platform,
+        "warnings": warnings,
+        "executed": False,
+        "started": None,
+        "error": None,
+        "winerror": None,
+        "guidance": [],
+        "ok": True,
+    }
+    if str(command).lower().endswith((".cmd", ".bat")):
+        result["ok"] = False
+        result["error"] = f"MCP command is a shell shim: {command}"
+        result["guidance"].append("Use a real .exe as the MCP command. Native clients cannot start .cmd/.bat shims directly.")
+        return result
+    if not exists:
+        result["ok"] = False
+        result["error"] = f"MCP command not found: {command}"
+        result["guidance"].append("Reinstall or reconnect with the absolute path to fracktal.exe or a real Python executable.")
+        return result
+    if warnings:
+        result["ok"] = False
+        result["error"] = warnings[0]
+        result["guidance"].append("Use the real executable path (for example the installed fracktal.exe) and reconnect.")
+        return result
+    if not execute:
+        result["detail"] = "command exists; startup not executed (pass --probe to execute)"
+        return result
+    env = dict(os.environ)
+    if db_path:
+        env["FRACKTAL_DB"] = str(db_path)
+    result["executed"] = True
+    try:
+        proc = subprocess.Popen(
+            [command, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, env=env,
+        )
+    except OSError as exc:
+        result["ok"] = False
+        result["winerror"] = getattr(exc, "winerror", None)
+        result["error"] = f"{type(exc).__name__}: {exc}"
+        if os.name == "nt" and getattr(exc, "winerror", None) == 5:
+            result["guidance"].extend([
+                "Windows denied process startup (Access is denied, OS error 5). This is an OS permission or sandbox block, not an MCP handshake result.",
+                "Run the same command from the same account and project folder to verify the executable is readable and executable.",
+                "Check antivirus/Defender or AppLocker quarantine, folder ACLs, and Windows Store app execution aliases.",
+                "Prefer the installed absolute fracktal.exe path; do not disable client sandboxing or approvals.",
+            ])
+        else:
+            result["guidance"].append("Run the exact command and args manually to see the startup error.")
+        return result
+    try:
+        try:
+            rc = proc.wait(timeout=timeout)
+            stderr = b""
+            if proc.stderr is not None:
+                try:
+                    stderr = proc.stderr.read() or b""
+                except Exception:
+                    stderr = b""
+            text = stderr.decode("utf-8", "replace").strip()
+            result["started"] = False
+            result["exit_code"] = rc
+            result["stderr_tail"] = text[-600:]
+            if rc != 0 or "Traceback" in text:
+                result["ok"] = False
+                result["error"] = f"MCP server exited during startup (code {rc}): {text[-300:]}"
+                result["guidance"].append("Check the MCP server import/dependencies with: fracktal test-connection --db <db>.")
+            else:
+                result["detail"] = f"process started and exited cleanly (code {rc})"
+        except subprocess.TimeoutExpired:
+            result["started"] = True
+            result["detail"] = f"process started and stayed running for {timeout:.1f}s"
+            proc.terminate()
+            try:
+                proc.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+    finally:
+        for stream in (proc.stdin, proc.stdout, proc.stderr):
+            try:
+                if stream is not None:
+                    stream.close()
+            except Exception:
+                pass
+    return result
 
 
 def _codex_toml_block(db_path: Path) -> str:
     def q(value: str) -> str:
         return json.dumps(value)
 
-    args_json = json.dumps(_mcp_command_args())
+    resolved = resolve_mcp_command()
+    args_json = json.dumps(resolved["args"])
     return (
         "[mcp_servers.fracktal]\n"
-        f"command = {q(sys.executable)}\n"
+        f"command = {q(resolved['command'])}\n"
         f"args = {args_json}\n\n"
         "[mcp_servers.fracktal.env]\n"
         f"FRACKTAL_DB = {q(str(db_path))}\n"

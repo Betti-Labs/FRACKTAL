@@ -158,6 +158,127 @@ def _which_any(names: List[str], path_env: Optional[str] = None) -> Optional[str
     return None
 
 
+def _read_project_json(path: Path) -> Dict[str, Any]:
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _approval_state(client: str, project_dir: os.PathLike | str, spec: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Report what explicit client approval is still required for this project.
+
+    Fracktal never bypasses sandboxing, permissions or tool approvals. Project
+    scoped Claude Code approvals can be previewed and, with explicit user
+    confirmation, written by ``approve_client``. Codex/Freebuff/generic client
+    approvals stay in the client and are returned as actionable instructions.
+    """
+    spec = spec or CLIENT_SPECS.get(client) or {}
+    root = Path(project_dir).expanduser().resolve()
+    if client == "claude_code":
+        settings = _read_project_json(root / ".claude" / "settings.json")
+        local = _read_project_json(root / ".claude" / "settings.local.json")
+        allow = ((settings.get("permissions") or {}).get("allow") or []) if isinstance(settings.get("permissions"), dict) else []
+        patterns = {str(p) for p in allow if isinstance(p, str)}
+        server_allowed = any(
+            p in {"mcp__fracktal", "mcp__fracktal__*"} or p.startswith("mcp__fracktal__")
+            for p in patterns
+        )
+        enabled = local.get("enabledMcpjsonServers")
+        server_enabled = isinstance(enabled, list) and "fracktal" in enabled
+        approved = bool(server_allowed and server_enabled)
+        return {
+            "client": client,
+            "status": "approved" if approved else "user_approval_required",
+            "requires_user_action": not approved,
+            "project_scoped": True,
+            "can_grant_project_scope": True,
+            "config_files": [str(root / ".claude" / "settings.json"), str(root / ".claude" / "settings.local.json")],
+            "details": [
+                f"permissions.allow Fracktal entry: {'present' if server_allowed else 'missing'}",
+                f"enabledMcpjsonServers contains 'fracktal': {'yes' if server_enabled else 'no'}",
+            ],
+            "instructions": [] if approved else [
+                "Project-scoped MCP tools need an explicit allow entry (mcp__fracktal) and the project server enabled.",
+                "Preview with: fracktal integrate approve --clients claude_code --project-dir <dir> --dry-run",
+                "Approve for this project only with: fracktal integrate approve --clients claude_code --project-dir <dir> --yes",
+                "Non-interactive `claude -p` runs deny unpermitted tools; approve the project scope or pass --allowedTools explicitly yourself.",
+            ],
+        }
+    if client == "codex":
+        return {
+            "client": client,
+            "status": "user_approval_required",
+            "requires_user_action": True,
+            "project_scoped": True,
+            "can_grant_project_scope": False,
+            "details": [
+                "Codex loads project .codex/config.toml only after the project is trusted.",
+                "MCP tool calls still follow Codex's approval policy and sandbox settings.",
+            ],
+            "instructions": [
+                f"Open {root} in an interactive Codex session and trust the project when prompted.",
+                "Approve the fracktal MCP server/tool when Codex asks; do not disable approvals or sandboxing to skip this.",
+                "In `codex exec` (non-interactive), interactive approval is unavailable and tool calls can be cancelled. Run an interactive session to approve, or use an approval policy your administrator permits.",
+            ],
+        }
+    if client == "freebuff":
+        return {
+            "client": client,
+            "status": "user_approval_required",
+            "requires_user_action": True,
+            "project_scoped": True,
+            "can_grant_project_scope": False,
+            "details": ["Freebuff MCP/agent approval is controlled in the Freebuff client; Fracktal does not write global agent config."],
+            "instructions": [
+                f"Open {root} in Freebuff and enable or approve the project MCP server fracktal when prompted.",
+                "If Freebuff asks for tool approval, approve only the Fracktal tools you intend to use.",
+            ],
+        }
+    if client == "cursor":
+        return {
+            "client": client,
+            "status": "user_approval_required",
+            "requires_user_action": True,
+            "project_scoped": True,
+            "can_grant_project_scope": False,
+            "details": ["Cursor controls MCP tool approvals in its own UI/settings."],
+            "instructions": [f"Open {root} in Cursor and approve the fracktal MCP server/tools when prompted."],
+        }
+    if client == "aiwg":
+        return {
+            "client": client,
+            "status": "not_required",
+            "requires_user_action": False,
+            "project_scoped": True,
+            "can_grant_project_scope": False,
+            "details": ["AIWG integration uses read-only artifact sync and working-set export; no MCP tool approval is involved."],
+            "instructions": [],
+        }
+    if client == "generic":
+        return {
+            "client": client,
+            "status": "user_approval_required",
+            "requires_user_action": True,
+            "project_scoped": True,
+            "can_grant_project_scope": False,
+            "details": ["Approval depends on the generic MCP client."],
+            "instructions": ["Approve the fracktal MCP server/tools in your MCP client's own permission UI or policy."],
+        }
+    return {
+        "client": client,
+        "status": "not_applicable",
+        "requires_user_action": False,
+        "project_scoped": True,
+        "can_grant_project_scope": False,
+        "details": [spec.get("status_note") or "No automatic client approval mechanism is claimed for this client."],
+        "instructions": [],
+    }
+
+
 def _client_version(executable: Optional[str], client: str) -> Dict[str, Any]:
     if not executable:
         return {"version": None, "source": "not detected"}
@@ -333,6 +454,7 @@ def discover_clients(
             "reachable": None,
             "client_observed_interaction": cfg_state["last_observed_interaction"] is not None,
             "tool_invocation_verified": cfg_state["last_observed_interaction"] is not None,
+            "approval": _approval_state(client, root, spec),
             "status_note": spec.get("status_note", ""),
             "limitation": spec.get("limitation", "") or (
                 "" if supported else "Automatic configuration is disabled because the format is not verified for this installation. Use the generic MCP entry or diagnostics."
@@ -516,6 +638,8 @@ def integration_doctor(
     if probe:
         from .onboarding import test_agent_connection
         mcp_probe = test_agent_connection(str(db_path), timeout=15.0)
+    from .onboarding import mcp_launch_preflight
+    launch_preflight = mcp_launch_preflight(db_path, execute=bool(probe), timeout=2.0)
     for client in wanted:
         info = discovered["clients"].get(client)
         if info is None:
@@ -537,11 +661,36 @@ def integration_doctor(
             if observed is not None else
             f"no {client} call or activity recorded for this project"
         )
+        approval = info.get("approval") or _approval_state(client, discovered["project_dir"], spec)
+        preflight_ok = bool(launch_preflight.get("ok"))
+        preflight_detail = launch_preflight.get("error") or (
+            f"{launch_preflight.get('command')} {' '.join(launch_preflight.get('args') or [])}; "
+            f"{launch_preflight.get('detail', 'command exists')}"
+        )
+        next_steps: List[str] = []
+        if not info["installed"]:
+            next_steps.append(f"Install or expose {spec['label']} on PATH, then rerun discovery.")
+        if not info["configured"] and spec.get("auto_configurable"):
+            next_steps.append(
+                f"Configure this project explicitly: fracktal integrate {client} --project-dir {discovered['project_dir']} "
+                f"--project-id {project_id} --db {db_path} --yes"
+            )
+        if not preflight_ok:
+            next_steps.extend(launch_preflight.get("guidance") or [])
+        if approval.get("requires_user_action"):
+            next_steps.extend(approval.get("instructions") or [])
+        if observed is None:
+            next_steps.append(
+                f"After starting {spec['label']} in this project, call begin_task or restore_session there. "
+                f"Only a call recorded for this project counts as verified tool invocation; a generic MCP probe does not."
+            )
         checks = [
             {"name": "application_installed", "ok": bool(info["installed"]), "detail": info["executable"] or "no executable/config dir found"},
             {"name": "version_detected", "ok": bool(info["version"]), "detail": f"{info['version'] or 'unknown'} ({info['version_source']})"},
             {"name": "project_detected", "ok": Path(discovered["project_dir"]).is_dir(), "detail": discovered["project_dir"]},
             {"name": "configuration_generated", "ok": bool(info["configured"]), "detail": "; ".join(info["config_details"]) or "no Fracktal config found in project"},
+            {"name": "mcp_launch_preflight", "ok": preflight_ok, "detail": preflight_detail},
+            {"name": "approval_status", "ok": not approval.get("requires_user_action"), "detail": approval.get("status", "unknown") + ": " + "; ".join(approval.get("details") or [])},
             {"name": "mcp_reachable", "ok": probe_connected, "detail": reachable_detail},
             {"name": "generic_probe_invocation", "ok": bool(probe_connected and probe_tools > 0), "detail": (f"generic server probe listed {probe_tools} tools and called get_memory_stats; this is not evidence that {client} invoked a tool" if probe_connected else "not probed")},
             {"name": "tool_invocation_verified", "ok": observed is not None, "detail": observed_detail if observed is not None else observed_detail + "; a generic server probe is not client evidence"},
@@ -569,15 +718,102 @@ def integration_doctor(
             ])
         results[client] = {
             "client": client, "label": spec["label"], "state": info["state"],
-            "checks": checks, "ok": all(c["ok"] for c in checks if c["name"] not in {"skills_installed", "mcp_reachable", "generic_probe_invocation", "tool_invocation_verified", "actual_agent_calls_observed"}),
+            "checks": checks, "ok": all(c["ok"] for c in checks if c["name"] not in {"skills_installed", "mcp_reachable", "generic_probe_invocation", "tool_invocation_verified", "actual_agent_calls_observed", "approval_status"}),
             "verified_end_to_end": all(c["ok"] for c in checks if c["name"] in {"application_installed", "configuration_generated", "actual_agent_calls_observed"}),
-            "limitations": [c["detail"] for c in checks if not c["ok"] and c["name"] in {"application_installed", "mcp_reachable", "tool_invocation_verified", "skills_installed", "actual_agent_calls_observed"}],
+            "limitations": [c["detail"] for c in checks if not c["ok"] and c["name"] in {"application_installed", "mcp_reachable", "tool_invocation_verified", "skills_installed", "actual_agent_calls_observed", "mcp_launch_preflight", "approval_status"}],
+            "approval": approval,
+            "launch_preflight": launch_preflight,
+            "next_steps": next_steps,
         }
     return {
         "project_dir": discovered["project_dir"], "project_id": project_id,
-        "mcp_probe": mcp_probe, "clients": results,
+        "mcp_probe": mcp_probe, "mcp_launch_preflight": launch_preflight, "clients": results,
         "ok": all(v.get("ok") for v in results.values()),
-        "note": "Discovery, generated configuration, generic server reachability, generic probe invocation and client-observed calls are separate checks. verified_end_to_end is true only when the client application and configuration exist and that client has recorded activity for this project.",
+        "note": "Discovery, generated configuration, launch preflight, explicit client approval, generic server reachability, generic probe invocation and client-observed calls are separate checks. verified_end_to_end is true only when the client application and configuration exist and that client has recorded activity for this project. Approval prompts and sandboxing are never bypassed.",
+    }
+
+
+def approve_client(
+    client: str,
+    *,
+    project_dir: os.PathLike | str,
+    dry_run: bool = False,
+    confirm: bool = False,
+) -> Dict[str, Any]:
+    """Preview or grant a strictly project-scoped client approval.
+
+    Only Claude Code has a verified project-scoped approval file format here.
+    Other clients return the exact user action required and are never modified
+    in global configuration.
+    """
+    if client not in CLIENT_SPECS:
+        raise ValueError(f"Unknown client: {client}")
+    root = Path(project_dir).expanduser().resolve()
+    state = _approval_state(client, root, CLIENT_SPECS.get(client))
+    if not state.get("can_grant_project_scope"):
+        return {
+            "ok": True,
+            "client": client,
+            "dry_run": bool(dry_run),
+            "requires_confirmation": False,
+            "requires_user_action": bool(state.get("requires_user_action")),
+            "approval": state,
+            "written": [],
+            "note": "This client keeps approval in its own UI/policy. Fracktal did not change global configuration or bypass approvals.",
+        }
+    if state.get("requires_user_action") is False:
+        return {
+            "ok": True, "client": client, "dry_run": bool(dry_run),
+            "already_approved": True, "approval": state, "written": [],
+            "note": "Project-scoped approval already present.",
+        }
+    if dry_run or not confirm:
+        return {
+            "ok": True,
+            "client": client,
+            "dry_run": bool(dry_run),
+            "requires_confirmation": not confirm,
+            "planned": {
+                "scope": "project only",
+                "files": state.get("config_files"),
+                "changes": [
+                    "Add mcp__fracktal to permissions.allow in .claude/settings.json",
+                    "Add fracktal to enabledMcpjsonServers in .claude/settings.local.json",
+                ],
+            },
+            "approval": state,
+            "note": "Preview only. Re-run with --yes to grant this project-scoped approval." if not dry_run else "Dry run only.",
+        }
+    from .onboarding import _read_json, _write_json
+
+    settings_path = root / ".claude" / "settings.json"
+    local_path = root / ".claude" / "settings.local.json"
+    settings = _read_json(settings_path) if settings_path.exists() else {}
+    perms = settings.get("permissions") if isinstance(settings.get("permissions"), dict) else {}
+    allow = perms.get("allow") if isinstance(perms.get("allow"), list) else []
+    if "mcp__fracktal" not in allow:
+        allow.append("mcp__fracktal")
+    perms["allow"] = allow
+    settings["permissions"] = perms
+    backup1 = _write_json(settings_path, settings)
+    local = _read_json(local_path) if local_path.exists() else {}
+    enabled = local.get("enabledMcpjsonServers") if isinstance(local.get("enabledMcpjsonServers"), list) else []
+    if "fracktal" not in enabled:
+        enabled.append("fracktal")
+    local["enabledMcpjsonServers"] = enabled
+    backup2 = _write_json(local_path, local)
+    updated = _approval_state(client, root, CLIENT_SPECS.get(client))
+    return {
+        "ok": True,
+        "client": client,
+        "dry_run": False,
+        "requires_confirmation": False,
+        "requires_user_action": bool(updated.get("requires_user_action")),
+        "approval": updated,
+        "written": [str(settings_path), str(local_path)],
+        "backups": [str(p) for p in (backup1, backup2) if p],
+        "scope": "project only",
+        "note": "Project-scoped Claude Code approval written after explicit confirmation. Global agent config was not changed.",
     }
 
 

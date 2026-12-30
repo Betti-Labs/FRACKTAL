@@ -156,6 +156,8 @@ _CONV_JSON_COLUMNS: Dict[str, Tuple[str, ...]] = {
     "snapshot_history": ("files", "modules", "dependencies", "config", "environment"),
     "failed_approaches": ("evidence", "conditions", "alternatives"),
     "loop_interventions": ("evidence",),
+    "blockers": ("scope", "extra"),
+    "blocker_events": ("evidence_ids",),
 }
 _CONV_COLUMNS: Dict[str, Tuple[str, ...]] = {
     "project_missions": (
@@ -190,6 +192,11 @@ _CONV_COLUMNS: Dict[str, Tuple[str, ...]] = {
         "diagnosis", "recommendation", "what_changed", "confidence", "status", "override_note",
         "created_at", "updated_at",
     ),
+    "blockers": ("id", "project_id", "text", "scope", "extra", "created_at"),
+    "blocker_events": (
+        "id", "blocker_id", "project_id", "action", "evidence_ids", "reason",
+        "superseded_by", "agent_id", "created_at",
+    ),
 }
 
 
@@ -198,7 +205,7 @@ def _normalize_conv_row(table: str, raw: Dict[str, Any]) -> Dict[str, Any]:
     for col in _CONV_COLUMNS[table]:
         value = raw.get(col)
         if col in _CONV_JSON_COLUMNS[table]:
-            default: Any = {} if col in {"files", "modules", "dependencies", "config", "environment", "conditions", "acceptance_policy", "metadata"} else []
+            default: Any = {} if col in {"files", "modules", "dependencies", "config", "environment", "conditions", "acceptance_policy", "metadata", "scope", "extra"} else []
             value = _json_value(value, default)
         row[col] = value
     return row
@@ -219,7 +226,7 @@ def _export_convergence(store: FracktalStore, project_id: str) -> Dict[str, Any]
                 else f"SELECT * FROM {table} WHERE project_id = ?",
                 (project_id,),
             ).fetchall()]
-            for table in ("capabilities", "evidence", "snapshot_history", "failed_approaches", "loop_interventions")
+            for table in ("capabilities", "evidence", "snapshot_history", "failed_approaches", "loop_interventions", "blockers", "blocker_events")
         }
 
     def stamped(table: str, row: Dict[str, Any]) -> Dict[str, Any]:
@@ -236,6 +243,8 @@ def _export_convergence(store: FracktalStore, project_id: str) -> Dict[str, Any]
         "snapshot_history": [stamped("snapshot_history", r) for r in tables["snapshot_history"]],
         "failed_approaches": [stamped("failed_approaches", r) for r in tables["failed_approaches"]],
         "interventions": [stamped("loop_interventions", r) for r in tables["loop_interventions"]],
+        "blockers": [stamped("blockers", r) for r in tables["blockers"]],
+        "blocker_events": [stamped("blocker_events", r) for r in tables["blocker_events"]],
     }
 
 
@@ -1011,7 +1020,7 @@ def import_working_set(
                     r["id"]: _normalize_conv_row(table, dict(r))
                     for r in conn.execute(f"SELECT * FROM {table}").fetchall()
                 }
-                for table in ("capabilities", "evidence", "snapshot_history", "failed_approaches", "loop_interventions")
+                for table in ("capabilities", "evidence", "snapshot_history", "failed_approaches", "loop_interventions", "blockers", "blocker_events")
             }
             mission_row = conn.execute(
                 "SELECT * FROM project_missions WHERE project_id = ?", (target_project,)
@@ -1063,7 +1072,8 @@ def import_working_set(
             for table, key in (
                 ("capabilities", "capabilities"), ("evidence", "evidence"),
                 ("snapshot_history", "snapshot_history"), ("failed_approaches", "failed_approaches"),
-                ("loop_interventions", "interventions"),
+                ("loop_interventions", "interventions"), ("blockers", "blockers"),
+                ("blocker_events", "blocker_events"),
             )
         }
 
@@ -1329,9 +1339,11 @@ def import_working_set(
         "snapshot_history_imported": 0, "snapshot_history_duplicates_skipped": 0, "snapshot_history_keep_both": 0,
         "failed_approaches_imported": 0, "failed_approaches_duplicates_skipped": 0, "failed_approaches_keep_both": 0,
         "interventions_imported": 0, "interventions_duplicates_skipped": 0, "interventions_keep_both": 0,
+        "blockers_imported": 0, "blockers_duplicates_skipped": 0, "blockers_keep_both": 0,
+        "blocker_events_imported": 0, "blocker_events_duplicates_skipped": 0, "blocker_events_keep_both": 0,
     }
     if convergence_included:
-        transient_json_cols = {"files", "modules", "dependencies", "config", "environment", "conditions", "acceptance_policy", "metadata"}
+        transient_json_cols = {"files", "modules", "dependencies", "config", "environment", "conditions", "acceptance_policy", "metadata", "scope", "extra"}
 
         def _conv_db_value(table: str, col: str, value: Any) -> Any:
             if col in _CONV_JSON_COLUMNS[table]:
@@ -1375,6 +1387,14 @@ def import_working_set(
                         ev_map.get(item, item) if isinstance(item, str) else item
                         for item in (row.get("evidence") or [])
                     ]
+                if table == "blocker_events":
+                    row["blocker_id"] = blocker_id_map.get(row.get("blocker_id"), row.get("blocker_id"))
+                    row["evidence_ids"] = [
+                        ev_map.get(item, item) if isinstance(item, str) else item
+                        for item in (row.get("evidence_ids") or [])
+                    ]
+                    if row.get("superseded_by"):
+                        row["superseded_by"] = blocker_id_map.get(row["superseded_by"], row["superseded_by"])
                 values = [_conv_db_value(table, col, row.get(col)) for col in columns]
                 with store._write() as conn:
                     conn.execute(
@@ -1400,6 +1420,10 @@ def import_working_set(
         _apply_conv_table("failed_approaches", "failed_approaches", conv_plans.get("failed_approaches") or [], fa_map)
         iv_map: Dict[str, str] = {}
         _apply_conv_table("loop_interventions", "interventions", conv_plans.get("loop_interventions") or [], iv_map)
+        blocker_id_map: Dict[str, str] = {}
+        _apply_conv_table("blockers", "blockers", conv_plans.get("blockers") or [], blocker_id_map)
+        be_map: Dict[str, str] = {}
+        _apply_conv_table("blocker_events", "blocker_events", conv_plans.get("blocker_events") or [], be_map)
 
         for table, key, plan in (
             ("project_missions", "mission", conv_mission_plan),

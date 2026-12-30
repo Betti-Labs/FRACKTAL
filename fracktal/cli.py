@@ -392,7 +392,13 @@ Examples:
     args = parser.parse_args()
 
     if args.command in product_handlers:
-        sys.exit(product_handlers[args.command](args))
+        try:
+            sys.exit(product_handlers[args.command](args))
+        except (ValueError, json.JSONDecodeError) as exc:
+            from .product_cli import _dump_error
+
+            _dump_error({"ok": False, "error": str(exc)})
+            sys.exit(2)
     
     if not args.command:
         parser.print_help()

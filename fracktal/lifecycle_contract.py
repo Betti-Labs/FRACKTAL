@@ -140,6 +140,7 @@ def record_outcome(
     viable_if: str = "",
     evidence: Optional[list] = None,
     root_cause: str = "",
+    kind: Optional[str] = None,
     project_dir: Optional[str] = None,
     isolate_branch: bool = False,
 ) -> Dict[str, Any]:
@@ -150,6 +151,9 @@ def record_outcome(
     with different inputs records new evidence instead of hiding re-verification.
     """
     project_id = scoped_project_id(project_id, project_dir=project_dir, isolate_branch=isolate_branch)
+    # Reject malformed digests before deduplication checks or any state change.
+    if files is not None:
+        files = cg.validate_files_map(files, "lifecycle files")
     if outcome_type == "verification":
         snap = cg.get_snapshot(store, project_id) or {}
         eff_files = files if files is not None else dict(snap.get("files") or {})
@@ -179,6 +183,7 @@ def record_outcome(
             environment=eff_env, acceptance_criteria=acceptance_criteria,
             source_revision=eff_rev,
             provenance=(f"{provenance} [{provenance_token}]" if provenance else provenance_token),
+            kind=kind or "test",
             agent_id=agent_id,
         )
         out["contract"] = "fracktal.lifecycle/1"
@@ -274,6 +279,7 @@ def create_handoff(
     caps = [c for c in cg.list_capabilities(store, project_id) if c["current_validity"] == "valid" and c["state"] in cg.TERMINAL_GOOD_STATES]
     failed = cg.list_failed_approaches(store, project_id)[:5]
     plan = cg.incremental_verification_plan(store, project_id)
+    evidence_refs = cg.current_evidence_refs(store, project_id)
     tasks = list(unfinished_tasks or [])
     for t in completion.get("remaining_tasks") or []:
         if t["task"] not in tasks:
@@ -298,6 +304,24 @@ def create_handoff(
             "source_revision": source_revision or snap.get("source_revision"),
             "next_action": next_action or (tasks[0] if tasks else "Review completion readiness."),
             "verification_recommended": [r["test"] for r in plan.get("recommended_tests") or []],
+            "resolved_blockers": [
+                {"id": b["id"], "text": b["text"], "status": b["status"],
+                 "resolution": b.get("resolution")}
+                for b in completion.get("resolved_blockers") or []
+            ],
+            "current_evidence": [
+                {
+                    "evidence_id": r["evidence_id"], "capability": r["capability"],
+                    "test_name": r["test_name"], "result": r["result"],
+                    "verification_status": r["verification_status"],
+                    "inputs_sha256": r["inputs_sha256"],
+                    "recorded_at_iso": r["recorded_at_iso"],
+                    "source_revision": r["source_revision"],
+                    "scope": r["scope"], "fresh_result": r["fresh_result"],
+                    "file_paths": r["file_paths"],
+                }
+                for r in evidence_refs[:10]
+            ],
         },
     )
     cp = store.get_checkpoint(checkpoint)
@@ -305,7 +329,9 @@ def create_handoff(
         "contract": "fracktal.lifecycle/1", "operation": "create_handoff", "project_id": project_id,
         "checkpoint_id": checkpoint, "session_id": session_id, "agent_id": agent_id,
         "objective": mission.get("objective"), "verified_capabilities": [c["name"] for c in caps],
-        "remaining_tasks": tasks[:10], "blockers": completion.get("unresolved_blockers") or [],
+        "remaining_tasks": tasks[:10],         "blockers": completion.get("unresolved_blockers") or [],
+        "resolved_blockers": completion.get("resolved_blockers") or [],
+        "current_evidence": evidence_refs[:10],
         "next_action": next_action or (tasks[0] if tasks else "Review completion readiness."),
         "state": (cp or {}).get("state") or {},
         "generated_at": time.time(),
@@ -330,6 +356,16 @@ def restore_session(
     latest = checkpoints[0] if checkpoints else None
     if latest is not None and not working.get("checkpoint"):
         working["checkpoint"] = latest
+    evidence_refs = cg.current_evidence_refs(store, project_id)
+    completion = cg.assess_completion(store, project_id)
+    requires_recheck = [
+        {
+            "evidence_id": r["evidence_id"], "capability": r["capability"],
+            "test_name": r["test_name"], "status": r["verification_status"],
+            "reason": r["validity_reason"],
+        }
+        for r in evidence_refs if r["verification_status"] != "valid"
+    ]
     return {
         "contract": "fracktal.lifecycle/1", "operation": "restore_session", "project_id": project_id,
         "has_checkpoint": latest is not None,
@@ -338,9 +374,28 @@ def restore_session(
             "plan": latest.get("plan"), "state": latest.get("state"), "created_at": latest.get("created_at"),
         } if latest else None,
         "working_set": working,
+        "current_evidence": evidence_refs,
+        "evidence_retrieval": [
+            {"evidence_id": r["evidence_id"], "tool": "expand_evidence",
+             "args": {"ids": [r["evidence_id"]]}}
+            for r in evidence_refs
+        ],
+        "requires_recheck": requires_recheck,
+        "blockers": {
+            "active": completion.get("active_blockers") or [],
+            "resolved": completion.get("resolved_blockers") or [],
+            "unresolved": completion.get("unresolved_blockers") or [],
+        },
+        "acceptance_criteria": completion.get("criteria") or [],
         "intelligence": {
             "text": context["text"], "used_tokens": context["used_tokens"],
             "sources": context["sources"], "recommended_next_action": context["sections"]["recommended_next_action"],
+            "evidence_omitted_for_budget": context.get("evidence_omitted_for_budget", False),
         },
+        "scope_notes": [
+            "software tests are not hardware passes: scope is reported per evidence item",
+            "seeded or historical evidence is marked fresh_result=false",
+            "changed inputs invalidate stale evidence; see requires_recheck",
+        ],
         "generated_at": time.time(),
     }

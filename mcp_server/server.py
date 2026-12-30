@@ -751,12 +751,78 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
             return denied
         from fracktal import convergence as cg
 
-        return _dumps(cg.record_verification(
-            active_store, project_id, capability, result=result, summary=summary,
-            test_name=test_name, files=files, dependencies=dependencies, config=config,
-            environment=environment, acceptance_criteria=acceptance_criteria,
-            source_revision=source_revision, provenance=provenance,
-        ))
+        try:
+            return _dumps(cg.record_verification(
+                active_store, project_id, capability, result=result, summary=summary,
+                test_name=test_name, files=files, dependencies=dependencies, config=config,
+                environment=environment, acceptance_criteria=acceptance_criteria,
+                source_revision=source_revision, provenance=provenance,
+            ))
+        except ValueError as exc:
+            return _dumps({"ok": False, "error": str(exc), "changed_state": False})
+
+    @server.tool()
+    def convergence_blocker(
+        project_id: str,
+        action: str = "list",
+        blocker_id: str = "",
+        evidence_ids: Optional[List[str]] = None,
+        reason: str = "",
+        new_blocker: str = "",
+        agent_id: Optional[str] = None,
+    ) -> str:
+        """List or resolve/supersede project blockers with valid matching evidence."""
+        denied = _permission_check(project_id, "read" if action in {"list", "history"} else "write")
+        if denied:
+            return denied
+        from fracktal import convergence as cg
+
+        if action in {"list", "history"}:
+            return _dumps(cg.blocker_history(active_store, project_id))
+        try:
+            if action == "resolve":
+                return _dumps(cg.resolve_blocker(
+                    active_store, project_id, blocker_id, evidence_ids or [],
+                    reason=reason, agent_id=agent_id,
+                ))
+            if action == "supersede":
+                return _dumps(cg.supersede_blocker(
+                    active_store, project_id, blocker_id, new_blocker, evidence_ids or [],
+                    reason=reason, agent_id=agent_id,
+                ))
+        except ValueError as exc:
+            return _dumps({"ok": False, "error": str(exc), "changed_state": False})
+        return _dumps({"error": f"Unknown action: {action}. Use list, history, resolve or supersede."})
+
+    @server.tool()
+    def convergence_correct(
+        project_id: str,
+        evidence_id: str,
+        reason: str,
+        result: Optional[str] = None,
+        summary: Optional[str] = None,
+        test_name: Optional[str] = None,
+        files: Optional[Dict[str, str]] = None,
+        dependencies: Optional[Dict[str, Any]] = None,
+        config: Optional[Dict[str, Any]] = None,
+        environment: Optional[Dict[str, Any]] = None,
+        source_revision: Optional[str] = None,
+        provenance: str = "",
+    ) -> str:
+        """Append an explicit correction for earlier evidence without rewriting history."""
+        denied = _permission_check(project_id, "write")
+        if denied:
+            return denied
+        from fracktal import convergence as cg
+        try:
+            return _dumps(cg.correct_verification(
+                active_store, project_id, evidence_id, reason=reason, result=result,
+                summary=summary, test_name=test_name, files=files,
+                dependencies=dependencies, config=config, environment=environment,
+                source_revision=source_revision, provenance=provenance,
+            ))
+        except ValueError as exc:
+            return _dumps({"ok": False, "error": str(exc), "changed_state": False})
 
     @server.tool()
     def convergence_impact(project_id: str, action: str = "plan") -> str:
@@ -888,6 +954,7 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         viable_if: str = "",
         evidence: Optional[List[str]] = None,
         root_cause: str = "",
+        kind: Optional[str] = None,
         project_dir: Optional[str] = None,
         isolate_branch: bool = False,
     ) -> str:
@@ -896,16 +963,19 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         if denied:
             return denied
         from fracktal import lifecycle_contract as lc
-        return _dumps(lc.record_outcome(
-            active_store, project_id, outcome_type=outcome_type, capability=capability,
-            result=result, summary=summary, test_name=test_name, files=files,
-            dependencies=dependencies, config=config, environment=environment,
-            acceptance_criteria=acceptance_criteria, source_revision=source_revision,
-            provenance=provenance, idempotency_key=idempotency_key, agent_id=agent_id,
-            approach=approach, observed_failure=observed_failure, viable_if=viable_if,
-            evidence=evidence, root_cause=root_cause, project_dir=project_dir,
-            isolate_branch=isolate_branch,
-        ))
+        try:
+            return _dumps(lc.record_outcome(
+                active_store, project_id, outcome_type=outcome_type, capability=capability,
+                result=result, summary=summary, test_name=test_name, files=files,
+                dependencies=dependencies, config=config, environment=environment,
+                acceptance_criteria=acceptance_criteria, source_revision=source_revision,
+                provenance=provenance, idempotency_key=idempotency_key, agent_id=agent_id,
+                approach=approach, observed_failure=observed_failure, viable_if=viable_if,
+                evidence=evidence, root_cause=root_cause, kind=kind, project_dir=project_dir,
+                isolate_branch=isolate_branch,
+            ))
+        except ValueError as exc:
+            return _dumps({"ok": False, "error": str(exc), "changed_state": False})
 
     @server.tool()
     def assess_change_impact(project_id: str, project_dir: Optional[str] = None, isolate_branch: bool = False) -> str:
