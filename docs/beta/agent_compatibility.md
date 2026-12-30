@@ -24,6 +24,17 @@ Sources for the file formats and hook events: Claude Code docs
 Freebuff docs (`mcp-servers`, `project-rules`, `skills`) and issue #1834.
 Formats change; check the client docs if an agent ignores the config.
 
+## Live verification provenance
+
+`fracktal integrate doctor` reports discovery, configuration, approval, launch
+preflight, generic MCP probe, direct CLI or claimed `agent_id` activity and real
+client calls separately. A claimed `agent_id`, direct CLI record, imported legacy
+record or generic MCP probe never sets `verified_end_to_end=true`. Only a
+successful MCP server request whose initialize `clientInfo` matches the client
+family for the exact project counts; that `clientInfo` is self-declared, not
+authenticated. See `docs/beta/beta3_live_client_verification.md` for the exact
+project-scoped Codex setup and interactive approval steps on Windows and Linux.
+
 ## What each hook command does
 
 The generated hook command is:

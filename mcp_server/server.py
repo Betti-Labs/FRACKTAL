@@ -9,14 +9,16 @@ Run locally over stdio (default) or Streamable HTTP:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import MCPServer, Context
 
 from fracktal import __version__
+from fracktal.client_provenance import classify_client_info
 from fracktal.config import check_permission, load_config
 from fracktal.store import FracktalStore, IntegrityError, StoreError, default_db_path
 
@@ -82,6 +84,100 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
     # ------------------------------------------------------------------
     # Core memory tools
     # ------------------------------------------------------------------
+
+    def _transport_name() -> str:
+        raw = os.getenv("FRACKTAL_TRANSPORT", "stdio").lower()
+        return "streamable-http" if raw in {"http", "streamable-http", "streamable_http"} else "stdio"
+
+    def _mcp_client_identity(ctx: Any) -> Dict[str, Any]:
+        params = None
+        try:
+            session = getattr(ctx.request_context, "session", None)
+            params = getattr(session, "client_params", None)
+        except Exception:
+            params = None
+        info = getattr(params, "client_info", None) if params is not None else None
+        if info is None and params is not None:
+            info = getattr(params, "clientInfo", None)
+        return {
+            "name": getattr(info, "name", None) if info is not None else None,
+            "version": getattr(info, "version", None) if info is not None else None,
+            "title": getattr(info, "title", None) if info is not None else None,
+        }
+
+    def _record_interaction(
+        ctx: Any,
+        *,
+        operation: str,
+        project_id: Optional[str],
+        claimed_agent_id: Optional[str],
+        outcome: str,
+        detail: Optional[Dict[str, Any]] = None,
+        session_id: Optional[str] = None,
+    ) -> None:
+        try:
+            identity = _mcp_client_identity(ctx)
+            classified = classify_client_info(identity.get("name"), identity.get("version"))
+            evidence = dict(classified.get("evidence") or {})
+            evidence["basis"] = classified.get("basis")
+            active_store.record_client_interaction(
+                project_id=project_id,
+                operation=operation,
+                transport=_transport_name(),
+                outcome=outcome,
+                client=classified.get("client"),
+                client_name=identity.get("name"),
+                client_version=identity.get("version"),
+                client_title=identity.get("title"),
+                identity_status=classified.get("identity_status") or "unknown",
+                claimed_agent_id=claimed_agent_id,
+                session_id=session_id,
+                is_generic_probe=bool(classified.get("is_generic_probe")),
+                detail={"client_identity": evidence, "result": detail or {}},
+            )
+        except Exception:
+            # Provenance recording must never break the actual memory operation.
+            pass
+
+    def _result_outcome(result: Any) -> tuple[str, Dict[str, Any]]:
+        if not isinstance(result, str):
+            return "succeeded", {}
+        try:
+            data = json.loads(result)
+        except (TypeError, ValueError):
+            return "succeeded", {}
+        if isinstance(data, dict):
+            if data.get("permission_denied"):
+                return "denied", {"error": str(data.get("error") or "permission denied")[:300]}
+            if data.get("ok") is False or data.get("error"):
+                return "failed", {"error": str(data.get("error") or "tool error")[:300]}
+        return "succeeded", {}
+
+    def _tracked_call(
+        ctx: Context,
+        operation: str,
+        project_id: Optional[str],
+        claimed_agent_id: Optional[str],
+        fn,
+        session_id: Optional[str] = None,
+    ) -> str:
+        try:
+            result = fn()
+        except BaseException as exc:
+            outcome = "cancelled" if isinstance(exc, asyncio.CancelledError) else "failed"
+            _record_interaction(
+                ctx, operation=operation, project_id=project_id,
+                claimed_agent_id=claimed_agent_id, outcome=outcome,
+                detail={"error": f"{type(exc).__name__}: {exc}"[:300]}, session_id=session_id,
+            )
+            raise
+        outcome, detail = _result_outcome(result)
+        _record_interaction(
+            ctx, operation=operation, project_id=project_id,
+            claimed_agent_id=claimed_agent_id, outcome=outcome,
+            detail=detail, session_id=session_id,
+        )
+        return result
 
     @server.tool()
     def store_memory(
@@ -228,12 +324,14 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         return _dumps(results)
 
     @server.tool()
-    def get_memory_stats() -> str:
+    def get_memory_stats(ctx: Context) -> str:
         """Get storage statistics: counts, compression ratio, database path."""
-        denied = _permission_check(None, "read")
-        if denied:
-            return denied
-        return _dumps(active_store.get_stats())
+        def _run() -> str:
+            denied = _permission_check(None, "read")
+            if denied:
+                return denied
+            return _dumps(active_store.get_stats())
+        return _tracked_call(ctx, "get_memory_stats", None, None, _run)
 
     @server.tool()
     def optimize_corpus() -> str:
@@ -908,6 +1006,7 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
 
     @server.tool()
     def begin_task(
+        ctx: Context,
         project_id: str,
         task: str,
         token_budget: int = 900,
@@ -917,23 +1016,28 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         isolate_branch: bool = False,
     ) -> str:
         """Before work: one bounded task-specific intelligence package (mission, constraints, verified work, failures, changes, next action)."""
-        denied = _permission_check(project_id, "read")
-        if denied:
-            return denied
-        from fracktal import lifecycle_contract as lc
-        return _dumps(lc.begin_task(active_store, project_id, task, token_budget=token_budget, agent_id=agent_id, session_id=session_id, project_dir=project_dir, isolate_branch=isolate_branch))
+        def _run() -> str:
+            denied = _permission_check(project_id, "read")
+            if denied:
+                return denied
+            from fracktal import lifecycle_contract as lc
+            return _dumps(lc.begin_task(active_store, project_id, task, token_budget=token_budget, agent_id=agent_id, session_id=session_id, project_dir=project_dir, isolate_branch=isolate_branch))
+        return _tracked_call(ctx, "begin_task", project_id, agent_id, _run, session_id=session_id)
 
     @server.tool()
-    def assess_work(project_id: str, proposal: str, agent_id: Optional[str] = None, project_dir: Optional[str] = None, isolate_branch: bool = False) -> str:
+    def assess_work(ctx: Context, project_id: str, proposal: str, agent_id: Optional[str] = None, project_dir: Optional[str] = None, isolate_branch: bool = False) -> str:
         """Before implementation: check duplicate capability, reopened decision, failed approach and scope expansion. Advisory only."""
-        denied = _permission_check(project_id, "read")
-        if denied:
-            return denied
-        from fracktal import lifecycle_contract as lc
-        return _dumps(lc.assess_work(active_store, project_id, proposal, agent_id=agent_id, project_dir=project_dir, isolate_branch=isolate_branch))
+        def _run() -> str:
+            denied = _permission_check(project_id, "read")
+            if denied:
+                return denied
+            from fracktal import lifecycle_contract as lc
+            return _dumps(lc.assess_work(active_store, project_id, proposal, agent_id=agent_id, project_dir=project_dir, isolate_branch=isolate_branch))
+        return _tracked_call(ctx, "assess_work", project_id, agent_id, _run)
 
     @server.tool()
     def record_outcome(
+        ctx: Context,
         project_id: str,
         outcome_type: str = "verification",
         capability: Optional[str] = None,
@@ -959,23 +1063,25 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         isolate_branch: bool = False,
     ) -> str:
         """During work: idempotently record verification evidence, a failed approach, a decision or progress."""
-        denied = _permission_check(project_id, "write")
-        if denied:
-            return denied
-        from fracktal import lifecycle_contract as lc
-        try:
-            return _dumps(lc.record_outcome(
-                active_store, project_id, outcome_type=outcome_type, capability=capability,
-                result=result, summary=summary, test_name=test_name, files=files,
-                dependencies=dependencies, config=config, environment=environment,
-                acceptance_criteria=acceptance_criteria, source_revision=source_revision,
-                provenance=provenance, idempotency_key=idempotency_key, agent_id=agent_id,
-                approach=approach, observed_failure=observed_failure, viable_if=viable_if,
-                evidence=evidence, root_cause=root_cause, kind=kind, project_dir=project_dir,
-                isolate_branch=isolate_branch,
-            ))
-        except ValueError as exc:
-            return _dumps({"ok": False, "error": str(exc), "changed_state": False})
+        def _run() -> str:
+            denied = _permission_check(project_id, "write")
+            if denied:
+                return denied
+            from fracktal import lifecycle_contract as lc
+            try:
+                return _dumps(lc.record_outcome(
+                    active_store, project_id, outcome_type=outcome_type, capability=capability,
+                    result=result, summary=summary, test_name=test_name, files=files,
+                    dependencies=dependencies, config=config, environment=environment,
+                    acceptance_criteria=acceptance_criteria, source_revision=source_revision,
+                    provenance=provenance, idempotency_key=idempotency_key, agent_id=agent_id,
+                    approach=approach, observed_failure=observed_failure, viable_if=viable_if,
+                    evidence=evidence, root_cause=root_cause, kind=kind, project_dir=project_dir,
+                    isolate_branch=isolate_branch,
+                ))
+            except ValueError as exc:
+                return _dumps({"ok": False, "error": str(exc), "changed_state": False})
+        return _tracked_call(ctx, "record_outcome", project_id, agent_id, _run)
 
     @server.tool()
     def assess_change_impact(project_id: str, project_dir: Optional[str] = None, isolate_branch: bool = False) -> str:
@@ -1006,6 +1112,7 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
 
     @server.tool()
     def create_handoff(
+        ctx: Context,
         project_id: str,
         summary: str,
         session_id: Optional[str] = None,
@@ -1018,26 +1125,30 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         isolate_branch: bool = False,
     ) -> str:
         """At session end: preserve compact handoff and checkpoint for the next agent."""
-        denied = _permission_check(project_id, "write")
-        if denied:
-            return denied
-        from fracktal import lifecycle_contract as lc
-        return _dumps(lc.create_handoff(
-            active_store, project_id, summary=summary, session_id=session_id,
-            agent_id=agent_id, unfinished_tasks=unfinished_tasks,
-            modified_files=modified_files, next_action=next_action,
-            source_revision=source_revision, project_dir=project_dir,
-            isolate_branch=isolate_branch,
-        ))
+        def _run() -> str:
+            denied = _permission_check(project_id, "write")
+            if denied:
+                return denied
+            from fracktal import lifecycle_contract as lc
+            return _dumps(lc.create_handoff(
+                active_store, project_id, summary=summary, session_id=session_id,
+                agent_id=agent_id, unfinished_tasks=unfinished_tasks,
+                modified_files=modified_files, next_action=next_action,
+                source_revision=source_revision, project_dir=project_dir,
+                isolate_branch=isolate_branch,
+            ))
+        return _tracked_call(ctx, "create_handoff", project_id, agent_id, _run, session_id=session_id)
 
     @server.tool()
-    def restore_session(project_id: str, task: str = "", token_budget: int = 900, agent_id: Optional[str] = None, project_dir: Optional[str] = None, isolate_branch: bool = False) -> str:
+    def restore_session(ctx: Context, project_id: str, task: str = "", token_budget: int = 900, agent_id: Optional[str] = None, project_dir: Optional[str] = None, isolate_branch: bool = False) -> str:
         """At session start: latest checkpoint, working set and task-specific intelligence."""
-        denied = _permission_check(project_id, "read")
-        if denied:
-            return denied
-        from fracktal import lifecycle_contract as lc
-        return _dumps(lc.restore_session(active_store, project_id, task=task, token_budget=token_budget, agent_id=agent_id, project_dir=project_dir, isolate_branch=isolate_branch))
+        def _run() -> str:
+            denied = _permission_check(project_id, "read")
+            if denied:
+                return denied
+            from fracktal import lifecycle_contract as lc
+            return _dumps(lc.restore_session(active_store, project_id, task=task, token_budget=token_budget, agent_id=agent_id, project_dir=project_dir, isolate_branch=isolate_branch))
+        return _tracked_call(ctx, "restore_session", project_id, agent_id, _run)
 
     @server.tool()
     def compact_memory(
@@ -1079,6 +1190,7 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
 
     @server.tool()
     def session_start(
+        ctx: Context,
         project_id: Optional[str] = None,
         agent_id: Optional[str] = None,
         session_id: Optional[str] = None,
@@ -1086,24 +1198,26 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         token_budget: Optional[int] = None,
     ) -> str:
         """Return the session-start memory pack: checkpoint, active tasks,
-
         decisions, constraints, failed approaches, unresolved questions and
         recent changes. Call this at the start of every session.
         """
-        denied = _permission_check(project_id, "read")
-        if denied:
-            return denied
-        try:
-            pack = active_store.session_start(
-                project_id=project_id, agent_id=agent_id, session_id=session_id,
-                query=query, token_budget=token_budget,
-            )
-        except StoreError as exc:
-            return _dumps({"error": str(exc)})
-        return _dumps(pack)
+        def _run() -> str:
+            denied = _permission_check(project_id, "read")
+            if denied:
+                return denied
+            try:
+                pack = active_store.session_start(
+                    project_id=project_id, agent_id=agent_id, session_id=session_id,
+                    query=query, token_budget=token_budget,
+                )
+            except StoreError as exc:
+                return _dumps({"error": str(exc)})
+            return _dumps(pack)
+        return _tracked_call(ctx, "session_start", project_id, agent_id, _run, session_id=session_id)
 
     @server.tool()
     def session_end(
+        ctx: Context,
         project_id: str,
         summary: str,
         session_id: Optional[str] = None,
@@ -1114,18 +1228,20 @@ def create_server(store: Optional[FracktalStore] = None) -> MCPServer:
         next_action: Optional[str] = None,
     ) -> str:
         """Save a recoverable working set at the end of work or before interruption."""
-        denied = _permission_check(project_id, "write")
-        if denied:
-            return denied
-        try:
-            result = active_store.session_end(
-                project_id, summary=summary, session_id=session_id, agent_id=agent_id,
-                unfinished_tasks=unfinished_tasks, modified_files=modified_files,
-                verification=verification, next_action=next_action,
-            )
-        except StoreError as exc:
-            return _dumps({"error": str(exc)})
-        return _dumps(result)
+        def _run() -> str:
+            denied = _permission_check(project_id, "write")
+            if denied:
+                return denied
+            try:
+                result = active_store.session_end(
+                    project_id, summary=summary, session_id=session_id, agent_id=agent_id,
+                    unfinished_tasks=unfinished_tasks, modified_files=modified_files,
+                    verification=verification, next_action=next_action,
+                )
+            except StoreError as exc:
+                return _dumps({"error": str(exc)})
+            return _dumps(result)
+        return _tracked_call(ctx, "session_end", project_id, agent_id, _run, session_id=session_id)
 
     @server.tool()
     def update_memory(

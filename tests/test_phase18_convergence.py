@@ -18,10 +18,13 @@ def store(tmp_path):
     return FracktalStore(db_path=tmp_path / "conv.db", enable_embeddings=False)
 
 
-def test_schema_is_v8_and_has_convergence_tables(store):
+def test_schema_is_v9_and_has_convergence_and_provenance_tables(store):
     from fracktal.store import SCHEMA_VERSION
 
-    assert SCHEMA_VERSION == 8
+    assert SCHEMA_VERSION == 9
+    with store._read() as conn:
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    assert {"blockers", "blocker_events", "client_interactions"}.issubset(tables)
     with store._read() as conn:
         names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {

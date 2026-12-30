@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from . import aiwg
+from .client_provenance import interaction_is_verified
 from .onboarding import (
     AGENTS,
     configure_agent,
@@ -218,11 +219,16 @@ def _approval_state(client: str, project_dir: os.PathLike | str, spec: Optional[
             "details": [
                 "Codex loads project .codex/config.toml only after the project is trusted.",
                 "MCP tool calls still follow Codex's approval policy and sandbox settings.",
+                "Fracktal cannot grant Codex approval for you; approval stays in the Codex client.",
             ],
             "instructions": [
-                f"Open {root} in an interactive Codex session and trust the project when prompted.",
-                "Approve the fracktal MCP server/tool when Codex asks; do not disable approvals or sandboxing to skip this.",
-                "In `codex exec` (non-interactive), interactive approval is unavailable and tool calls can be cancelled. Run an interactive session to approve, or use an approval policy your administrator permits.",
+                f"1. Configure this project only: fracktal integrate codex --project-dir {root} --project-id <project-id> --db <db-path> --yes. This writes only project .codex/config.toml, hooks and AGENTS.md; no global Codex config is changed.",
+                f"2. Check the launch command: fracktal integrate doctor --project-dir {root} --project-id <project-id> --db <db-path> --clients codex --probe. Confirm mcp_launch_preflight is ok. On Windows use the real fracktal.exe path, not a WindowsApps alias or .cmd shim. If startup shows Access is denied (OS error 5), follow the preflight guidance for permissions, sandbox, ACL, antivirus or alias; do not disable client sandboxing or approvals.",
+                f"3. Open {root} in an interactive Codex session: cd {root} then run codex (do not use codex exec for this step). Trust this project when Codex prompts; project config is loaded only after trust.",
+                "4. Open Codex's MCP server/tool approval prompt or server list if your Codex version shows one, and approve the project fracktal server and restore_session/assess_work tools for this session. Do not disable approvals or sandboxing to skip this.",
+                f"5. In that same interactive session, ask Codex to call the fracktal MCP tool restore_session with project_id=<project-id>, then assess_work with project_id=<project-id>. Approve each tool call when Codex asks.",
+                "6. Run fracktal integrate doctor with the same project and database. actual_agent_calls_observed becomes true only after the MCP server records a successful restore_session or assess_work call whose MCP clientInfo matches codex for this exact project.",
+                "In `codex exec` (non-interactive), interactive approval is unavailable and tool calls can be cancelled. Use an interactive session to approve, or ask your administrator for an approval policy your environment permits; never bypass approvals or sandboxing.",
             ],
         }
     if client == "freebuff":
@@ -361,23 +367,22 @@ def _project_config_state(client: str, spec: Dict[str, Any], project_dir: Path, 
             except (OSError, ValueError):
                 pass
     last_seen = None
+    last_interaction = None
     if store is not None and project_id:
         try:
-            with store._read() as conn:
-                row = conn.execute(
-                    "SELECT MAX(created_at) FROM events WHERE project_id = ? AND LOWER(COALESCE(agent_id,'')) LIKE ?",
-                    (project_id, f"%{client.lower()}%"),
-                ).fetchone()
-                last_seen = row[0] if row else None
-                if last_seen is None:
-                    row = conn.execute(
-                        "SELECT MAX(created_at) FROM audit_log WHERE project_id = ? AND LOWER(COALESCE(agent_id,'')) LIKE ?",
-                        (project_id, f"%{client.lower()}%"),
-                    ).fetchone()
-                    last_seen = row[0] if row else None
+            # Only transport-observed MCP calls with matched initialize clientInfo
+            # for the exact project count. Claimed agent_id records never count.
+            last_interaction = store.latest_verified_client_interaction(project_id, client)
+            last_seen = last_interaction.get("created_at") if last_interaction else None
         except Exception:
             last_seen = None
-    return {"configured": configured, "details": details, "last_observed_interaction": last_seen}
+            last_interaction = None
+    return {
+        "configured": configured,
+        "details": details,
+        "last_observed_interaction": last_seen,
+        "last_interaction": last_interaction,
+    }
 
 
 def discover_clients(
@@ -451,6 +456,7 @@ def discover_clients(
             "configured": cfg_state["configured"],
             "config_details": cfg_state["details"],
             "last_observed_interaction": cfg_state["last_observed_interaction"],
+            "last_interaction": cfg_state.get("last_interaction"),
             "reachable": None,
             "client_observed_interaction": cfg_state["last_observed_interaction"] is not None,
             "tool_invocation_verified": cfg_state["last_observed_interaction"] is not None,
@@ -617,7 +623,7 @@ def integrations_status(
         "installed": discovered["installed"],
         "configured": [c for c, v in discovered["clients"].items() if v["configured"]],
         "state_legend": STATE_LABELS,
-        "note": "Status is based on installed files, generated configuration and stored agent activity. Live reachability requires diagnostics with a probe.",
+        "note": "Status is based on installed files, generated configuration and transport-observed MCP client interactions for the exact project. Claimed agent_id records, imports and generic probes do not verify a native client. Live reachability requires diagnostics with a probe.",
     }
 
 
@@ -654,13 +660,45 @@ def integration_doctor(
             reachable_detail = f"generic MCP server probe connected; {probe_tools} tools listed"
         else:
             reachable_detail = str(mcp_probe.get("error") or "generic MCP server probe failed")
-        observed = info["last_observed_interaction"]
-        observed_detail = (
-            f"{client} activity recorded for this project at "
-            f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(observed))}"
-            if observed is not None else
-            f"no {client} call or activity recorded for this project"
+        interaction_rows = store.list_client_interactions(project_id=project_id, limit=100) if store is not None else []
+        verified_rows = [row for row in interaction_rows if interaction_is_verified(row, client)]
+        unverified_rows = [
+            row for row in interaction_rows
+            if not interaction_is_verified(row, client)
+            and (row.get("client") == client or row.get("client") is None)
+        ]
+        verified_latest = verified_rows[0] if verified_rows else None
+        observed = verified_latest.get("created_at") if verified_latest else None
+        if verified_latest is not None:
+            identity = ((verified_latest.get("detail") or {}).get("client_identity") or {})
+            observed_detail = (
+                f"{client} MCP call succeeded for this project at "
+                f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(observed))}: "
+                f"operation={verified_latest.get('operation')}, transport={verified_latest.get('transport')}, "
+                f"clientInfo={verified_latest.get('client_name')} {verified_latest.get('client_version')} "
+                f"(declared in MCP initialize, not authenticated; exact project scope)"
+            )
+            if not identity:
+                observed_detail += "; identity basis missing"
+        else:
+            observed_detail = (
+                f"no verified {client} MCP call recorded for this project; direct CLI calls, "
+                f"claimed agent_id values, imports and generic probes do not count"
+            )
+        claimed_activity = (
+            store.claimed_agent_activity(project_id, client) if store is not None else
+            {"event_rows": 0, "audit_rows": 0, "total_rows": 0, "latest_at": None,
+             "note": "Recorded records with claimed agent_id text are never client proof."}
         )
+        compact = lambda row: {
+            "id": row.get("id"), "operation": row.get("operation"), "transport": row.get("transport"),
+            "outcome": row.get("outcome"), "client": row.get("client"),
+            "client_name": row.get("client_name"), "client_version": row.get("client_version"),
+            "identity_status": row.get("identity_status"), "project_id": row.get("project_id"),
+            "claimed_agent_id": row.get("claimed_agent_id"), "session_id": row.get("session_id"),
+            "error": ((row.get("detail") or {}).get("result") or {}).get("error"),
+            "created_at": row.get("created_at"),
+        }
         approval = info.get("approval") or _approval_state(client, discovered["project_dir"], spec)
         preflight_ok = bool(launch_preflight.get("ok"))
         preflight_detail = launch_preflight.get("error") or (
@@ -681,8 +719,8 @@ def integration_doctor(
             next_steps.extend(approval.get("instructions") or [])
         if observed is None:
             next_steps.append(
-                f"After starting {spec['label']} in this project, call begin_task or restore_session there. "
-                f"Only a call recorded for this project counts as verified tool invocation; a generic MCP probe does not."
+                f"After starting {spec['label']} interactively in this project, call the Fracktal MCP tools restore_session and assess_work there and approve them in the client. "
+                f"Only a successful MCP server request whose initialize clientInfo matches {client} for this exact project counts; direct CLI calls, claimed agent_id values, imports and generic MCP probes do not."
             )
         checks = [
             {"name": "application_installed", "ok": bool(info["installed"]), "detail": info["executable"] or "no executable/config dir found"},
@@ -697,7 +735,7 @@ def integration_doctor(
             {"name": "instructions_installed", "ok": bool(spec.get("onboarding") and any("AGENTS.md" in d or "CLAUDE.md" in d or "fracktal.mdc" in d or "FRACKTAL_AGENT_INSTRUCTIONS.md" in d or "references fracktal" in d for d in info["config_details"])), "detail": "; ".join(info["config_details"]) or "not installed"},
             {"name": "skills_installed", "ok": False, "detail": "No client-specific skill installation in this release; agent_packs exist separately."},
             {"name": "lifecycle_hooks", "ok": bool(spec.get("hooks") and info["configured"] and any("hooks" in d for d in info["config_details"])), "detail": spec.get("hooks") or ""},
-            {"name": "actual_agent_calls_observed", "ok": observed is not None, "detail": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(observed)) if observed is not None else "none recorded"},
+            {"name": "actual_agent_calls_observed", "ok": observed is not None, "detail": observed_detail},
         ]
         if client == "aiwg":
             aiwg_status = aiwg.integration_status(store, project_id, project_dir)
@@ -716,6 +754,10 @@ def integration_doctor(
                 {"name": "root_instructions_synced", "ok": root_ok, "detail": (f"expected {expected_root or ['none present']}; tracked {tracked_root or ['none']}")},
                 {"name": "existing_config_preserved", "ok": preserve_ok, "detail": ("manifest owned paths are inside .aiwg/fracktal/" if preserve_ok else "no valid Fracktal manifest ownership to verify") + (f"; aiwg.config present" if config_file.is_file() else "")},
             ])
+        mcp_process_launched = bool(
+            (launch_preflight.get("executed") and launch_preflight.get("started"))
+            or verified_latest is not None
+        )
         results[client] = {
             "client": client, "label": spec["label"], "state": info["state"],
             "checks": checks, "ok": all(c["ok"] for c in checks if c["name"] not in {"skills_installed", "mcp_reachable", "generic_probe_invocation", "tool_invocation_verified", "actual_agent_calls_observed", "approval_status"}),
@@ -723,13 +765,38 @@ def integration_doctor(
             "limitations": [c["detail"] for c in checks if not c["ok"] and c["name"] in {"application_installed", "mcp_reachable", "tool_invocation_verified", "skills_installed", "actual_agent_calls_observed", "mcp_launch_preflight", "approval_status"}],
             "approval": approval,
             "launch_preflight": launch_preflight,
+            "provenance": {
+                "stages": {
+                    "application_discovered": bool(info["installed"]),
+                    "configuration_installed": bool(info["configured"]),
+                    "approval_status": approval.get("status", "unknown"),
+                    "approval_granted": not bool(approval.get("requires_user_action")),
+                    "mcp_process_launched": mcp_process_launched,
+                    "generic_server_probe_passed": bool(probe_connected),
+                    "direct_cli_or_claimed_identity_activity": bool(claimed_activity.get("total_rows")),
+                    "actual_agent_initiated_mcp_call_succeeded": verified_latest is not None,
+                },
+                "identity": {
+                    "status": "verified" if verified_latest is not None else "unverified",
+                    "basis": (
+                        verified_latest.get("detail", {}).get("client_identity", {}).get("basis")
+                        if verified_latest is not None else
+                        "No successful MCP interaction for this exact project matched this client family. "
+                        "Claimed agent_id text, legacy events, imports, generic probes and direct CLI calls are not client identity proof."
+                    ),
+                    "authenticated": False,
+                },
+                "verified_interactions": [compact(row) for row in verified_rows[:5]],
+                "unverified_or_failed_interactions": [compact(row) for row in unverified_rows[:5]],
+                "claimed_identity_records": claimed_activity,
+            },
             "next_steps": next_steps,
         }
     return {
         "project_dir": discovered["project_dir"], "project_id": project_id,
         "mcp_probe": mcp_probe, "mcp_launch_preflight": launch_preflight, "clients": results,
         "ok": all(v.get("ok") for v in results.values()),
-        "note": "Discovery, generated configuration, launch preflight, explicit client approval, generic server reachability, generic probe invocation and client-observed calls are separate checks. verified_end_to_end is true only when the client application and configuration exist and that client has recorded activity for this project. Approval prompts and sandboxing are never bypassed.",
+        "note": "Discovery, generated configuration, approval, launch preflight, generic server probe, direct CLI or claimed agent_id activity and real client calls are separate. verified_end_to_end is true only when the client application and configuration exist and the MCP server recorded a successful call whose initialize clientInfo matches that client family for this exact project. MCP clientInfo is self-declared, not authenticated. Approval prompts and sandboxing are never bypassed.",
     }
 
 

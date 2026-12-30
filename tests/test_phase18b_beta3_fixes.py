@@ -132,10 +132,23 @@ def test_doctor_config_only_and_positive_client_activity(tmp_path, monkeypatch):
     )["clients"]["codex"]
     assert config_only["verified_end_to_end"] is False
 
-    # Real client activity recorded for this exact project and agent id.
+    # A claimed agent_id record is not client evidence.
     store.store_memory(
         "Codex recorded project checkpoint", project_id="QA-alpha", agent_id="codex",
         summary="Codex activity", memory_type="note",
+    )
+    claimed_only = integrations.integration_doctor(
+        project_dir=project, project_id="QA-alpha", db_path=db, store=store, clients=["codex"], probe=False,
+    )["clients"]["codex"]
+    assert {c["name"]: c for c in claimed_only["checks"]}["actual_agent_calls_observed"]["ok"] is False
+    assert claimed_only["provenance"]["claimed_identity_records"]["total_rows"] >= 1
+
+    # Transport-observed successful MCP call with matching initialize clientInfo.
+    store.record_client_interaction(
+        project_id="QA-alpha", operation="restore_session", transport="stdio",
+        outcome="succeeded", client="codex", client_name="codex-mcp-client",
+        client_version="test-1", identity_status="declared_client_info_match",
+        claimed_agent_id="codex",
     )
     active = integrations.integration_doctor(
         project_dir=project, project_id="QA-alpha", db_path=db, store=store, clients=["codex"], probe=False,
@@ -146,7 +159,11 @@ def test_doctor_config_only_and_positive_client_activity(tmp_path, monkeypatch):
     assert active["verified_end_to_end"] is True
 
     # Activity in another project must not count as this project's client evidence.
-    store.store_memory("Other project codex", project_id="other", agent_id="codex")
+    store.record_client_interaction(
+        project_id="other", operation="restore_session", transport="stdio",
+        outcome="succeeded", client="codex", client_name="codex-mcp-client",
+        client_version="test-1", identity_status="declared_client_info_match",
+    )
     other = FracktalStore(db_path=tmp_path / "doctor3.db", enable_embeddings=False)
     project2 = tmp_path / "project2"
     project2.mkdir()

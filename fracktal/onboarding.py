@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from . import __version__
 from .config import (
     config_path,
     load_config,
@@ -803,6 +804,7 @@ def test_agent_connection(
     async def _run() -> Dict[str, Any]:
         from mcp import ClientSession, StdioServerParameters
         from mcp.client.stdio import stdio_client
+        from mcp.types import Implementation
 
         env = dict(os.environ)
         if db_path:
@@ -813,7 +815,10 @@ def test_agent_connection(
             env=env,
         )
         async with stdio_client(params) as (read, write):
-            async with ClientSession(read, write) as session:
+            async with ClientSession(
+                read, write,
+                client_info=Implementation(name="fracktal-probe", version=__version__),
+            ) as session:
                 init = await session.initialize()
                 tools = await session.list_tools()
                 tool_names = [t.name for t in getattr(tools, "tools", [])]
