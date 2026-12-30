@@ -934,6 +934,7 @@ def register(subparsers: Any) -> Dict[str, Callable[[argparse.Namespace], int]]:
     p.add_argument("--blocker-id")
     p.add_argument("--evidence-ids", help="JSON list or comma-separated evidence ids")
     p.add_argument("--reason")
+    p.add_argument("--agent-id")
     p.add_argument("--new-blocker", help="Replacement blocker text for blocker-supersede")
     p.add_argument("--superseded-by", help="Alias for --new-blocker")
     p.add_argument("--evidence-id", help="Target evidence id for correct-verify")
